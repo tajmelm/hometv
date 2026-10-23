@@ -37,10 +37,12 @@ Findet ein TV das Add-on nicht: in der App **Manuell verbinden** und die HA-IP e
 VIDAA installiert eigene Apps nur von einer Seite unter „vidaahub.com“. Das Add-on spielt diese
 Seite für 30 Minuten selbst – ohne fremde Server, alles bleibt im Heimnetz:
 
-1. Einmalig: **Konfiguration → Netzwerk** im Add-on – bei `53/udp` „53“, bei `80/tcp` „80“ und bei
-   `443/tcp` „443“ eintragen, speichern, Add-on neu starten. (Standard ist aus.)
+1. Einmalig: **Konfiguration → Netzwerk** im Add-on – bei `53/udp` „53“ und bei `443/tcp` „443“
+   eintragen (ist 443 belegt, z. B. durch Tailscale Funnel: „8443“), speichern, Add-on neu starten.
+   `80/tcp` ist optional (nur Weiterleitung). Standard ist alles aus.
 2. Im Panel **„Installationsmodus starten“**.
-3. Am TV den DNS auf die IP von Home Assistant stellen, im Browser `vidaahub.com` öffnen,
+3. Am TV den DNS auf die IP von Home Assistant stellen, im Browser `https://vidaahub.com` öffnen
+   (bzw. `https://vidaahub.com:8443`, die genaue Adresse steht im Panel),
    Zertifikatswarnung bestätigen, **Installieren**.
 4. DNS am TV zurück auf „Automatisch“, TV neu starten. Modus im Panel beenden
    (oder er endet nach 30 Min. von selbst). Die Ports kannst du danach wieder leeren.

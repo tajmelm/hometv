@@ -372,12 +372,14 @@
     btn.className = inst.active ? '' : 'primary';
     var ip = inst.haIp || '<IP von Home Assistant>';
     var p = inst.ports;
-    var portsOff = p && (!p['53/udp'] || !p['80/tcp'] || !p['443/tcp']);
+    var portsOff = p && (!p['53/udp'] || !p['443/tcp']);
+    var httpsPort = p && p['443/tcp'];
+    var site = 'https://vidaahub.com' + (httpsPort && httpsPort !== 443 ? ':' + httpsPort : '');
     var html = '';
     if (inst.error) html += '<div class="msg err">' + esc(inst.error) + '</div>';
     if (portsOff) {
       html += '<div class="hint">Zuerst einmalig die Ports freigeben: <strong>Einstellungen → Add-ons → GMBL TV → Konfiguration → Netzwerk</strong>, ' +
-        'dort bei <code>53/udp</code> „53“, bei <code>80/tcp</code> „80“ und bei <code>443/tcp</code> „443“ eintragen, speichern, Add-on neu starten. ' +
+        'dort bei <code>53/udp</code> „53“ und bei <code>443/tcp</code> „8443“ (oder 443, falls frei) eintragen, speichern, Add-on neu starten. ' +
         'Nach der Installation kannst du die Felder wieder leeren.</div>';
     }
     html += '<div class="sub" style="margin-top:4px">' + (inst.active
@@ -385,7 +387,7 @@
       : 'Aus') + '</div>';
     html += '<ol class="steps">' +
       '<li>Am TV: <strong>Einstellungen → Netzwerk → Netzwerkkonfiguration</strong>, IP-Modus „Manuell“, IP/Maske/Gateway wie bisher, als <strong>DNS ' + esc(ip) + '</strong>.</li>' +
-      '<li>Im Browser des TVs <strong>vidaahub.com</strong> öffnen und die Zertifikatswarnung bestätigen.</li>' +
+      '<li>Im Browser des TVs <strong>' + esc(site) + '</strong> öffnen (genau so eintippen) und die Zertifikatswarnung bestätigen.</li>' +
       '<li>Auf <strong>Installieren</strong> drücken – GMBL TV erscheint in den Apps.</li>' +
       '<li>DNS am TV wieder auf „Automatisch“ stellen und den TV neu starten.</li>' +
       '<li>Hier den Installationsmodus beenden (sonst nach 30 Min. von selbst).</li></ol>';
