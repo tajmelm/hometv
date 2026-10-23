@@ -230,7 +230,8 @@
     }).join('') : '<div class="empty">Noch kein TV gekoppelt.</div>';
 
     $('playlists').innerHTML = state.playlists.length ? state.playlists.map(function (p) {
-      var target = p.type === 'xtream' ? p.server + ' · ' + p.username : p.url;
+      // Addresses and logins are never shown in the list – only in the edit form.
+      var target = p.type === 'xtream' ? 'Xtream-Login hinterlegt' : 'M3U-Link hinterlegt';
       var used = state.devices.filter(function (d) { return (d.playlistIds || []).indexOf(p.id) >= 0; }).length;
       return '<div class="item"><div class="item-head"><span class="badge">' + (p.type === 'xtream' ? 'Xtream' : 'M3U') + '</span>' +
         '<span class="name">' + esc(p.name) + '</span>' +
