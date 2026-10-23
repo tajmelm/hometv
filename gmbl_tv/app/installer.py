@@ -23,7 +23,7 @@ import time
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-HOSTS = {"vidaahub.com", "www.vidaahub.com", "vidaahubimg.com", "www.vidaahubimg.com"}
+HOSTS = {"vidaahub.com", "www.vidaahub.com", "img.vidaahub.com", "vidaahubimg.com", "www.vidaahubimg.com"}
 DURATION = 30 * 60
 APP_ID = "GMBLTV_debug"  # the "_debug" suffix follows the community examples for custom apps
 
@@ -117,7 +117,7 @@ PAGE = """<!doctype html>
   <h1>GMBL TV für deinen Hisense</h1>
   <p>Installiert GMBL TV als eigene App. Die App lädt ihre Oberfläche danach direkt von deinem Home Assistant.</p>
   <div class="row">
-    <button id="auto" tabindex="0">V2 automatisch probieren</button>
+    <button id="auto" tabindex="0">Automatisch probieren</button>
     <button id="install" tabindex="0">Installieren</button>
     <button id="install2" tabindex="0">V2 (Objekt)</button>
     <button id="install3" tabindex="0">V2 (Text)</button>
@@ -147,6 +147,11 @@ PAGE = """<!doctype html>
   try {
     var names = [];
     for (var k in window) { if (/^(hisense|vidaa|omi_)/i.test(k)) names.push(k); }
+    var fw = [];
+    ['Hisense_GetFirmWareVersion', 'Hisense_GetOSVersion', 'Hisense_GetApiVersion', 'Hisense_GetModelName', 'Hisense_GetChromiumVersion'].forEach(function (f) {
+      try { if (typeof window[f] === 'function') { var r = window[f](); fw.push(f.replace('Hisense_Get', '') + '=' + show(r)); } } catch (e) { fw.push(f + ' Fehler'); }
+    });
+    diag('Gerät: ' + fw.join(', ') + ' · UA: ' + navigator.userAgent);
     diag('Parameter: installApp ' + (window.Hisense_installApp ? window.Hisense_installApp.length : '-') +
       ', installApp_V2 ' + (window.Hisense_installApp_V2 ? window.Hisense_installApp_V2.length : '-') +
       ', getInstalledApps ' + (window.Hisense_getInstalledApps ? window.Hisense_getInstalledApps.length : '-'));
@@ -241,24 +246,34 @@ PAGE = """<!doctype html>
     } catch (e) { finish('Fehler ' + e.message); }
     setTimeout(function () { finish('keine Antwort'); }, 6000);
   }
-  function baseInfo(extra) {
-    var o = { AppName: APP.name, appId: 'GMBLTV', URL: APP.url, image: APP.icon, StoreType: 99,
+  // Every app on the TV has its symbol on img.vidaahub.com – during the installation
+  // that name points to Home Assistant as well, so the symbol can be served "from there".
+  var IMG_HTTP = '__IMGHTTP__';
+  var IMG_HTTPS = 'https://img.vidaahub.com' + (location.port ? ':' + location.port : '') + '/icon.png';
+  function appFormat(icon, extra) {
+    var o = { AppName: APP.name, appId: 'GMBLTV', URL: APP.url, image: icon, StoreType: 99,
       from: 'store', remove: true, isShowOnLauncher: true };
-    for (var k in extra) o[k] = extra[k];
+    for (var k in (extra || {})) o[k] = extra[k];
     return o;
   }
-  var HTTPS_ICON = location.origin + '/icon.png';
+  function v1Format(icon) {
+    return { appId: APP.id, appName: APP.name, thumbnail: icon, iconSmall: icon, iconBig: icon, appUrl: APP.url, storeType: 'store' };
+  }
+  function v1(icon) {
+    return function (cb) { window.Hisense_installApp(APP.id, APP.name, icon, icon, icon, APP.url, 'store', cb); };
+  }
+  function v2(info) {
+    return function (cb) { window.Hisense_installApp_V2(info, cb); };
+  }
   var VARIANTS = [
-    { label: 'Text, App-Format', arg: function () { return JSON.stringify(baseInfo({})); } },
-    { label: 'Text, Zahl-ID', arg: function () { return JSON.stringify(baseInfo({ appId: '90001', mediaId: '90001' })); } },
-    { label: 'Objekt, App-Format', arg: function () { return baseInfo({}); } },
-    { label: 'Text, AppInfo-Liste', arg: function () { return JSON.stringify({ AppInfo: [baseInfo({})] }); } },
-    { label: 'Text, from=preset', arg: function () { return JSON.stringify(baseInfo({ from: 'preset' })); } },
-    { label: 'Text, Symbol über https', arg: function () { return JSON.stringify(baseInfo({ image: HTTPS_ICON })); } },
-    { label: 'Text, StoreType als Text', arg: function () { return JSON.stringify(baseInfo({ StoreType: 'store' })); } },
-    { label: 'Text, mit Symbol-Feldern', arg: function () {
-        return JSON.stringify(baseInfo({ appName: APP.name, thumbnail: APP.icon, iconSmall: APP.icon, iconBig: APP.icon, appUrl: APP.url, storeType: 'store' }));
-      } }
+    { label: 'V1, Symbol http img.vidaahub.com', call: v1(IMG_HTTP) },
+    { label: 'V1, Symbol https img.vidaahub.com', call: v1(IMG_HTTPS) },
+    { label: 'V2 Objekt (App-Format), Symbol http img', call: v2(appFormat(IMG_HTTP)) },
+    { label: 'V2 Objekt (App-Format), Symbol https img', call: v2(appFormat(IMG_HTTPS)) },
+    { label: 'V2 Objekt (V1-Felder), Symbol http img', call: v2(v1Format(IMG_HTTP)) },
+    { label: 'V2 Objekt (V1-Felder), Symbol https img', call: v2(v1Format(IMG_HTTPS)) },
+    { label: 'V2 Objekt (App-Format), Zahl-ID, Symbol http img', call: v2(appFormat(IMG_HTTP, { appId: '90001', mediaId: '90001' })) },
+    { label: 'V2 Objekt (beide Formate), Symbol http img', call: v2((function () { var o = appFormat(IMG_HTTP); var b = v1Format(IMG_HTTP); for (var k in b) o[k] = b[k]; return o; })()) }
   ];
   function runVariant(i) {
     if (i >= VARIANTS.length) { say('Keine Variante hat GMBL TV in die App-Liste gebracht.', 'err'); return; }
@@ -275,16 +290,15 @@ PAGE = """<!doctype html>
           if (found) say('Geschafft mit Variante ' + (i + 1) + ' (' + v.label + ')! DNS zurückstellen, TV neu starten, in den Apps nachsehen.', 'ok');
           else runVariant(i + 1);
         });
-      }, 1500);
+      }, 2500);
     }
     try {
-      window.Hisense_installApp_V2(v.arg(), function (status) { next(show(status)); });
-      setTimeout(function () { next('keine Antwort'); }, 6000);
+      v.call(function (status) { next(show(status)); });
+      setTimeout(function () { next('keine Antwort'); }, 8000);
     } catch (e) { next('Fehler ' + e.message); }
   }
   buttons[0].onclick = function () {
     if (!available('Hisense_installApp_V2') || !available('Hisense_getInstalledApps')) return;
-    document.getElementById('diag').textContent = '';
     runVariant(0);
   };
 
@@ -403,13 +417,13 @@ class Installer:
 
     def _cert(self):
         os.makedirs(self.dir, exist_ok=True)
-        cert, key = os.path.join(self.dir, "cert.pem"), os.path.join(self.dir, "key.pem")
+        cert, key = os.path.join(self.dir, "cert2.pem"), os.path.join(self.dir, "key2.pem")
         if os.path.exists(cert) and os.path.exists(key):
             return
         subprocess.run(
             ["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", key, "-out", cert,
              "-days", "3650", "-subj", "/CN=vidaahub.com",
-             "-addext", "subjectAltName=DNS:vidaahub.com,DNS:www.vidaahub.com,DNS:vidaahubimg.com"],
+             "-addext", "subjectAltName=DNS:vidaahub.com,DNS:www.vidaahub.com,DNS:img.vidaahub.com,DNS:vidaahubimg.com"],
             check=True, capture_output=True, timeout=60,
         )
 
@@ -454,8 +468,9 @@ class Installer:
 
     def _page(self, ip):
         app_url = "http://%s:%d/" % (ip, self.tv_port)
+        img_http = "http://img.vidaahub.com:%d/icon-300.png" % self.tv_port
         icon = "http://%s:%d/icon-300.png" % (ip, self.tv_port)
-        return (PAGE.replace("__APPURL__", app_url).replace("__ICON__", icon).replace("__APPID__", APP_ID)).encode("utf-8")
+        return (PAGE.replace("__IMGHTTP__", img_http).replace("__APPURL__", app_url).replace("__ICON__", icon).replace("__APPID__", APP_ID)).encode("utf-8")
 
     def _start_web(self, ip):
         page = self._page(ip)
@@ -495,7 +510,7 @@ class Installer:
 
         https = ThreadingHTTPServer(("0.0.0.0", 443), Page)
         ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-        ctx.load_cert_chain(os.path.join(self.dir, "cert.pem"), os.path.join(self.dir, "key.pem"))
+        ctx.load_cert_chain(os.path.join(self.dir, "cert2.pem"), os.path.join(self.dir, "key2.pem"))
         https.socket = ctx.wrap_socket(https.socket, server_side=True)
         http = ThreadingHTTPServer(("0.0.0.0", 80), Redirect)
         for srv in (https, http):

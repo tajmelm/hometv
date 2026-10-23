@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.5.6
+- Hisense-Installer: Logo wird während der Installation auch über img.vidaahub.com ausgeliefert (wie bei allen TV-Apps), neue Varianten für V1 und V2, Anzeige der Firmware-Version.
+
 ## 0.5.5
 - Hisense-Installer: „V2 automatisch probieren“ – installiert im App-Format des TVs und prüft nach jeder Variante die App-Liste.
 
