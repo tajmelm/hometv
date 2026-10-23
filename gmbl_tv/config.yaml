@@ -1,0 +1,24 @@
+name: GMBL TV
+version: "0.2.0"
+slug: gmbl_tv
+description: Playlists, Geräte und Sync für GMBL TV – nur im Heimnetz
+arch:
+  - amd64
+  - aarch64
+init: false
+startup: application
+boot: auto
+# Verwaltung über die HA-Seitenleiste (nur mit HA-Anmeldung erreichbar)
+ingress: true
+ingress_port: 8099
+panel_icon: mdi:television-play
+panel_title: GMBL TV
+# Schnittstelle für die TVs im Heimnetz
+ports:
+  8765/tcp: 8765
+ports_description:
+  8765/tcp: Schnittstelle für die GMBL-TV-Apps
+options:
+  server_name: GMBL Sync
+schema:
+  server_name: str

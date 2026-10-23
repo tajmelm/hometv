@@ -1,0 +1,21 @@
+{
+  "name": "gmbl-tv-web",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "tsc --noEmit && vite build",
+    "build:single": "tsc --noEmit && vite build --mode single",
+    "build:addon": "npm run build && node -e \"const fs=require('fs');const t='../gmbl_tv/app/www';fs.rmSync(t,{recursive:true,force:true});fs.cpSync('dist',t,{recursive:true});console.log('Web-App nach '+t+' kopiert')\"",
+    "test": "node --experimental-strip-types --no-warnings test/m3u.test.ts"
+  },
+  "dependencies": {
+    "hls.js": "^1.5.17"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.3",
+    "vite": "^5.4.11",
+    "vite-plugin-singlefile": "^2.0.3"
+  }
+}

@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GMBL TV</title>
+<style>
+  /* Layout: one column of cards – pair a TV, devices, playlists. Same accent as the TV app. */
+  :root {
+    --bg: #f3f5f9; --card: #ffffff; --field: #eef1f6; --line: rgba(15,20,30,.09);
+    --text: #141821; --text-2: #5b6473; --text-3: #8f97a5;
+    --accent: #2f7bff; --on-accent: #ffffff; --accent-soft: rgba(47,123,255,.12);
+    --danger: #d93d43; --ok: #1f9d5a;
+    --font: Roboto, "Segoe UI", -apple-system, "Helvetica Neue", Arial, sans-serif;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0e1014; --card: #161920; --field: #1f232c; --line: rgba(255,255,255,.07);
+      --text: #f2f4f8; --text-2: #9aa3b2; --text-3: #626a79;
+      --accent-soft: rgba(47,123,255,.2); --danger: #ff6b70; --ok: #3fcf83;
+      color-scheme: dark;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 var(--font); }
+  .wrap { max-width: 920px; margin: 0 auto; padding: 24px max(16px, env(safe-area-inset-right, 0px)) 48px max(16px, env(safe-area-inset-left, 0px)); display: grid; gap: 20px; }
+  header { display: flex; align-items: center; gap: 14px; }
+  .mark { width: 40px; height: 40px; border-radius: 11px; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; font-weight: 800; font-size: 19px; flex: none; }
+  h1 { font-size: 22px; margin: 0; }
+  h2 { font-size: 16px; margin: 0 0 4px; }
+  .sub { color: var(--text-2); font-size: 13px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 20px; display: grid; gap: 14px; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
+  label { display: grid; gap: 5px; font-size: 13px; color: var(--text-2); flex: 1 1 200px; min-width: 0; }
+  input, select { font: inherit; color: var(--text); background: var(--field); border: 1px solid var(--line); border-radius: 9px; padding: 10px 12px; width: 100%; }
+  input:focus, select:focus, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  input.code { font-size: 26px; letter-spacing: .35em; font-variant-numeric: tabular-nums; text-align: center; max-width: 230px; font-weight: 700; }
+  button { font: inherit; font-weight: 600; border: 0; border-radius: 9px; padding: 10px 16px; cursor: pointer; background: var(--field); color: var(--text); }
+  button.primary { background: var(--accent); color: var(--on-accent); }
+  button.danger { color: var(--danger); }
+  button.danger.armed { background: var(--danger); color: #fff; }
+  button.small { padding: 6px 11px; font-size: 13px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 99px; background: var(--field); border: 1px solid transparent; font-size: 13px; cursor: pointer; user-select: none; }
+  .chip input { display: none; }
+  .chip.on { background: var(--accent-soft); border-color: var(--accent); color: var(--text); }
+  .seg { display: inline-flex; background: var(--field); border-radius: 10px; padding: 3px; }
+  .seg button { background: transparent; padding: 7px 14px; }
+  .seg button.on { background: var(--card); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+  .list { display: grid; gap: 10px; }
+  .item { border: 1px solid var(--line); border-radius: 11px; padding: 14px; display: grid; gap: 10px; }
+  .item-head { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .item-head .name { font-weight: 700; font-size: 15px; flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+  .meta { color: var(--text-2); font-size: 12.5px; overflow-wrap: anywhere; }
+  .badge { font-size: 11.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; padding: 3px 8px; border-radius: 6px; background: var(--field); color: var(--text-2); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-3); display: inline-block; margin-right: 6px; }
+  .dot.on { background: var(--ok); }
+  .waiting { display: flex; gap: 8px; flex-wrap: wrap; }
+  .waiting button { font-variant-numeric: tabular-nums; letter-spacing: .08em; }
+  .empty { color: var(--text-2); font-size: 14px; }
+  .msg { font-size: 13.5px; min-height: 1.2em; }
+  .msg.err { color: var(--danger); }
+  .msg.ok { color: var(--ok); }
+  .hint { background: var(--accent-soft); border-radius: 10px; padding: 12px 14px; font-size: 13.5px; }
+  .hint code { font-weight: 700; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="mark">G</div>
+    <div>
+      <h1>GMBL TV</h1>
+      <div class="sub" id="server-info">Verbinde …</div>
+    </div>
+  </header>
+
+  <section class="card" aria-labelledby="pair-title">
+    <div>
+      <h2 id="pair-title">TV koppeln</h2>
+      <div class="sub">GMBL TV am Fernseher starten. Der TV zeigt einen 6-stelligen Code – den hier eintragen.</div>
+    </div>
+    <div class="waiting" id="waiting"></div>
+    <form id="pair-form" class="row">
+      <label style="flex:0 0 auto">Code
+        <input id="pair-code" class="code" inputmode="numeric" autocomplete="off" maxlength="7" placeholder="000000" required>
+      </label>
+      <label>Name des Geräts
+        <input id="pair-name" placeholder="z. B. Wohnzimmer" required>
+      </label>
+      <button class="primary" type="submit">Koppeln</button>
+    </form>
+    <div>
+      <div class="sub" style="margin-bottom:6px">Playlists für dieses Gerät</div>
+      <div class="chips" id="pair-playlists"></div>
+    </div>
+    <div class="msg" id="pair-msg"></div>
+  </section>
+
+  <section class="card" aria-labelledby="dev-title">
+    <h2 id="dev-title">Geräte</h2>
+    <div class="list" id="devices"></div>
+  </section>
+
+  <section class="card" aria-labelledby="pl-title">
+    <div class="item-head">
+      <h2 id="pl-title" style="flex:1">Playlists</h2>
+      <button class="small" id="pl-new" type="button">Neue Playlist</button>
+    </div>
+    <div class="list" id="playlists"></div>
+
+    <form id="pl-form" class="item" hidden>
+      <input type="hidden" id="pl-id">
+      <div class="item-head">
+        <strong id="pl-form-title" style="flex:1">Neue Playlist</strong>
+        <div class="seg" role="group" aria-label="Art der Playlist">
+          <button type="button" data-type="m3u" class="on">M3U-Link</button>
+          <button type="button" data-type="xtream">Xtream-Login</button>
+        </div>
+      </div>
+      <div class="row">
+        <label>Name<input id="pl-name" placeholder="z. B. Mein Anbieter" required></label>
+      </div>
+      <div class="row" data-for="m3u">
+        <label>M3U-Adresse<input id="pl-url" type="url" placeholder="http://…/playlist.m3u"></label>
+      </div>
+      <div class="row" data-for="xtream" hidden>
+        <label>Server<input id="pl-server" type="url" placeholder="http://anbieter.example:8080"></label>
+      </div>
+      <div class="row" data-for="xtream" hidden>
+        <label>Benutzername<input id="pl-user" autocomplete="off"></label>
+        <label>Passwort<input id="pl-pass" type="password" autocomplete="new-password" placeholder=""></label>
+        <label style="flex:0 1 160px">Stream-Format
+          <select id="pl-format"><option value="ts">MPEG-TS (TV)</option><option value="m3u8">HLS (m3u8)</option></select>
+        </label>
+      </div>
+      <div class="row">
+        <label>EPG-Adresse (XMLTV) <span id="epg-auto" hidden>– leer lassen = vom Xtream-Server</span><input id="pl-epg" type="url" placeholder="http://…/epg.xml.gz"></label>
+      </div>
+      <div class="row">
+        <label>User-Agent (optional)<input id="pl-ua" placeholder="nur wenn der Anbieter einen bestimmten verlangt"></label>
+      </div>
+      <div class="row">
+        <button class="primary" type="submit">Speichern</button>
+        <button type="button" id="pl-cancel">Abbrechen</button>
+      </div>
+      <div class="msg" id="pl-msg"></div>
+    </form>
+  </section>
+
+  <div class="hint" id="tv-hint"></div>
+</div>
+
+<script>
+(function () {
+  var state = { playlists: [], devices: [], pending: [] };
+  var plType = 'm3u';
+  var pairSelection = {};
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = function (t) {
+    return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  };
+
+  function api(method, path, body) {
+    return fetch(path, {
+      method: method,
+      headers: body ? { 'Content-Type': 'application/json' } : {},
+      body: body ? JSON.stringify(body) : undefined
+    }).then(function (r) {
+      return r.json().then(function (j) {
+        if (!r.ok) throw new Error(j.error || ('Fehler ' + r.status));
+        return j;
+      });
+    });
+  }
+
+  function setMsg(el, text, kind) { el.textContent = text || ''; el.className = 'msg' + (kind ? ' ' + kind : ''); }
+
+  function ago(ms) {
+    if (!ms) return 'noch nie verbunden';
+    var s = Math.round((Date.now() - ms) / 1000);
+    if (s < 90) return 'gerade eben';
+    if (s < 3600) return 'vor ' + Math.round(s / 60) + ' Min.';
+    if (s < 86400) return 'vor ' + Math.round(s / 3600) + ' Std.';
+    return new Date(ms).toLocaleDateString('de-AT');
+  }
+
+  function chipsHtml(selected, attr) {
+    if (!state.playlists.length) return '<span class="empty">Noch keine Playlist angelegt – unten hinzufügen.</span>';
+    return state.playlists.map(function (p) {
+      var on = selected.indexOf(p.id) >= 0;
+      return '<label class="chip' + (on ? ' on' : '') + '"><input type="checkbox" ' + attr + ' value="' + esc(p.id) + '"' + (on ? ' checked' : '') + '>' + esc(p.name) + '</label>';
+    }).join('');
+  }
+
+  function renderWaiting() {
+    $('waiting').innerHTML = state.pending.length
+      ? '<span class="sub" style="align-self:center">Wartende TVs:</span>' + state.pending.map(function (p) {
+          return '<button type="button" class="small" data-code="' + esc(p.code) + '" title="' + esc([p.platform, p.model].filter(Boolean).join(' · ')) + '">' +
+            esc(p.code.slice(0, 3) + ' ' + p.code.slice(3)) + '</button>';
+        }).join('')
+      : '';
+  }
+
+  function render() {
+    $('server-info').textContent = state.serverName + ' · Version ' + state.version + ' · TV-Port ' + state.tvPort;
+    renderWaiting();
+
+    var sel =Object.keys(pairSelection).filter(function (k) { return pairSelection[k]; });
+    $('pair-playlists').innerHTML = chipsHtml(sel, 'data-pair');
+
+    $('devices').innerHTML = state.devices.length ? state.devices.map(function (d) {
+      var online = d.lastSeen && Date.now() - d.lastSeen < 10 * 60 * 1000;
+      var meta = [d.platform, d.model, d.mac ? 'MAC ' + d.mac : ''].filter(Boolean).join(' · ');
+      return '<div class="item" data-device="' + esc(d.id) + '">' +
+        '<div class="item-head"><span class="name"><span class="dot' + (online ? ' on' : '') + '"></span>' + esc(d.name) + '</span>' +
+        '<button type="button" class="small" data-rename="' + esc(d.id) + '">Umbenennen</button>' +
+        '<button type="button" class="small danger" data-del-device="' + esc(d.id) + '">Entfernen</button></div>' +
+        '<div class="meta">' + esc(meta || 'Gerät') + ' · zuletzt ' + esc(ago(d.lastSeen)) + '</div>' +
+        '<div class="chips">' + chipsHtml(d.playlistIds || [], 'data-dev-pl="' + esc(d.id) + '"') + '</div></div>';
+    }).join('') : '<div class="empty">Noch kein TV gekoppelt.</div>';
+
+    $('playlists').innerHTML = state.playlists.length ? state.playlists.map(function (p) {
+      var target = p.type === 'xtream' ? p.server + ' · ' + p.username : p.url;
+      var used = state.devices.filter(function (d) { return (d.playlistIds || []).indexOf(p.id) >= 0; }).length;
+      return '<div class="item"><div class="item-head"><span class="badge">' + (p.type === 'xtream' ? 'Xtream' : 'M3U') + '</span>' +
+        '<span class="name">' + esc(p.name) + '</span>' +
+        '<button type="button" class="small" data-edit-pl="' + esc(p.id) + '">Bearbeiten</button>' +
+        '<button type="button" class="small danger" data-del-pl="' + esc(p.id) + '">Löschen</button></div>' +
+        '<div class="meta">' + esc(target) + (p.epgUrl ? ' · EPG hinterlegt' : '') + ' · auf ' + used + ' Gerät' + (used === 1 ? '' : 'en') + '</div></div>';
+    }).join('') : '<div class="empty">Noch keine Playlist.</div>';
+
+    $('tv-hint').innerHTML = 'Findet ein TV den Server nicht automatisch: in der App <strong>Manuell verbinden</strong> wählen und die IP-Adresse dieses Home Assistant mit Port <code>' + esc(state.tvPort) + '</code> eingeben.';
+  }
+
+  function load() {
+    return api('GET', 'api/state').then(function (s) { state = s; render(); })
+      .catch(function (e) { $('server-info').textContent = 'Keine Verbindung zum Add-on: ' + e.message; });
+  }
+
+  // ---- pairing
+  $('pair-code').addEventListener('input', function (e) { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 6); });
+  $('waiting').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-code]');
+    if (b) { $('pair-code').value = b.getAttribute('data-code'); $('pair-name').focus(); }
+  });
+  $('pair-playlists').addEventListener('change', function (e) {
+    if (e.target.matches('[data-pair]')) { pairSelection[e.target.value] = e.target.checked; render(); }
+  });
+  $('pair-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var ids = Object.keys(pairSelection).filter(function (k) { return pairSelection[k]; });
+    api('POST', 'api/devices/approve', { code: $('pair-code').value, name: $('pair-name').value, playlistIds: ids })
+      .then(function (s) {
+        state = s; pairSelection = {}; $('pair-code').value = ''; $('pair-name').value = '';
+        render(); setMsg($('pair-msg'), 'Gekoppelt. Der TV lädt jetzt seine Playlists.', 'ok');
+      })
+      .catch(function (err) { setMsg($('pair-msg'), err.message, 'err'); });
+  });
+
+  // ---- devices
+  $('devices').addEventListener('change', function (e) {
+    var id = e.target.getAttribute('data-dev-pl');
+    if (!id) return;
+    var ids = Array.prototype.map.call($('devices').querySelectorAll('[data-dev-pl="' + id + '"]:checked'), function (i) { return i.value; });
+    api('PUT', 'api/devices/' + id, { playlistIds: ids }).then(function (s) { state = s; render(); });
+  });
+  $('devices').addEventListener('click', function (e) {
+    var t = e.target;
+    var ren = t.getAttribute('data-rename');
+    if (ren) {
+      var item = t.closest('.item');
+      var nameEl = item.querySelector('.name');
+      var dev = state.devices.filter(function (d) { return d.id === ren; })[0];
+      nameEl.innerHTML = '<input value="' + esc(dev.name) + '" aria-label="Neuer Name">';
+      var input = nameEl.querySelector('input');
+      input.focus(); input.select();
+      var done = function (save) {
+        if (save && input.value.trim()) api('PUT', 'api/devices/' + ren, { name: input.value.trim() }).then(function (s) { state = s; render(); });
+        else render();
+      };
+      input.addEventListener('keydown', function (k) { if (k.key === 'Enter') done(true); if (k.key === 'Escape') done(false); });
+      input.addEventListener('blur', function () { done(true); });
+      return;
+    }
+    var del = t.getAttribute('data-del-device');
+    if (del) armThen(t, 'Wirklich entfernen?', function () { api('DELETE', 'api/devices/' + del).then(function (s) { state = s; render(); }); });
+  });
+
+  // Two-step delete without browser dialogs.
+  function armThen(btn, label, action) {
+    if (btn.classList.contains('armed')) { action(); return; }
+    btn.classList.add('armed'); btn.textContent = label;
+    setTimeout(function () { if (btn.isConnected) render(); }, 3500);
+  }
+
+  // ---- playlists
+  function setType(t) {
+    plType = t;
+    Array.prototype.forEach.call(document.querySelectorAll('.seg button'), function (b) { b.classList.toggle('on', b.getAttribute('data-type') === t); });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-for]'), function (r) { r.hidden = r.getAttribute('data-for') !== t; });
+    $('epg-auto').hidden = t !== 'xtream';
+  }
+  document.querySelector('.seg').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-type]');
+    if (b) setType(b.getAttribute('data-type'));
+  });
+  function openForm(p) {
+    $('pl-form').hidden = false;
+    $('pl-form-title').textContent = p ? 'Playlist bearbeiten' : 'Neue Playlist';
+    $('pl-id').value = p ? p.id : '';
+    $('pl-name').value = p ? p.name : '';
+    $('pl-url').value = p ? p.url || '' : '';
+    $('pl-server').value = p ? p.server || '' : '';
+    $('pl-user').value = p ? p.username || '' : '';
+    $('pl-pass').value = '';
+    $('pl-pass').placeholder = p && p.hasPassword ? 'gespeichert – leer lassen zum Behalten' : '';
+    $('pl-format').value = p ? p.streamFormat || 'ts' : 'ts';
+    $('pl-epg').value = p ? p.epgUrl || '' : '';
+    $('pl-ua').value = p ? p.userAgent || '' : '';
+    setType(p ? p.type : 'm3u');
+    setMsg($('pl-msg'), '');
+    $('pl-name').focus();
+  }
+  $('pl-new').addEventListener('click', function () { openForm(null); });
+  $('pl-cancel').addEventListener('click', function () { $('pl-form').hidden = true; });
+  $('playlists').addEventListener('click', function (e) {
+    var edit = e.target.getAttribute('data-edit-pl');
+    if (edit) openForm(state.playlists.filter(function (p) { return p.id === edit; })[0]);
+    var del = e.target.getAttribute('data-del-pl');
+    if (del) armThen(e.target, 'Wirklich löschen?', function () { api('DELETE', 'api/playlists/' + del).then(function (s) { state = s; render(); }); });
+  });
+  $('pl-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    api('POST', 'api/playlists', {
+      id: $('pl-id').value, type: plType, name: $('pl-name').value, url: $('pl-url').value,
+      server: $('pl-server').value, username: $('pl-user').value, password: $('pl-pass').value,
+      streamFormat: $('pl-format').value, epgUrl: $('pl-epg').value, userAgent: $('pl-ua').value
+    }).then(function (s) { state = s; $('pl-form').hidden = true; render(); })
+      .catch(function (err) { setMsg($('pl-msg'), err.message, 'err'); });
+  });
+
+  load();
+  // Pick up waiting TVs and "last seen" without reloading the page.
+  setInterval(function () {
+    api('GET', 'api/state').then(function (s) {
+      state = s;
+      var a = document.activeElement;
+      var typing = a && (a.tagName === 'INPUT' || a.tagName === 'SELECT');
+      // While typing, only refresh the waiting codes so focus and input stay put.
+      if (typing || !$('pl-form').hidden) renderWaiting();
+      else render();
+    }).catch(function () {});
+  }, 4000);
+})();
+</script>
+</body>
+</html>

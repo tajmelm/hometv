@@ -1,0 +1,73 @@
+# GMBL TV
+
+Eigener IPTV-Player für den privaten Gebrauch. Bedienung und Aufbau wie man es von
+den großen TV-Playern kennt, eigenes Design, und dazu Sync im Heimnetz.
+
+## Aufbau des Projekts
+
+```
+gmbl-tv/
+├── web/        Web-Kern (TypeScript): Oberfläche, Themes, Playlists, Player-Schnittstelle
+├── android/    Android-TV-/Fire-TV-Hülle (folgt): WebView + nativer ExoPlayer
+└── gmbl_tv/    Home-Assistant-Add-on: Playlists, EPG, Geräte koppeln (Anleitung in gmbl_tv/DOCS.md)
+```
+
+Playlists werden nicht mehr am TV eingetippt: Du legst sie im Home Assistant im Panel
+„GMBL TV“ an, koppelst den TV über einen 6-stelligen Code und weist ihm seine Playlists zu.
+
+Ein Code-Kern für alle Geräte:
+
+| Gerät | Wie die App drauf kommt |
+|---|---|
+| Android TV, Fire TV (Fire OS) | APK per Sideload (z. B. App „Downloader“ oder `adb install`) |
+| Samsung (Tizen) | Entwicklermodus am TV, Installation mit Tizen CLI / Tizen Studio |
+| Hisense (VIDAA), Titan OS | kein offizieller Weg für private Apps – Plan: Web-Kern über das HA-Add-on ausliefern und im TV-Browser öffnen (wird getestet) |
+| Fire TV mit Vega OS | später, eigener Port nötig (React Native) |
+
+## Web-Kern starten
+
+Voraussetzung: Node.js 20 oder neuer.
+
+```bash
+cd web
+npm install
+npm run dev        # Entwicklungsserver, im Browser öffnen (auch vom TV im LAN erreichbar)
+npm test           # Test für den M3U-Parser
+npm run build      # fertiger Build in web/dist
+```
+
+Bedienung mit der Tastatur wie mit der Fernbedienung:
+
+| Taste | Fernbedienung | Funktion |
+|---|---|---|
+| ↑ ↓ ← → | Steuerkreuz | Navigation |
+| Enter | OK | Abspielen, nochmal OK = Vollbild |
+| Enter lang halten / F | OK lang / Rot | Favorit an/aus |
+| Bild ↑ / Bild ↓ | CH+ / CH− | Seite blättern, im Vollbild Kanal wechseln |
+| Esc / Backspace | Zurück | Zurück, 2× auf der Kanalliste = Beenden |
+
+Beim ersten Start sucht die App das Add-on im Heimnetz und zeigt einen Kopplungscode.
+Ohne Add-on: „Ohne Server (Demo)“ lädt eine Demo-Playlist mit öffentlichen Test-Streams.
+Die vorgeschlagene HA-Adresse steht in `web/src/config.ts`.
+
+## Themes
+
+- Modus: Hell, Dunkel, Glas
+- Akzentfarbe: Blau, Rot, Grün, Gelb, Orange
+- Alle Farben sind CSS-Variablen in `web/src/styles.css`, die Akzente in `web/src/theme.ts`.
+
+## Roadmap
+
+1. ✅ Web-Kern: Themes, Hauptscreen, Gruppen, Favoriten, Vorschau und Vollbild, M3U
+2. ✅ HA-Add-on: Playlists (M3U/Xtream, EPG) und Geräte im Panel, Kopplung per Code, Auto-Suche + manuell
+3. EPG (XMLTV): Programm in der Kanalliste und Info-Leiste, EPG-Raster
+4. Xtream: Filme und Serien, Fortschritt merken
+5. Sync über das Add-on: Favoriten, Watchlist, Serienfortschritt
+6. Android-Hülle mit ExoPlayer, Tizen-Paket mit AVPlay
+7. Aufnahmen, Catch-up, Erinnerungen
+
+## Hinweise
+
+- Im normalen Browser blockieren viele IPTV-Server das Laden der Playlist (CORS) und
+  MPEG-TS-Streams laufen nicht. Am TV (Tizen-Paket, Android-Hülle) gilt das nicht.
+- Die Kanal-IDs (`tvg-id` bzw. Gruppe + Name) sind stabil und die Basis für den späteren Sync.
