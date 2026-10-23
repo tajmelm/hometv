@@ -17,6 +17,8 @@ export interface Persisted {
   deviceName?: string;
   /** Detects playlist changes made in the panel. */
   playlistsKey?: string;
+  /** When the channel list was last downloaded – refreshed after 12 h. */
+  playlistsLoadedAt?: number;
   epgUrls?: string[];
   /** User chose to use the app without the add-on (demo). */
   standalone?: boolean;
@@ -47,19 +49,64 @@ export function save(p: Persisted): void {
   }
 }
 
-export function loadChannels(): Channel[] | null {
+/*
+ * Channel cache: IndexedDB holds far more than localStorage (~5 MB), so even big
+ * playlists show up instantly on the next start. localStorage stays as fallback.
+ */
+const DB_NAME = 'gmbl-tv';
+const STORE = 'cache';
+
+function openDb(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    if (typeof indexedDB === 'undefined') return reject(new Error('no indexedDB'));
+    const req = indexedDB.open(DB_NAME, 1);
+    req.onupgradeneeded = () => req.result.createObjectStore(STORE);
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+function idb<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest): Promise<T> {
+  return openDb().then(
+    (db) =>
+      new Promise<T>((resolve, reject) => {
+        const tx = db.transaction(STORE, mode);
+        const req = fn(tx.objectStore(STORE));
+        req.onsuccess = () => resolve(req.result as T);
+        req.onerror = () => reject(req.error);
+      }),
+  );
+}
+
+export function loadChannels(): Promise<Channel[] | null> {
+  return idb<Channel[] | undefined>('readonly', (s) => s.get('channels'))
+    .then((list) => (list && list.length ? list : legacyChannels()))
+    .catch(() => legacyChannels());
+}
+
+export function saveChannels(channels: Channel[]): void {
+  idb('readwrite', (s) => s.put(channels, 'channels'))
+    .then(() => {
+      try {
+        localStorage.removeItem(CHANNELS_KEY); // moved to IndexedDB
+      } catch (e) {
+        /* ignore */
+      }
+    })
+    .catch(() => {
+      try {
+        localStorage.setItem(CHANNELS_KEY, JSON.stringify(channels));
+      } catch (e) {
+        /* too big – reloaded on next start */
+      }
+    });
+}
+
+function legacyChannels(): Channel[] | null {
   try {
     const raw = localStorage.getItem(CHANNELS_KEY);
     return raw ? (JSON.parse(raw) as Channel[]) : null;
   } catch (e) {
     return null;
-  }
-}
-
-export function saveChannels(channels: Channel[]): void {
-  try {
-    localStorage.setItem(CHANNELS_KEY, JSON.stringify(channels));
-  } catch (e) {
-    /* large playlists may exceed the quota – they are simply reloaded next start */
   }
 }

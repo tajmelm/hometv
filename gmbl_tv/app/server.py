@@ -22,6 +22,7 @@ Two HTTP servers in one process, standard library only:
     DELETE /api/devices/<id>
 """
 
+import gzip
 import json
 import mimetypes
 import os
@@ -36,18 +37,21 @@ import urllib.request
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "0.4.2"
+VERSION = "0.4.3"
 SYNC_KINDS = ("favorites", "watchlist", "progress")
 DAY_MS = 24 * 3600 * 1000
 TOMBSTONE_TTL_MS = 30 * DAY_MS  # "removed from favourites" markers
 STALE_PROGRESS_MS = 180 * DAY_MS  # unfinished items untouched for half a year
 XTREAM_PARAMS = ("action", "category_id", "series_id", "vod_id")
 DEFAULT_UA = "GMBL-TV/" + VERSION
+PLAYLIST_MAX_AGE = 6 * 3600  # seconds – refreshed in the background after that
+VOD_URL = re.compile(r"/(movie|series)/", re.I)
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
 WWW_DIR = os.path.join(APP_DIR, "www")
 PANEL_FILE = os.path.join(APP_DIR, "panel.html")
 DATA_DIR = os.environ.get("GMBL_DATA", "/data")
 DB_FILE = os.path.join(DATA_DIR, "gmbl.json")
+CACHE_DIR = os.path.join(DATA_DIR, "cache")
 OPTIONS_FILE = os.path.join(DATA_DIR, "options.json")
 TV_PORT = int(os.environ.get("GMBL_TV_PORT", "8765"))
 ADMIN_PORT = int(os.environ.get("GMBL_ADMIN_PORT", "8099"))
@@ -141,6 +145,7 @@ class Store:
                 if body.get("password"):
                     existing["password"] = body["password"]
                 existing["updatedAt"] = now_ms()
+                drop_playlist_cache(existing["id"])
                 result = existing
             else:
                 result = dict(fields, id=uuid.uuid4().hex[:12], password=body.get("password") or "", updatedAt=now_ms())
@@ -152,6 +157,7 @@ class Store:
         with self.lock:
             before = len(self.data["playlists"])
             self.data["playlists"] = [p for p in self.data["playlists"] if p["id"] != pid]
+            drop_playlist_cache(pid)
             for d in self.data["devices"]:
                 d["playlistIds"] = [x for x in d.get("playlistIds", []) if x != pid]
             # Films and series of a deleted playlist take their progress and favourites with them.
@@ -404,6 +410,82 @@ def sanitize_entry(key, entry):
     return clean
 
 
+# ---------------------------------------------------------------- playlist cache
+
+_refreshing = set()
+_refresh_lock = threading.Lock()
+
+
+def cache_path(pid):
+    return os.path.join(CACHE_DIR, re.sub(r"[^\w-]", "", pid) + ".m3u.gz")
+
+
+def drop_playlist_cache(pid):
+    try:
+        os.remove(cache_path(pid))
+    except OSError:
+        pass
+
+
+def strip_vod(text):
+    """Live channels only: films and series of Xtream lists have their own sections in the app."""
+    out, pending, kept, dropped = [], [], 0, 0
+    for line in text.splitlines():
+        s = line.strip()
+        if not s:
+            continue
+        if s.startswith("#"):
+            if s.upper().startswith("#EXTM3U"):
+                out.append(s)
+            else:
+                pending.append(s)
+            continue
+        if VOD_URL.search(s):
+            dropped += 1
+        else:
+            out.extend(pending)
+            out.append(s)
+            kept += 1
+        pending = []
+    return "\n".join(out) + "\n", kept, dropped
+
+
+def refresh_playlist(p):
+    """Download from the provider, keep live channels, store gzip-compressed. Returns the file path."""
+    url = resolve_playlist(p)["m3uUrl"]
+    with urllib.request.urlopen(provider_request(p, url), timeout=180) as resp:
+        raw = resp.read()
+    text = raw.decode("utf-8", errors="replace")
+    slim, kept, dropped = strip_vod(text)
+    os.makedirs(CACHE_DIR, exist_ok=True)
+    path = cache_path(p["id"])
+    tmp = path + ".tmp"
+    with gzip.open(tmp, "wb", compresslevel=6) as f:
+        f.write(slim.encode("utf-8"))
+    os.replace(tmp, path)
+    log("Playlist „%s“ aktualisiert: %d Kanäle (%d Filme/Folgen ausgeblendet, %.1f MB → %.1f MB)"
+        % (p["name"], kept, dropped, len(raw) / 1e6, os.path.getsize(path) / 1e6))
+    return path
+
+
+def refresh_in_background(p):
+    with _refresh_lock:
+        if p["id"] in _refreshing:
+            return
+        _refreshing.add(p["id"])
+
+    def run():
+        try:
+            refresh_playlist(p)
+        except Exception as e:  # noqa: BLE001
+            log("Playlist „%s“ konnte nicht aktualisiert werden: %r" % (p["name"], e))
+        finally:
+            with _refresh_lock:
+                _refreshing.discard(p["id"])
+
+    threading.Thread(target=run, daemon=True).start()
+
+
 def provider_request(p, url):
     return urllib.request.Request(url, headers={"User-Agent": p.get("userAgent") or DEFAULT_UA})
 
@@ -507,6 +589,36 @@ class TvHandler(BaseHandler):
         self.send_header("Content-Length", "0")
         self.end_headers()
 
+    def send_playlist(self, p):
+        """Serve the cached live list; fetch it on first use, refresh it in the background when old."""
+        path = cache_path(p["id"])
+        try:
+            age = time.time() - os.path.getmtime(path)
+        except OSError:
+            age = None
+        try:
+            if age is None:
+                path = refresh_playlist(p)
+            elif age > PLAYLIST_MAX_AGE:
+                refresh_in_background(p)
+        except urllib.error.HTTPError as e:
+            return self.send_error_json(502, "Anbieter antwortet mit Fehler %d" % e.code)
+        except (urllib.error.URLError, OSError) as e:
+            return self.send_error_json(502, "Anbieter nicht erreichbar: %s" % getattr(e, "reason", e))
+        with open(path, "rb") as f:
+            data = f.read()
+        gz = "gzip" in (self.headers.get("Accept-Encoding") or "")
+        if not gz:
+            data = gzip.decompress(data)
+        self.send_response(200)
+        self._headers_common()
+        self.send_header("Content-Type", "audio/x-mpegurl; charset=utf-8")
+        if gz:
+            self.send_header("Content-Encoding", "gzip")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
     def proxy(self, p, url, content_type, timeout):
         """Fetch from the provider and stream the answer to the TV."""
         try:
@@ -576,7 +688,7 @@ class TvHandler(BaseHandler):
             if not p:
                 return self.send_error_json(404, "Playlist ist diesem Gerät nicht zugewiesen")
             if m.group(1) == "playlist":
-                return self.proxy(p, resolve_playlist(p)["m3uUrl"], "audio/x-mpegurl; charset=utf-8", 120)
+                return self.send_playlist(p)
             if p["type"] != "xtream":
                 return self.send_error_json(400, "Filme und Serien gibt es nur mit einem Xtream-Login")
             query = urllib.parse.parse_qs(url.query)

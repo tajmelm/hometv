@@ -418,8 +418,15 @@ export function startApp(root: HTMLElement): void {
       }),
     ).then((lists) => {
       const merged = ([] as Channel[]).concat(...lists);
+      // keep the focus on the same channel when a refresh runs in the background
+      const keepId = focusedChannel() ? focusedChannel().id : p.lastChannelId;
+      const lastId = p.lastChannelId;
+      p.lastChannelId = keepId;
       setChannels(merged);
+      p.lastChannelId = lastId;
       storage.saveChannels(merged);
+      p.playlistsLoadedAt = Date.now();
+      persist();
       if (merged.length) toast(merged.length + ' Kanäle geladen');
     });
   }
@@ -447,7 +454,8 @@ export function startApp(root: HTMLElement): void {
         if (changed) Object.keys(catsCache).forEach((k) => delete catsCache[k]);
         p.playlistsKey = key;
         persist();
-        if (force || changed || !s.channels.length) return loadServerPlaylists(cfg);
+        const stale = Date.now() - (p.playlistsLoadedAt || 0) > 12 * 3600 * 1000;
+        if (force || changed || stale || !s.channels.length) return loadServerPlaylists(cfg);
       })
       .catch((e: Error) => {
         if (e instanceof AuthError) forgetPairing();
@@ -2577,19 +2585,18 @@ export function startApp(root: HTMLElement): void {
 
   // ---------- boot ----------
   applyTheme(p.mode, p.accent);
-  const cached = storage.loadChannels();
-  if (cached && cached.length) setChannels(cached);
-
-  if (paired()) {
+  if (paired() || p.standalone) {
     s.screen = 'main';
-    syncFromServer(false).then(() => syncNow(false)); // cached channels show at once
-  } else if (p.standalone) {
-    s.screen = 'main';
-    if (!s.channels.length) loadDemo();
-  } else {
-    openConnect();
-  }
+    s.syncing = paired(); // shows "Synchronisiere …" until the cache is read
+  } else openConnect();
   render();
+  storage.loadChannels().then((cached) => {
+    if (cached && cached.length && !s.channels.length) setChannels(cached);
+    if (paired()) {
+      syncFromServer(false).then(() => syncNow(false)); // reloads only if the panel changed something
+    } else if (p.standalone && !s.channels.length) loadDemo();
+    render();
+  });
 }
 
 export { WATCHED_AT };
