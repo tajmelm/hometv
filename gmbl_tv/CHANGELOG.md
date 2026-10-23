@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.5.5
+- Hisense-Installer: „V2 automatisch probieren“ – installiert im App-Format des TVs und prüft nach jeder Variante die App-Liste.
+
 ## 0.5.4
 - Hisense-Installer: V2-Installation mit App-Infos als Objekt oder Text, App-Liste wartet auf die echte Antwort des TVs.
 

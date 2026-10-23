@@ -117,6 +117,7 @@ PAGE = """<!doctype html>
   <h1>GMBL TV für deinen Hisense</h1>
   <p>Installiert GMBL TV als eigene App. Die App lädt ihre Oberfläche danach direkt von deinem Home Assistant.</p>
   <div class="row">
+    <button id="auto" tabindex="0">V2 automatisch probieren</button>
     <button id="install" tabindex="0">Installieren</button>
     <button id="install2" tabindex="0">V2 (Objekt)</button>
     <button id="install3" tabindex="0">V2 (Text)</button>
@@ -131,7 +132,7 @@ PAGE = """<!doctype html>
 (function () {
   var APP = { id: '__APPID__', name: 'GMBL TV', url: '__APPURL__', icon: '__ICON__' };
   var msg = document.getElementById('msg');
-  var buttons = ['install', 'install2', 'install3', 'check', 'remove'].map(function (id) { return document.getElementById(id); });
+  var buttons = ['auto', 'install', 'install2', 'install3', 'check', 'remove'].map(function (id) { return document.getElementById(id); });
   function show(v) {
     try { return typeof v + ' ' + (typeof v === 'string' ? v : JSON.stringify(v)); } catch (e) { return String(v); }
   }
@@ -157,7 +158,7 @@ PAGE = """<!doctype html>
     say('Diese Seite muss am Hisense-TV unter vidaahub.com geöffnet werden (DNS auf Home Assistant gestellt?).', 'err');
     return false;
   }
-  buttons[0].onclick = function () {
+  buttons[1].onclick = function () {
     if (!available('Hisense_installApp')) return;
     say('Installiere …');
     try {
@@ -199,9 +200,9 @@ PAGE = """<!doctype html>
       setTimeout(function () { if (!answered) diag(label + ': keine Antwort nach 8 s'); }, 8000);
     } catch (e) { say(label + '-Fehler: ' + e.message, 'err'); }
   }
-  buttons[1].onclick = function () { installV2(false); };
-  buttons[2].onclick = function () { installV2(true); };
-  buttons[3].onclick = function () {
+  buttons[2].onclick = function () { installV2(false); };
+  buttons[3].onclick = function () { installV2(true); };
+  buttons[4].onclick = function () {
     if (!available('Hisense_getInstalledApps')) return;
     say('Frage installierte Apps ab …');
     var answered = false;
@@ -219,7 +220,7 @@ PAGE = """<!doctype html>
       setTimeout(function () { if (!answered) { say('Keine Antwort vom TV auf die App-Liste.', 'err'); } }, 8000);
     } catch (e) { say('Fehler: ' + e.message, 'err'); }
   };
-  buttons[4].onclick = function () {
+  buttons[5].onclick = function () {
     if (!available('Hisense_uninstallApp')) return;
     say('Entferne …');
     try {
@@ -230,6 +231,63 @@ PAGE = """<!doctype html>
       });
     } catch (e) { say('Fehler: ' + e.message, 'err'); }
   };
+  // ---- V2 in the TV's own app format, tried variant by variant until the app shows up
+  function listApps(cb) {
+    var done = false;
+    function finish(v) { if (done) return; done = true; cb(show(v)); }
+    try {
+      var r = window.Hisense_getInstalledApps(function (v) { finish(v); });
+      if (r !== undefined && r !== null) finish(r);
+    } catch (e) { finish('Fehler ' + e.message); }
+    setTimeout(function () { finish('keine Antwort'); }, 6000);
+  }
+  function baseInfo(extra) {
+    var o = { AppName: APP.name, appId: 'GMBLTV', URL: APP.url, image: APP.icon, StoreType: 99,
+      from: 'store', remove: true, isShowOnLauncher: true };
+    for (var k in extra) o[k] = extra[k];
+    return o;
+  }
+  var HTTPS_ICON = location.origin + '/icon.png';
+  var VARIANTS = [
+    { label: 'Text, App-Format', arg: function () { return JSON.stringify(baseInfo({})); } },
+    { label: 'Text, Zahl-ID', arg: function () { return JSON.stringify(baseInfo({ appId: '90001', mediaId: '90001' })); } },
+    { label: 'Objekt, App-Format', arg: function () { return baseInfo({}); } },
+    { label: 'Text, AppInfo-Liste', arg: function () { return JSON.stringify({ AppInfo: [baseInfo({})] }); } },
+    { label: 'Text, from=preset', arg: function () { return JSON.stringify(baseInfo({ from: 'preset' })); } },
+    { label: 'Text, Symbol über https', arg: function () { return JSON.stringify(baseInfo({ image: HTTPS_ICON })); } },
+    { label: 'Text, StoreType als Text', arg: function () { return JSON.stringify(baseInfo({ StoreType: 'store' })); } },
+    { label: 'Text, mit Symbol-Feldern', arg: function () {
+        return JSON.stringify(baseInfo({ appName: APP.name, thumbnail: APP.icon, iconSmall: APP.icon, iconBig: APP.icon, appUrl: APP.url, storeType: 'store' }));
+      } }
+  ];
+  function runVariant(i) {
+    if (i >= VARIANTS.length) { say('Keine Variante hat GMBL TV in die App-Liste gebracht.', 'err'); return; }
+    var v = VARIANTS[i];
+    say('Probiere ' + (i + 1) + '/' + VARIANTS.length + ': ' + v.label + ' …');
+    var answered = false;
+    function next(code) {
+      if (answered) return;
+      answered = true;
+      setTimeout(function () {
+        listApps(function (text) {
+          var found = text.indexOf('GMBL') >= 0;
+          diag((i + 1) + ') ' + v.label + ' → Code ' + code + (found ? ' → IN DER LISTE ✓' : ''));
+          if (found) say('Geschafft mit Variante ' + (i + 1) + ' (' + v.label + ')! DNS zurückstellen, TV neu starten, in den Apps nachsehen.', 'ok');
+          else runVariant(i + 1);
+        });
+      }, 1500);
+    }
+    try {
+      window.Hisense_installApp_V2(v.arg(), function (status) { next(show(status)); });
+      setTimeout(function () { next('keine Antwort'); }, 6000);
+    } catch (e) { next('Fehler ' + e.message); }
+  }
+  buttons[0].onclick = function () {
+    if (!available('Hisense_installApp_V2') || !available('Hisense_getInstalledApps')) return;
+    document.getElementById('diag').textContent = '';
+    runVariant(0);
+  };
+
   document.addEventListener('keydown', function (e) {
     if (e.keyCode === 37) { focus(Math.max(0, idx - 1)); e.preventDefault(); }
     else if (e.keyCode === 39) { focus(Math.min(buttons.length - 1, idx + 1)); e.preventDefault(); }
