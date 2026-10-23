@@ -26,8 +26,8 @@ const KEY = 'gmbl-tv:v1';
 const CHANNELS_KEY = 'gmbl-tv:channels:v1';
 
 export const DEFAULTS: Persisted = {
-  mode: 'dark',
-  accent: 'blue',
+  mode: 'glass',
+  accent: 'gmbl',
 };
 
 export function load(): Persisted {

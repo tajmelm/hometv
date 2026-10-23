@@ -1,5 +1,5 @@
 export type ThemeMode = 'light' | 'dark' | 'glass';
-export type Accent = 'blue' | 'red' | 'green' | 'yellow' | 'orange';
+export type Accent = 'gmbl' | 'blue' | 'red' | 'green' | 'yellow' | 'orange';
 
 export const MODES: { id: ThemeMode; label: string }[] = [
   { id: 'light', label: 'Hell' },
@@ -7,7 +7,30 @@ export const MODES: { id: ThemeMode; label: string }[] = [
   { id: 'glass', label: 'Glas' },
 ];
 
-export const ACCENTS: { id: Accent; label: string; color: string; onAccent: string }[] = [
+interface AccentDef {
+  id: Accent;
+  label: string;
+  /** Solid colour for text, borders and outlines. */
+  color: string;
+  onAccent: string;
+  /** Fill for focused elements and progress bars – a gradient for the logo theme. */
+  fill?: string;
+  /** Two background glows in the glass theme (r,g,b). */
+  glow?: [string, string];
+}
+
+/** Colours taken from the GMBL TV logo: neon cyan → electric blue → violet magenta. */
+export const LOGO_GRADIENT = 'linear-gradient(100deg, #12b8ff 0%, #3f6bff 45%, #8a3dff 75%, #d43cff 100%)';
+
+export const ACCENTS: AccentDef[] = [
+  {
+    id: 'gmbl',
+    label: 'GMBL',
+    color: '#5a6cff',
+    onAccent: '#FFFFFF',
+    fill: LOGO_GRADIENT,
+    glow: ['18,184,255', '196,60,255'],
+  },
   { id: 'blue', label: 'Blau', color: '#2F7BFF', onAccent: '#FFFFFF' },
   { id: 'red', label: 'Rot', color: '#E5484D', onAccent: '#FFFFFF' },
   { id: 'green', label: 'Grün', color: '#2FBF71', onAccent: '#0C1410' },
@@ -15,15 +38,22 @@ export const ACCENTS: { id: Accent; label: string; color: string; onAccent: stri
   { id: 'orange', label: 'Orange', color: '#FF8A1F', onAccent: '#1A0F05' },
 ];
 
+/** What the settings show as colour sample. */
+export function accentSwatch(a: AccentDef): string {
+  return a.fill || a.color;
+}
+
 export function applyTheme(mode: ThemeMode, accent: Accent): void {
   const a = ACCENTS.find((x) => x.id === accent) || ACCENTS[0];
   const root = document.documentElement;
   root.setAttribute('data-mode', mode);
+  root.setAttribute('data-accent', a.id);
   const hex = a.color.replace('#', '');
-  const r = parseInt(hex.slice(0, 2), 16);
-  const g = parseInt(hex.slice(2, 4), 16);
-  const b = parseInt(hex.slice(4, 6), 16);
+  const rgb = parseInt(hex.slice(0, 2), 16) + ',' + parseInt(hex.slice(2, 4), 16) + ',' + parseInt(hex.slice(4, 6), 16);
   root.style.setProperty('--accent', a.color);
-  root.style.setProperty('--accent-rgb', r + ',' + g + ',' + b);
+  root.style.setProperty('--accent-rgb', rgb);
   root.style.setProperty('--on-accent', a.onAccent);
+  root.style.setProperty('--accent-fill', a.fill || a.color);
+  root.style.setProperty('--glow1-rgb', a.glow ? a.glow[0] : rgb);
+  root.style.setProperty('--glow2-rgb', a.glow ? a.glow[1] : rgb);
 }

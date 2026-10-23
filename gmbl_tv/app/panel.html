@@ -10,7 +10,8 @@
   :root {
     --bg: #f3f5f9; --card: #ffffff; --field: #eef1f6; --line: rgba(15,20,30,.09);
     --text: #141821; --text-2: #5b6473; --text-3: #8f97a5;
-    --accent: #2f7bff; --on-accent: #ffffff; --accent-soft: rgba(47,123,255,.12);
+    --accent: #5a6cff; --on-accent: #ffffff; --accent-soft: rgba(90,108,255,.12);
+    --accent-fill: linear-gradient(100deg, #12b8ff 0%, #3f6bff 45%, #8a3dff 75%, #d43cff 100%);
     --danger: #d93d43; --ok: #1f9d5a;
     --font: Roboto, "Segoe UI", -apple-system, "Helvetica Neue", Arial, sans-serif;
     color-scheme: light;
@@ -19,7 +20,7 @@
     :root {
       --bg: #0e1014; --card: #161920; --field: #1f232c; --line: rgba(255,255,255,.07);
       --text: #f2f4f8; --text-2: #9aa3b2; --text-3: #626a79;
-      --accent-soft: rgba(47,123,255,.2); --danger: #ff6b70; --ok: #3fcf83;
+      --accent-soft: rgba(90,108,255,.22); --danger: #ff6b70; --ok: #3fcf83;
       color-scheme: dark;
     }
   }
@@ -38,7 +39,7 @@
   input:focus, select:focus, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   input.code { font-size: 26px; letter-spacing: .35em; font-variant-numeric: tabular-nums; text-align: center; max-width: 230px; font-weight: 700; }
   button { font: inherit; font-weight: 600; border: 0; border-radius: 9px; padding: 10px 16px; cursor: pointer; background: var(--field); color: var(--text); }
-  button.primary { background: var(--accent); color: var(--on-accent); }
+  button.primary { background: var(--accent-fill); color: var(--on-accent); }
   button.danger { color: var(--danger); }
   button.danger.armed { background: var(--danger); color: #fff; }
   button.small { padding: 6px 11px; font-size: 13px; }

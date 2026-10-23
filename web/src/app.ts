@@ -1,5 +1,5 @@
 import { parseM3u, type Channel } from './m3u';
-import { applyTheme, ACCENTS, MODES } from './theme';
+import { accentSwatch, applyTheme, ACCENTS, MODES } from './theme';
 import * as storage from './storage';
 import { Html5Player, type PlayerAdapter } from './player';
 import { toAction, type Action } from './keys';
@@ -1219,7 +1219,7 @@ export function startApp(root: HTMLElement): void {
         title: 'Akzentfarbe',
         items: ACCENTS.map((a) => ({
           label: a.label,
-          swatch: a.color,
+          swatch: accentSwatch(a),
           active: p.accent === a.id,
           act: () => {
             p.accent = a.id;
