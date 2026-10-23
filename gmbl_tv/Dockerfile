@@ -2,7 +2,8 @@ ARG BUILD_FROM
 FROM $BUILD_FROM
 
 # Server uses only the Python standard library – no pip packages needed.
-RUN apk add --no-cache python3
+# openssl creates the certificate for the Hisense installer page.
+RUN apk add --no-cache python3 openssl
 
 COPY app /app
 

@@ -34,17 +34,21 @@ Findet ein TV das Add-on nicht: in der App **Manuell verbinden** und die HA-IP e
 
 ## Hisense (VIDAA): GMBL TV als eigene App
 
-Hisense bietet keinen offiziellen Weg für private Apps. Über das Community-Projekt
-**Vidaa-Edge** (vidaahub) lässt sich GMBL TV aber als eigene App mit Logo installieren –
-die App lädt ihre Oberfläche dabei direkt von diesem Add-on und bleibt damit automatisch aktuell.
+VIDAA installiert eigene Apps nur von einer Seite unter „vidaahub.com“. Das Add-on spielt diese
+Seite für 30 Minuten selbst – ohne fremde Server, alles bleibt im Heimnetz:
 
-1. Add-on läuft, `http://<HA-IP>:8765` öffnet im Browser die App (Logo, Kopplungscode).
-2. Am TV der Anleitung von Vidaa-Edge folgen (DNS umstellen, vidaahub.com öffnen, **+**).
-3. Als Adresse `http://<HA-IP>:8765` eintragen, als Name „GMBL TV“.
+1. Einmalig: **Konfiguration → Netzwerk** im Add-on – bei `53/udp` „53“, bei `80/tcp` „80“ und bei
+   `443/tcp` „443“ eintragen, speichern, Add-on neu starten. (Standard ist aus.)
+2. Im Panel **„Installationsmodus starten“**.
+3. Am TV den DNS auf die IP von Home Assistant stellen, im Browser `vidaahub.com` öffnen,
+   Zertifikatswarnung bestätigen, **Installieren**.
+4. DNS am TV zurück auf „Automatisch“, TV neu starten. Modus im Panel beenden
+   (oder er endet nach 30 Min. von selbst). Die Ports kannst du danach wieder leeren.
 
-Hinweise: Vidaa-Edge ist inoffiziell und experimentell. VIDAA spielt MPEG-TS meist nicht direkt –
-bei Xtream-Playlists daher **Stream-Format: HLS (m3u8)** wählen (Live-Kanäle stellt die App auf VIDAA
-zusätzlich automatisch auf HLS um).
+Während der Modus läuft, beantwortet das Add-on nur `vidaahub.com` selbst, alle anderen
+Namen gibt es an den normalen DNS weiter. Falls die eigene IP nicht erkannt wird: Option `ha_ip`.
+Die App lädt ihre Oberfläche später direkt von diesem Add-on und ist damit immer aktuell.
+VIDAA spielt MPEG-TS meist nicht direkt – bei Xtream daher **Stream-Format: HLS (m3u8)** wählen.
 
 ## Sync
 

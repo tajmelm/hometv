@@ -37,7 +37,9 @@ import urllib.request
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "0.4.4"
+from installer import Installer
+
+VERSION = "0.5.0"
 SYNC_KINDS = ("favorites", "watchlist", "progress")
 DAY_MS = 24 * 3600 * 1000
 TOMBSTONE_TTL_MS = 30 * DAY_MS  # "removed from favourites" markers
@@ -69,12 +71,16 @@ def log(msg):
     print(time.strftime("%H:%M:%S"), msg, flush=True)
 
 
-def server_name():
+def option(name):
     try:
         with open(OPTIONS_FILE, encoding="utf-8") as f:
-            return json.load(f).get("server_name") or "GMBL Sync"
+            return json.load(f).get(name)
     except (OSError, ValueError):
-        return "GMBL Sync"
+        return None
+
+
+def server_name():
+    return option("server_name") or "GMBL Sync"
 
 
 # --------------------------------------------------------------------------- store
@@ -491,6 +497,7 @@ def provider_request(p, url):
 
 
 STORE = None  # set in main()
+INSTALLER = None  # Hisense VIDAA installer, set in main()
 
 
 # --------------------------------------------------------------------------- http helpers
@@ -729,6 +736,11 @@ class AdminHandler(BaseHandler):
             return self.send_file(PANEL_FILE)
         if method == "GET" and path == "/logo.png":
             return self.send_file(os.path.join(WWW_DIR, "icon-192.png"))
+        if path == "/api/installer":
+            if method == "POST":
+                action = self.read_json().get("action")
+                return self.send_json(200, INSTALLER.start() if action == "start" else INSTALLER.stop())
+            return self.send_json(200, INSTALLER.state())
         if method == "GET" and path == "/api/state":
             return self.send_json(200, STORE.admin_state())
         if method == "POST" and path == "/api/playlists":
@@ -763,7 +775,9 @@ class AdminHandler(BaseHandler):
 
 def main():
     global STORE
+    global INSTALLER
     STORE = Store(DB_FILE)
+    INSTALLER = Installer(DATA_DIR, WWW_DIR, TV_PORT, log, option)
     tv = ThreadingHTTPServer(("0.0.0.0", TV_PORT), TvHandler)
     admin = ThreadingHTTPServer(("0.0.0.0", ADMIN_PORT), AdminHandler)
     threading.Thread(target=admin.serve_forever, daemon=True).start()

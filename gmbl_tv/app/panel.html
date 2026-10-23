@@ -66,6 +66,8 @@
   .msg.ok { color: var(--ok); }
   .hint { background: var(--accent-soft); border-radius: 10px; padding: 12px 14px; font-size: 13.5px; }
   .hint code { font-weight: 700; }
+  .steps { margin: 6px 0 0; padding-left: 22px; display: grid; gap: 6px; font-size: 14px; }
+  .steps strong { font-weight: 600; }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -150,6 +152,17 @@
       </div>
       <div class="msg" id="pl-msg"></div>
     </form>
+  </section>
+
+  <section class="card" aria-labelledby="inst-title">
+    <div class="item-head">
+      <div style="flex:1">
+        <h2 id="inst-title">Hisense-App installieren (VIDAA)</h2>
+        <div class="sub">Installiert GMBL TV als eigene App auf Hisense-Fernsehern – alles bleibt in deinem Netz.</div>
+      </div>
+      <button type="button" class="primary" id="inst-btn">Installationsmodus starten</button>
+    </div>
+    <div id="inst-body"></div>
   </section>
 
   <div class="hint" id="tv-hint"></div>
@@ -349,6 +362,48 @@
     }).then(function (s) { state = s; $('pl-form').hidden = true; render(); })
       .catch(function (err) { setMsg($('pl-msg'), err.message, 'err'); });
   });
+
+  // ---- Hisense installer
+  var inst = null;
+  function renderInstaller() {
+    if (!inst) return;
+    var btn = $('inst-btn');
+    btn.textContent = inst.active ? 'Installationsmodus beenden' : 'Installationsmodus starten';
+    btn.className = inst.active ? '' : 'primary';
+    var ip = inst.haIp || '<IP von Home Assistant>';
+    var p = inst.ports;
+    var portsOff = p && (!p['53/udp'] || !p['80/tcp'] || !p['443/tcp']);
+    var html = '';
+    if (inst.error) html += '<div class="msg err">' + esc(inst.error) + '</div>';
+    if (portsOff) {
+      html += '<div class="hint">Zuerst einmalig die Ports freigeben: <strong>Einstellungen → Add-ons → GMBL TV → Konfiguration → Netzwerk</strong>, ' +
+        'dort bei <code>53/udp</code> „53“, bei <code>80/tcp</code> „80“ und bei <code>443/tcp</code> „443“ eintragen, speichern, Add-on neu starten. ' +
+        'Nach der Installation kannst du die Felder wieder leeren.</div>';
+    }
+    html += '<div class="sub" style="margin-top:4px">' + (inst.active
+      ? '<span class="dot on"></span>Aktiv – endet automatisch in ' + Math.ceil(inst.remaining / 60) + ' Min.'
+      : 'Aus') + '</div>';
+    html += '<ol class="steps">' +
+      '<li>Am TV: <strong>Einstellungen → Netzwerk → Netzwerkkonfiguration</strong>, IP-Modus „Manuell“, IP/Maske/Gateway wie bisher, als <strong>DNS ' + esc(ip) + '</strong>.</li>' +
+      '<li>Im Browser des TVs <strong>vidaahub.com</strong> öffnen und die Zertifikatswarnung bestätigen.</li>' +
+      '<li>Auf <strong>Installieren</strong> drücken – GMBL TV erscheint in den Apps.</li>' +
+      '<li>DNS am TV wieder auf „Automatisch“ stellen und den TV neu starten.</li>' +
+      '<li>Hier den Installationsmodus beenden (sonst nach 30 Min. von selbst).</li></ol>';
+    $('inst-body').innerHTML = html;
+  }
+  function loadInstaller() {
+    return api('GET', 'api/installer').then(function (s) { inst = s; renderInstaller(); }).catch(function () {});
+  }
+  $('inst-btn').addEventListener('click', function () {
+    var btn = $('inst-btn');
+    btn.disabled = true;
+    api('POST', 'api/installer', { action: inst && inst.active ? 'stop' : 'start' })
+      .then(function (s) { inst = s; renderInstaller(); })
+      .catch(function (e) { inst = inst || {}; inst.error = e.message; renderInstaller(); })
+      .then(function () { btn.disabled = false; });
+  });
+  loadInstaller();
+  setInterval(loadInstaller, 15000);
 
   load();
   // Pick up waiting TVs and "last seen" without reloading the page.
