@@ -27,10 +27,10 @@ import {
 } from './sync';
 import { MANUAL_DEFAULT, SERVER_PORT } from './config';
 import { SyncStore, WATCHED_AT, type SyncEntry, type VodMeta } from './syncstore';
-import { episodeUrl, movieUrl, XtreamClient, type Episode, type XtreamLogin } from './xtream';
+import { episodeUrl, movieUrl, XtreamClient, type Episode, type XSeries, type XtreamLogin, type XVod } from './xtream';
 
 type Zone = 'nav' | 'groups' | 'channels';
-type Section = 'live' | 'movies' | 'series';
+type Section = 'live' | 'movies' | 'series' | 'search';
 type ConnectPhase = 'search' | 'loading' | 'code' | 'notfound' | 'manual';
 interface Group {
   key: string;
@@ -80,6 +80,8 @@ interface Detail {
   seasonIdx: number;
   epIndex: number;
   epOffset: number;
+  /** Focus is on the "watched" button at the end of the episode row. */
+  epAction: boolean;
   focus: 'buttons' | 'seasons' | 'episodes';
   btn: number;
 }
@@ -145,6 +147,8 @@ export function startApp(root: HTMLElement): void {
     groupOffset: 0,
     channelIndex: 0,
     channelOffset: 0,
+    /** Focus is on the favourite button at the end of the channel row. */
+    rowAction: false,
     selectedGroup: ALL,
     channels: [] as Channel[],
     groups: [] as Group[],
@@ -180,6 +184,8 @@ export function startApp(root: HTMLElement): void {
     detail: null as Detail | null,
     modal: null as Modal | null,
     vod: null as VodPlayback | null,
+    /** Button bar in the film/episode player: ◀◀ 30 · Play/Pause · Stopp · 30 ▶▶ */
+    ctrl: { bar: false, index: 1 },
   };
   const catsCache: Record<string, VCat[]> = {};
   const itemsCache: Record<string, VItem[]> = {};
@@ -216,6 +222,14 @@ export function startApp(root: HTMLElement): void {
         </section>
         <div class="vdetail panel" id="vdetail"></div>
       </section>
+      <section class="search" id="search">
+        <section class="panel sk">
+          <div class="panel-title"><span>Suche</span></div>
+          <div class="sq" id="sq"></div>
+          <div class="kb" id="kb"></div>
+        </section>
+        <section class="panel sres" id="sres"></section>
+      </section>
       <section class="settings panel" id="settings"></section>
       <section class="connect" id="connect"></section>
     </div>
@@ -238,6 +252,9 @@ export function startApp(root: HTMLElement): void {
   const vgridTitleEl = $('vgrid-title');
   const vdetailEl = $('vdetail');
   const settingsEl = $('settings');
+  const sqEl = $('sq');
+  const kbEl = $('kb');
+  const sresEl = $('sres');
   const connectEl = $('connect');
   const modalEl = $('modal');
   const toastEl = $('toast');
@@ -916,6 +933,7 @@ export function startApp(root: HTMLElement): void {
       seasonIdx: 0,
       epIndex: 0,
       epOffset: 0,
+      epAction: false,
       focus: 'buttons',
       btn: 0,
     };
@@ -1167,6 +1185,9 @@ export function startApp(root: HTMLElement): void {
     s.vod = null;
     s.fullscreen = false;
     s.overlay = false;
+    s.ctrl.bar = false;
+    seek.active = false;
+    clearTimeout(seek.timer);
     if (s.section !== 'live' && isVirtual(s.v.selected)) showVirtual(s.v.selected);
   }
 
@@ -1191,9 +1212,241 @@ export function startApp(root: HTMLElement): void {
     s.overlay = true;
     clearTimeout(vodOverlayTimer);
     vodOverlayTimer = window.setTimeout(() => {
-      if (!player.isPaused()) s.overlay = false;
+      if (!player.isPaused() && !s.ctrl.bar) s.overlay = false;
       render();
-    }, 4000);
+    }, 5000);
+  }
+
+  // ---------- global search: live TV, films and series ----------
+  const KB_KEYS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÜ0123456789'.split('').concat(['␣', '⌫', '✕']);
+  const KB_COLS = 6;
+  const SEARCH_TITLES = ['Live TV', 'Filme', 'Serien'];
+  interface SearchHit {
+    channel?: Channel;
+    item?: VItem;
+  }
+  const q = {
+    text: '',
+    kb: 0,
+    zone: 'kb' as 'kb' | 'res',
+    sec: 0,
+    idx: [0, 0, 0],
+    loading: false,
+    results: [[], [], []] as SearchHit[][],
+  };
+  let vodIndex: { movies: VItem[]; series: VItem[] } | null = null;
+  let searchTimer = 0;
+  let fromSearch = false;
+
+  const norm = (text: string) =>
+    text
+      .toLowerCase()
+      .replace(/ß/g, 'ss')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '');
+
+  function movieItem(pid: string, x: XVod): VItem {
+    const key = 'movie:' + pid + ':' + x.stream_id;
+    const pr = progressOf(key);
+    return {
+      key,
+      meta: { type: 'movie', title: x.name, poster: x.stream_icon, playlistId: pid, id: String(x.stream_id), ext: x.container_extension || 'mp4' },
+      progress: pr && !pr.watched && pr.dur ? (pr.pos || 0) / pr.dur : undefined,
+    };
+  }
+
+  function seriesItem(pid: string, x: XSeries): VItem {
+    return {
+      key: 'series:' + pid + ':' + x.series_id,
+      meta: { type: 'series', title: x.name, poster: x.cover, playlistId: pid, id: String(x.series_id) },
+    };
+  }
+
+  /** Loads the complete film and series lists once – the provider has no search of its own. */
+  function loadVodIndex(): void {
+    const pls = xtreamPlaylists();
+    if (vodIndex || q.loading || !pls.length || !paired()) return;
+    q.loading = true;
+    Promise.all(
+      pls.map((pl) =>
+        Promise.all([
+          client().allVod(pl.id).catch(() => [] as XVod[]),
+          client().allSeries(pl.id).catch(() => [] as XSeries[]),
+        ]).then(([movies, series]) => ({
+          movies: movies.map((x) => movieItem(pl.id, x)),
+          series: series.map((x) => seriesItem(pl.id, x)),
+        })),
+      ),
+    ).then((parts) => {
+      vodIndex = {
+        movies: ([] as VItem[]).concat(...parts.map((x) => x.movies)),
+        series: ([] as VItem[]).concat(...parts.map((x) => x.series)),
+      };
+      q.loading = false;
+      runSearch();
+    });
+  }
+
+  function runSearch(): void {
+    const words = norm(q.text).split(/\s+/).filter(Boolean);
+    q.idx = [0, 0, 0];
+    if (words.join('').length < 2) {
+      q.results = [[], [], []];
+      render();
+      return;
+    }
+    const match = (name: string) => {
+      const n = norm(name);
+      return words.every((w) => n.indexOf(w) >= 0);
+    };
+    q.results = [
+      s.channels.filter((c) => match(c.name)).slice(0, 60).map((c) => ({ channel: c })),
+      vodIndex ? vodIndex.movies.filter((x) => match(x.meta.title)).slice(0, 60).map((item) => ({ item })) : [],
+      vodIndex ? vodIndex.series.filter((x) => match(x.meta.title)).slice(0, 60).map((item) => ({ item })) : [],
+    ];
+    render();
+  }
+
+  function typeKey(k: string): void {
+    if (k === '⌫') q.text = q.text.slice(0, -1);
+    else if (k === '✕') q.text = '';
+    else if (q.text.length < 40) q.text += k === '␣' ? ' ' : k;
+    clearTimeout(searchTimer);
+    searchTimer = window.setTimeout(runSearch, 250);
+  }
+
+  function openSearch(): void {
+    s.section = 'search';
+    s.screen = 'main';
+    s.zone = 'channels';
+    s.detail = null;
+    q.zone = 'kb';
+    loadVodIndex();
+  }
+
+  function nonEmptySections(): number[] {
+    return [0, 1, 2].filter((i) => q.results[i].length > 0);
+  }
+
+  function openHit(sec: number, hit: SearchHit): void {
+    if (hit.channel) {
+      const c = hit.channel;
+      s.section = 'live';
+      s.selectedGroup = ALL;
+      refilter();
+      s.channelIndex = Math.max(0, s.visible.indexOf(c));
+      s.zone = 'channels';
+      if (s.playingId !== c.id) playChannel(c);
+      s.fullscreen = true;
+      showOverlay();
+    } else if (hit.item) {
+      openVod(sec === 1 ? 'movies' : 'series');
+      openItem(hit.item);
+      fromSearch = true;
+    }
+  }
+
+  function handleSearch(a: Action): void {
+    if (q.zone === 'kb') {
+      const col = q.kb % KB_COLS;
+      if (a === 'up') {
+        if (q.kb >= KB_COLS) q.kb -= KB_COLS;
+      } else if (a === 'down') {
+        if (q.kb + KB_COLS < KB_KEYS.length) q.kb += KB_COLS;
+      } else if (a === 'left') {
+        if (col === 0) openNav();
+        else q.kb--;
+      } else if (a === 'right') {
+        if (col === KB_COLS - 1 || q.kb === KB_KEYS.length - 1) {
+          const secs = nonEmptySections();
+          if (secs.length) {
+            q.zone = 'res';
+            q.sec = secs[0];
+          }
+        } else q.kb++;
+      } else if (a === 'ok') typeKey(KB_KEYS[q.kb]);
+      else if (a === 'back') openNav();
+      return;
+    }
+    const secs = nonEmptySections();
+    if (!secs.length) {
+      q.zone = 'kb';
+      return;
+    }
+    if (secs.indexOf(q.sec) < 0) q.sec = secs[0];
+    const hits = q.results[q.sec];
+    const pos = secs.indexOf(q.sec);
+    if (a === 'left') {
+      if (q.idx[q.sec] > 0) q.idx[q.sec]--;
+      else q.zone = 'kb';
+    } else if (a === 'right') q.idx[q.sec] = clamp(q.idx[q.sec] + 1, 0, hits.length - 1);
+    else if (a === 'up') {
+      if (pos > 0) q.sec = secs[pos - 1];
+    } else if (a === 'down') {
+      if (pos < secs.length - 1) q.sec = secs[pos + 1];
+    } else if (a === 'ok') openHit(q.sec, hits[q.idx[q.sec]]);
+    else if (a === 'red') {
+      const hit = hits[q.idx[q.sec]];
+      if (hit.channel) toggleFavorite(hit.channel);
+      else if (hit.item) toggleItemFavorite(hit.item);
+    } else if (a === 'back') q.zone = 'kb';
+  }
+
+  function drawSearch(): void {
+    sqEl.innerHTML =
+      (q.text ? esc(q.text) : '<span class="muted">Titel oder Sender …</span>') + '<span class="caret"></span>';
+    kbEl.innerHTML = KB_KEYS.map(
+      (k, i) =>
+        `<div class="key${q.zone === 'kb' && i === q.kb ? ' focused' : ''}${k.length > 1 || k === '␣' || k === '⌫' || k === '✕' ? ' wide' : ''}" data-key="${i}">${
+          k === '␣' ? 'Leerz.' : k === '✕' ? 'Leeren' : esc(k)
+        }</div>`,
+    ).join('');
+
+    if (norm(q.text).replace(/\s/g, '').length < 2) {
+      sresEl.innerHTML =
+        '<div class="empty">Mit der Tastatur links tippen – gesucht wird gleichzeitig in Live-TV, Filmen und Serien.' +
+        (q.loading ? '<br><span class="muted">Film- und Serienliste wird geladen …</span>' : '') +
+        '</div>';
+      return;
+    }
+    const secs = nonEmptySections();
+    if (!secs.length) {
+      sresEl.innerHTML = `<div class="empty">Nichts gefunden für „${esc(q.text)}“.${
+        q.loading ? '<br><span class="muted">Film- und Serienliste wird noch geladen …</span>' : ''
+      }</div>`;
+      return;
+    }
+    sresEl.innerHTML = secs
+      .map((i) => {
+        const hits = q.results[i];
+        const per = i === 0 ? 4 : 8;
+        const idx = q.idx[i];
+        const off = Math.max(0, Math.min(idx - (per - 2), hits.length - per));
+        const strip = hits
+          .slice(off, off + per)
+          .map((h, j) => {
+            const n = off + j;
+            const focused = q.zone === 'res' && q.sec === i && n === idx;
+            if (h.channel) {
+              const c = h.channel;
+              return `<div class="hit-ch${focused ? ' focused' : ''}" data-hit="${i}:${n}">${logoHtml(c)}<div><div class="name">${esc(c.name)}</div><div class="muted">${esc(c.group)}</div></div>${
+                isFav(c) ? `<span class="fav">${ICONS.star}</span>` : ''
+              }</div>`;
+            }
+            const it = h.item as VItem;
+            return (
+              `<div class="card${focused ? ' focused' : ''}" data-hit="${i}:${n}"><div class="poster">${
+                it.meta.poster ? `<img src="${esc(it.meta.poster)}" alt="" loading="lazy">` : `<span>${esc(initials(it.meta.title))}</span>`
+              }${sync.isOn('favorites', it.key) ? `<span class="badge-fav">${ICONS.star}</span>` : ''}</div>` +
+              `<div class="card-title">${esc(it.meta.title)}</div></div>`
+            );
+          })
+          .join('');
+        return `<div class="hits"><div class="panel-title"><span>${SEARCH_TITLES[i]}</span><span class="muted">${hits.length}${
+          hits.length >= 60 ? '+' : ''
+        }</span></div><div class="hits-row${i === 0 ? ' ch' : ''}">${strip}</div></div>`;
+      })
+      .join('');
   }
 
   // ---------- settings model ----------
@@ -1263,7 +1516,8 @@ export function startApp(root: HTMLElement): void {
       'app' +
       (s.screen === 'settings' ? ' is-settings' : '') +
       (s.screen === 'connect' ? ' is-connect' : '') +
-      (s.screen === 'main' && s.section !== 'live' ? ' is-vod' : '') +
+      (s.screen === 'main' && (s.section === 'movies' || s.section === 'series') ? ' is-vod' : '') +
+      (s.screen === 'main' && s.section === 'search' ? ' is-search' : '') +
       (s.zone === 'nav' && s.screen === 'main' ? ' nav-open' : '') +
       (s.fullscreen ? ' is-fullscreen' : '');
     drawModal();
@@ -1277,6 +1531,8 @@ export function startApp(root: HTMLElement): void {
       drawGroups();
       drawChannels();
       drawInfo();
+    } else if (s.section === 'search') {
+      drawSearch();
     } else {
       drawVodCats();
       drawVodGrid();
@@ -1341,14 +1597,18 @@ export function startApp(root: HTMLElement): void {
         const idx = s.channelOffset + i;
         const focused = s.zone === 'channels' && idx === s.channelIndex;
         const playing = c.id === s.playingId;
-        const cls = 'row channel' + (focused ? ' focused' : '') + (playing ? ' playing' : '');
+        const action = focused && s.rowAction;
+        const cls = 'row channel' + (focused ? ' focused' : '') + (action ? ' action' : '') + (playing ? ' playing' : '');
         return (
           `<div class="${cls}" data-channel="${idx}">` +
           `<span class="num">${c.number}</span>${logoHtml(c)}` +
           `<span class="name">${esc(c.name)}</span>` +
           `<span class="epg">Kein EPG</span>` +
-          (isFav(c) ? `<span class="fav">${ICONS.star}</span>` : '') +
+          (isFav(c) && !focused ? `<span class="fav">${ICONS.star}</span>` : '') +
           (playing ? '<span class="live-dot"></span>' : '') +
+          (focused
+            ? `<span class="row-btn" data-rowbtn="1">${isFav(c) ? '★ Favorit' : '☆ Favorit'}</span>`
+            : '') +
           '</div>'
         );
       })
@@ -1366,7 +1626,7 @@ export function startApp(root: HTMLElement): void {
              <div class="muted">${esc(c.group)}</div>
            </div></div>
            <div class="info-epg">Programminfos (EPG) kommen im nächsten Schritt</div>
-           <div class="info-hints">OK: abspielen · OK nochmal: Vollbild · OK lang / Rot: Favorit · ←: Gruppen</div>`
+           <div class="info-hints">OK: abspielen · OK nochmal: Vollbild · →: Favorit-Button · ←: Gruppen</div>`
         : '<div class="info-epg">Keine Kanäle geladen</div>');
   }
 
@@ -1381,11 +1641,28 @@ export function startApp(root: HTMLElement): void {
         v.meta.type === 'episode'
           ? `${esc(v.meta.seriesTitle || '')} <span class="muted">${epLabel(v.meta.season, v.meta.episode)} · ${esc(v.meta.title)}</span>`
           : esc(v.meta.title);
-      overlayEl.className = 'overlay vod-overlay' + (s.fullscreen && (s.overlay || paused) ? ' show' : '');
+      const shown = seek.active ? seek.target : pos;
+      const controls = [
+        { label: '◀◀ 30 s', cls: '' },
+        { label: paused ? '▶ Weiter' : '❚❚ Pause', cls: ' ctrl-main' },
+        { label: '■ Stopp', cls: '' },
+        { label: '30 s ▶▶', cls: '' },
+      ];
+      overlayEl.className =
+        'overlay vod-overlay' + (s.fullscreen && (s.overlay || paused || s.ctrl.bar || seek.active) ? ' show' : '');
       overlayEl.innerHTML =
         `<div class="vod-title">${paused ? '<span class="paused">Pause</span>' : ''}${title}</div>` +
-        `<div class="vod-bar"><div style="width:${dur ? (pos / dur) * 100 : 0}%"></div></div>` +
-        `<div class="vod-times"><span>${fmtTime(pos)}</span><span class="muted">◀▶ 10 s · ▲▼ 1 Min. · OK Pause · Zurück</span><span>${dur ? fmtTime(dur) : '--:--'}</span></div>`;
+        `<div class="vod-bar${s.ctrl.bar ? '' : ' focus'}"><div style="width:${dur ? (shown / dur) * 100 : 0}%"></div>` +
+        `<span class="knob" style="left:${dur ? (shown / dur) * 100 : 0}%"></span></div>` +
+        `<div class="vod-times"><span>${seek.active ? (seek.dir > 0 ? '▶▶ ' : '◀◀ ') : ''}${fmtTime(shown)}</span>` +
+        `<span class="muted">${s.ctrl.bar ? '◀▶ Auswahl · OK · ▲ Zeitleiste' : '◀▶ spulen (halten = schneller) · OK Pause · ▼ Buttons'} · Zurück: Stopp</span>` +
+        `<span>${dur ? fmtTime(dur) : '--:--'}</span></div>` +
+        `<div class="vod-controls">${controls
+          .map(
+            (c, i) =>
+              `<div class="cbtn${c.cls}${s.ctrl.bar && i === s.ctrl.index ? ' focused' : ''}" data-ctrl="${i}">${c.label}</div>`,
+          )
+          .join('')}</div>`;
       return;
     }
     const c = currentPlaying();
@@ -1535,9 +1812,14 @@ export function startApp(root: HTMLElement): void {
                 ? `<span class="pbar inline"><span style="width:${Math.round(((pr.pos || 0) / pr.dur) * 100)}%"></span></span>`
                 : '';
             const dur = ep.durationSecs ? Math.round(ep.durationSecs / 60) + ' Min.' : '';
+            const focused = d.focus === 'episodes' && idx === d.epIndex;
             return (
-              `<div class="row${d.focus === 'episodes' && idx === d.epIndex ? ' focused' : ''}" data-ep="${idx}">` +
-              `<span class="num">${ep.episode}</span><span class="name">${esc(ep.title)}</span>${state}<span class="count">${dur}</span></div>`
+              `<div class="row${focused ? ' focused' : ''}${focused && d.epAction ? ' action' : ''}" data-ep="${idx}">` +
+              `<span class="num">${ep.episode}</span><span class="name">${esc(ep.title)}</span>${state}<span class="count">${dur}</span>` +
+              (focused
+                ? `<span class="row-btn" data-rowbtn="1">${pr && pr.watched ? '↺ Ungesehen' : '✓ Gesehen'}</span>`
+                : '') +
+              '</div>'
             );
           })
           .join('') +
@@ -1557,7 +1839,7 @@ export function startApp(root: HTMLElement): void {
             `<div class="cbtn${d.focus === 'buttons' && i === d.btn ? ' focused' : ''}" data-dbtn="${i}">${esc(b.label)}</div>`,
         )
         .join('')}</div>` +
-      (m.type === 'series' && d.episodes.length ? '<div class="muted hint">Rot / OK lang auf einer Folge: gesehen umschalten</div>' : '') +
+      (m.type === 'series' && d.episodes.length ? '<div class="muted hint">Auf einer Folge →: als gesehen markieren</div>' : '') +
       `</div></div>` +
       episodesHtml;
   }
@@ -1595,7 +1877,7 @@ export function startApp(root: HTMLElement): void {
          <div class="setting-title">${ICONS.sync}<span>Sync im Heimnetz</span></div>
          <div class="muted">Favoriten (Kanäle, Filme, Serien), Merkliste und Fortschritt gleichen sich über Home Assistant zwischen allen TVs ab – automatisch und mit „Jetzt synchronisieren“.</div>
        </div>
-       <div class="muted foot">GMBL TV 0.3 · ${esc(PLATFORM_LABEL[platform])} · Zurück: schließen</div>`;
+       <div class="muted foot">GMBL TV 0.4 · ${esc(PLATFORM_LABEL[platform])} · Zurück: schließen</div>`;
   }
 
   function drawConnect(): void {
@@ -1653,14 +1935,17 @@ export function startApp(root: HTMLElement): void {
   }
 
   // ---------- input ----------
+  let keyRepeat = false;
+
   function handle(a: Action): void {
     if (s.modal) handleModal(a);
     else if (s.screen === 'connect') handleConnect(a);
     else if (s.fullscreen) {
-      if (s.vod) handleVodPlayer(a);
+      if (s.vod) handleVodPlayer(a, keyRepeat);
       else handleFullscreen(a);
     } else if (s.screen === 'settings') handleSettings(a);
     else if (s.zone === 'nav') handleNav(a);
+    else if (s.section === 'search') handleSearch(a);
     else if (s.section !== 'live') {
       if (s.detail) handleDetail(a);
       else handleVod(a);
@@ -1718,17 +2003,92 @@ export function startApp(root: HTMLElement): void {
     }
   }
 
-  function handleVodPlayer(a: Action): void {
-    if (a === 'left') player.seekBy(-10);
-    else if (a === 'right') player.seekBy(10);
-    else if (a === 'down' || a === 'chDown') player.seekBy(-60);
-    else if (a === 'up' || a === 'chUp') player.seekBy(60);
-    else if (a === 'ok') {
-      const paused = player.togglePause();
-      if (paused) saveVodProgress(true);
-    } else if (a === 'back') {
+  // ---- seeking: one press = 30 s, holding the key speeds up, the jump happens on release
+  const seek = { active: false, target: 0, dir: 1, startedAt: 0, lastStep: 0, timer: 0 };
+
+  function seekStep(dir: number, repeat: boolean): void {
+    const now = Date.now();
+    if (!seek.active || seek.dir !== dir) {
+      seek.active = true;
+      seek.dir = dir;
+      seek.startedAt = now;
+      seek.target = player.position();
+      seek.lastStep = 0;
+    }
+    if (repeat && now - seek.lastStep < 250) return; // TV remotes repeat very fast
+    const held = now - seek.startedAt;
+    const step = held < 1500 ? 30 : held < 4000 ? 60 : held < 8000 ? 180 : 600;
+    const dur = player.duration();
+    seek.target = Math.max(0, seek.target + dir * step);
+    if (dur > 0) seek.target = Math.min(seek.target, dur - 2);
+    seek.lastStep = now;
+    clearTimeout(seek.timer);
+    // some remotes send no key-up – jump anyway once the presses stop
+    seek.timer = window.setTimeout(commitSeek, 700);
+    showVodOverlay();
+  }
+
+  function commitSeek(): void {
+    clearTimeout(seek.timer);
+    if (!seek.active) return;
+    seek.active = false;
+    player.seekTo(seek.target);
+    saveVodProgress(false);
+    render();
+  }
+
+  function togglePlay(): void {
+    const paused = player.togglePause();
+    if (paused) saveVodProgress(true);
+  }
+
+  function controlAction(index: number): void {
+    if (index === 0) seekStep(-1, false);
+    else if (index === 1) togglePlay();
+    else if (index === 2) {
       stopVod();
       return;
+    } else if (index === 3) seekStep(1, false);
+    if (index === 0 || index === 3) commitSeek();
+  }
+
+  function handleVodPlayer(a: Action, repeat: boolean): void {
+    const visible = s.overlay || player.isPaused() || s.ctrl.bar || seek.active;
+    if (!visible && (a === 'ok' || a === 'up' || a === 'down')) {
+      // like other apps: the first press only brings up the timeline
+      showVodOverlay();
+      return;
+    }
+    if (a === 'back') {
+      if (s.ctrl.bar) s.ctrl.bar = false;
+      else {
+        stopVod();
+        return;
+      }
+    } else if (a === 'stop') {
+      stopVod();
+      return;
+    } else if (a === 'playpause') togglePlay();
+    else if (a === 'play') player.resume();
+    else if (a === 'pause') {
+      player.pause();
+      saveVodProgress(true);
+    } else if (a === 'ff') seekStep(1, repeat);
+    else if (a === 'rw') seekStep(-1, repeat);
+    else if (s.ctrl.bar) {
+      if (a === 'left') s.ctrl.index = clamp(s.ctrl.index - 1, 0, 3);
+      else if (a === 'right') s.ctrl.index = clamp(s.ctrl.index + 1, 0, 3);
+      else if (a === 'up') s.ctrl.bar = false;
+      else if (a === 'ok') {
+        controlAction(s.ctrl.index);
+        if (!s.vod) return;
+      }
+    } else if (a === 'left') seekStep(-1, repeat);
+    else if (a === 'right') seekStep(1, repeat);
+    else if (a === 'ok') togglePlay();
+    else if (a === 'down') {
+      s.ctrl.bar = true;
+      s.ctrl.index = 1;
     }
     showVodOverlay();
   }
@@ -1738,6 +2098,7 @@ export function startApp(root: HTMLElement): void {
     else if (a === 'down') s.navIndex = clamp(s.navIndex + 1, 0, NAV.length - 1);
     else if (a === 'right' || a === 'back') {
       if (s.section === 'live') s.zone = 'groups';
+      else if (s.section === 'search') s.zone = 'channels';
       else {
         s.zone = 'channels';
         s.v.zone = 'cats';
@@ -1750,7 +2111,7 @@ export function startApp(root: HTMLElement): void {
       } else if (id === 'movies' || id === 'series') openVod(id);
       else if (id === 'sync') syncNow(true);
       else if (id === 'settings') openSettings();
-      else toast(NAV[s.navIndex].label + ' kommt in einer späteren Version');
+      else if (id === 'search') openSearch();
     }
   }
 
@@ -1778,10 +2139,18 @@ export function startApp(root: HTMLElement): void {
   function handleChannels(a: Action): void {
     const page = rowsFit(channelsEl);
     const max = Math.max(0, s.visible.length - 1);
+    if (a !== 'ok' && a !== 'right' && a !== 'red') {
+      const wasAction = s.rowAction;
+      s.rowAction = false;
+      if (wasAction && a === 'left') return; // ← from the button goes back to the row
+    }
     if (a === 'up') s.channelIndex = clamp(s.channelIndex - 1, 0, max);
     else if (a === 'down') s.channelIndex = clamp(s.channelIndex + 1, 0, max);
     else if (a === 'chUp') s.channelIndex = clamp(s.channelIndex - page, 0, max);
     else if (a === 'chDown') s.channelIndex = clamp(s.channelIndex + page, 0, max);
+    else if (a === 'right') {
+      if (focusedChannel()) s.rowAction = true;
+    } else if (a === 'ok' && s.rowAction) toggleFavorite(focusedChannel());
     else if (a === 'left') {
       s.zone = 'groups';
       const gi = s.groups.findIndex((g) => g.key === s.selectedGroup);
@@ -1850,6 +2219,11 @@ export function startApp(root: HTMLElement): void {
     const d = s.detail as Detail;
     if (a === 'back') {
       s.detail = null;
+      if (fromSearch) {
+        fromSearch = false;
+        s.section = 'search';
+        return;
+      }
       if (isVirtual(s.v.selected)) showVirtual(s.v.selected);
       return;
     }
@@ -1870,7 +2244,14 @@ export function startApp(root: HTMLElement): void {
       } else if (a === 'up') d.focus = 'buttons';
       else if (a === 'down' || a === 'ok') d.focus = 'episodes';
     } else {
-      if (a === 'up') {
+      if (a !== 'ok' && a !== 'right' && a !== 'red') {
+        const wasAction = d.epAction;
+        d.epAction = false;
+        if (wasAction && a === 'left') return;
+      }
+      if (a === 'right') d.epAction = true;
+      else if (a === 'ok' && d.epAction && eps[d.epIndex]) toggleEpisodeWatched(d, eps[d.epIndex]);
+      else if (a === 'up') {
         if (d.epIndex > 0) d.epIndex--;
         else d.focus = d.seasons.length > 1 ? 'seasons' : 'buttons';
       } else if (a === 'down') d.epIndex = clamp(d.epIndex + 1, 0, eps.length - 1);
@@ -1940,9 +2321,31 @@ export function startApp(root: HTMLElement): void {
         return;
       }
     }
+    if (s.screen === 'main' && s.section === 'search' && !s.fullscreen && !s.modal && s.zone !== 'nav') {
+      const k = e.keyCode;
+      let typed: string | null = null;
+      if (k >= 65 && k <= 90) typed = e.key && e.key.length === 1 ? e.key.toUpperCase() : String.fromCharCode(k);
+      else if ((k >= 48 && k <= 57) || (k >= 96 && k <= 105)) typed = String(k >= 96 ? k - 96 : k - 48);
+      else if (k === 32) typed = '␣';
+      else if (k === 8 && q.text) typed = '⌫';
+      else if (e.key && e.key.length === 1 && /[äöüÄÖÜ]/.test(e.key)) typed = e.key.toUpperCase();
+      if (typed) {
+        e.preventDefault();
+        q.zone = 'kb';
+        typeKey(typed);
+        render();
+        return;
+      }
+    }
     const a = toAction(e);
     if (!a) return;
     e.preventDefault();
+    keyRepeat = e.repeat;
+    // In the film player OK is instant (pause) – no long press there.
+    if (a === 'ok' && s.vod && s.fullscreen && !s.modal) {
+      if (!e.repeat) handle('ok');
+      return;
+    }
     if (a === 'ok') {
       if (e.repeat || okDown) return;
       okDown = true;
@@ -1956,7 +2359,12 @@ export function startApp(root: HTMLElement): void {
     handle(a);
   });
   document.addEventListener('keyup', (e) => {
-    if (toAction(e) !== 'ok') return;
+    const up = toAction(e);
+    if (up === 'left' || up === 'right' || up === 'ff' || up === 'rw') {
+      if (seek.active) commitSeek();
+      return;
+    }
+    if (up !== 'ok' || (s.vod && s.fullscreen && !s.modal)) return;
     e.preventDefault();
     clearTimeout(okTimer);
     const wasDown = okDown;
@@ -1969,11 +2377,37 @@ export function startApp(root: HTMLElement): void {
     const el = (e.target as HTMLElement).closest(
       '[data-nav],[data-group],[data-channel],[data-setting],[data-connect],[data-vcat],[data-vitem],[data-dbtn],[data-season],[data-ep],[data-modal]',
     ) as HTMLElement | null;
+    const ctrlEl = (e.target as HTMLElement).closest('[data-ctrl]') as HTMLElement | null;
+    if (ctrlEl && s.vod) {
+      s.ctrl.bar = true;
+      s.ctrl.index = +(ctrlEl.dataset.ctrl as string);
+      controlAction(s.ctrl.index);
+      render();
+      return;
+    }
+    const keyEl = (e.target as HTMLElement).closest('[data-key],[data-hit]') as HTMLElement | null;
+    if (keyEl && s.section === 'search') {
+      if (keyEl.dataset.key) {
+        q.zone = 'kb';
+        q.kb = +keyEl.dataset.key;
+      } else {
+        const [sec, n] = (keyEl.dataset.hit as string).split(':');
+        q.zone = 'res';
+        q.sec = +sec;
+        q.idx[+sec] = +n;
+      }
+      s.zone = 'channels';
+      handle('ok');
+      return;
+    }
     if (!el) {
       if (s.fullscreen) handle('ok');
       return;
     }
     const ds = el.dataset;
+    const onRowBtn = !!(e.target as HTMLElement).closest('[data-rowbtn]');
+    if (ds.channel) s.rowAction = onRowBtn;
+    if (ds.ep && s.detail) s.detail.epAction = onRowBtn;
     if (ds.modal && s.modal) s.modal.index = +ds.modal;
     else if (ds.nav) {
       s.zone = 'nav';

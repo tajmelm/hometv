@@ -41,7 +41,9 @@ Bedienung mit der Tastatur wie mit der Fernbedienung:
 
 | Taste | Fernbedienung | Funktion |
 |---|---|---|
-| ↑ ↓ ← → | Steuerkreuz | Navigation |
+| ↑ ↓ ← → | Steuerkreuz | Navigation; im Film-Player ◀▶ = 30 s spulen (halten = schneller) |
+| → auf einem Kanal / einer Folge | → | Favorit- bzw. Gesehen-Button |
+| Leertaste / J / L / S | Play-Pause / ◀◀ / ▶▶ / Stopp | Medientasten im Film-Player |
 | Enter | OK | Abspielen, nochmal OK = Vollbild |
 | Enter lang halten / F | OK lang / Rot | Favorit an/aus |
 | Bild ↑ / Bild ↓ | CH+ / CH− | Seite blättern, im Vollbild Kanal wechseln |
@@ -63,10 +65,11 @@ Die vorgeschlagene HA-Adresse steht in `web/src/config.ts`.
 2. ✅ HA-Add-on: Playlists (M3U/Xtream, EPG) und Geräte im Panel, Kopplung per Code, Auto-Suche + manuell
 3. ✅ Filme und Serien (Xtream) mit Weiterschauen, Favoriten, Merkliste
 4. ✅ Sync über das Add-on: Favoriten, Merkliste, Fortschritt + Sync-Button; Logo überall
-5. Hisense VIDAA als eigene App (Vidaa-Edge) – Test am 65E8DS
-6. EPG (XMLTV): Programm in der Kanalliste und Info-Leiste, EPG-Raster
-7. Android-/Fire-TV-App (APK übers Add-on), Samsung-Tizen-Paket
-8. Aufnahmen, Catch-up, Erinnerungen
+5. ✅ Player mit Zeitleiste und Buttons (30 s spulen, halten = schneller), globale Suche, Favorit-/Gesehen-Buttons
+6. Hisense VIDAA als eigene App (Vidaa-Edge) – Test am 65E8DS
+7. EPG (XMLTV): Programm in der Kanalliste und Info-Leiste, EPG-Raster
+8. Android-/Fire-TV-App (APK übers Add-on), Samsung-Tizen-Paket
+9. Aufnahmen, Catch-up, Erinnerungen
 
 ## Hinweise
 

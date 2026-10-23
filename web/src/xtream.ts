@@ -91,6 +91,16 @@ export class XtreamClient {
     return this.call<XCategory[]>(pid, { action: 'get_vod_categories' }).then(asArray);
   }
 
+  /** All films of the provider (for the global search). */
+  allVod(pid: string): Promise<XVod[]> {
+    return this.call<XVod[]>(pid, { action: 'get_vod_streams' }).then(asArray);
+  }
+
+  /** All series of the provider (for the global search). */
+  allSeries(pid: string): Promise<XSeries[]> {
+    return this.call<XSeries[]>(pid, { action: 'get_series' }).then(asArray);
+  }
+
   vodStreams(pid: string, categoryId: string): Promise<XVod[]> {
     return this.call<XVod[]>(pid, { action: 'get_vod_streams', category_id: categoryId }).then(asArray);
   }

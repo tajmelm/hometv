@@ -12,6 +12,10 @@ export interface PlayerAdapter {
   play(url: string, startAt?: number): void;
   stop(): void;
   seekBy(seconds: number): void;
+  /** Absolute position in seconds. */
+  seekTo(seconds: number): void;
+  resume(): void;
+  pause(): void;
   togglePause(): boolean;
   isPaused(): boolean;
   position(): number;
@@ -104,6 +108,20 @@ export class Html5Player implements PlayerAdapter {
     const v = this.element;
     v.removeAttribute('src');
     v.load();
+  }
+
+  seekTo(seconds: number): void {
+    const d = this.duration();
+    const t = d > 0 ? Math.min(seconds, d - 1) : seconds;
+    this.element.currentTime = Math.max(0, t);
+  }
+
+  resume(): void {
+    this.element.play().catch(() => {});
+  }
+
+  pause(): void {
+    this.element.pause();
   }
 
   seekBy(seconds: number): void {
