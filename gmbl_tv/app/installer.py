@@ -109,6 +109,8 @@ PAGE = """<!doctype html>
   #msg { min-height: 2rem; font-size: 1.4rem; margin-top: 1.8rem; }
   .ok { color: #3fcf83; } .err { color: #ff7a80; }
   small { display: block; margin-top: 1.5rem; color: rgba(255,255,255,.45); font-size: 1rem; }
+  #diag { margin-top: 1.2rem; font-size: 1rem; color: rgba(255,255,255,.6); text-align: left;
+    background: rgba(0,0,0,.3); border-radius: .8rem; padding: .8rem 1.2rem; word-break: break-all; }
 </style></head>
 <body><div class="card">
   <img src="/icon.png" alt="">
@@ -119,6 +121,7 @@ PAGE = """<!doctype html>
     <button id="remove" tabindex="0">Entfernen</button>
   </div>
   <div id="msg"></div>
+  <div id="diag"></div>
   <small>App-Adresse: __APPURL__ · danach am TV den DNS wieder zurückstellen</small>
 </div>
 <script>
@@ -129,6 +132,17 @@ PAGE = """<!doctype html>
   var idx = 0;
   function say(text, cls) { msg.textContent = text; msg.className = cls || ''; }
   function focus(i) { idx = i; buttons[i].focus(); }
+  function diag(text) {
+    var d = document.getElementById('diag');
+    d.textContent = (d.textContent ? d.textContent + ' | ' : '') + text;
+  }
+  // Which Hisense functions does this TV offer? Helps when a model behaves differently.
+  try {
+    var names = [];
+    for (var k in window) { if (/^(hisense|vidaa|omi_)/i.test(k)) names.push(k); }
+    diag('VIDAA: ' + (navigator.userAgent.match(/VIDAA\/?[\w.]*/i) || ['?'])[0] +
+      ' · Funktionen: ' + (names.length ? names.sort().join(', ') : 'keine gefunden'));
+  } catch (e) { diag('Diagnose: ' + e.message); }
   function available(fn) {
     if (typeof window[fn] === 'function') return true;
     say('Diese Seite muss am Hisense-TV unter vidaahub.com geöffnet werden (DNS auf Home Assistant gestellt?).', 'err');
@@ -139,7 +153,11 @@ PAGE = """<!doctype html>
     say('Installiere …');
     try {
       window.Hisense_installApp(APP.id, APP.name, APP.icon, APP.icon, APP.icon, APP.url, 'store', function (status) {
-        if (status) { say('Installation fehlgeschlagen (Code ' + status + ').', 'err'); return; }
+        diag('Antwort des TVs: ' + typeof status + ' ' + JSON.stringify(status));
+        if (status !== 0 && status !== '0' && status !== false) {
+          say('Der TV meldet keinen Erfolg (Code ' + JSON.stringify(status) + ').', 'err');
+          return;
+        }
         say('Installiert! GMBL TV ist jetzt in deinen Apps. DNS am TV wieder zurückstellen.', 'ok');
         if (typeof window.refreshAppsOnHisenseUI === 'function') window.refreshAppsOnHisenseUI(APP.id);
       });

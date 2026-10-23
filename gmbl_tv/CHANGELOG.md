@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.5.2
+- Hisense-Installationsseite zeigt die genaue Antwort des TVs und die verfügbaren VIDAA-Funktionen (Fehlersuche).
+
 ## 0.5.1
 - Hisense-Installer funktioniert auch, wenn Port 443 belegt ist (z. B. Tailscale Funnel): Installationsseite auf einem anderen Port, das Panel zeigt die genaue Adresse.
 
