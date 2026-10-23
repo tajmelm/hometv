@@ -1891,7 +1891,9 @@ export function startApp(root: HTMLElement): void {
          <div class="setting-title">${ICONS.sync}<span>Sync im Heimnetz</span></div>
          <div class="muted">Favoriten (Kanäle, Filme, Serien), Merkliste und Fortschritt gleichen sich über Home Assistant zwischen allen TVs ab – automatisch und mit „Jetzt synchronisieren“.</div>
        </div>
-       <div class="muted foot">GMBL TV 0.4 · ${esc(PLATFORM_LABEL[platform])} · Zurück: schließen</div>`;
+       <div class="muted foot">GMBL TV 0.4 · ${esc(PLATFORM_LABEL[platform])} · Zurück: schließen${
+         lastKeyInfo ? ' · Tastentest: ' + esc(lastKeyInfo) : ''
+       }</div>`;
   }
 
   function drawConnect(): void {
@@ -2335,7 +2337,11 @@ export function startApp(root: HTMLElement): void {
   let okTimer = 0;
   let longFired = false;
   let okDown = false;
+  // Last key that arrived – shown in the settings to find out what a new remote sends.
+  let lastKeyInfo = '';
   document.addEventListener('keydown', (e) => {
+    lastKeyInfo = (e.key || '?') + ' / ' + e.keyCode;
+    if (s.screen === 'settings') render();
     if (s.screen === 'connect' && s.c.phase === 'manual' && !s.modal) {
       const ch = typedChar(e);
       if (ch || e.keyCode === 8) {
