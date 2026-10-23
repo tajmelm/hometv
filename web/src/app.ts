@@ -234,6 +234,7 @@ export function startApp(root: HTMLElement): void {
       <section class="connect" id="connect"></section>
     </div>
     <div class="modal" id="modal"></div>
+    <div class="backbtn" id="backbtn" role="button">‹ Zurück</div>
     <div class="toast" id="toast"></div>`;
 
   const $ = (id: string) => document.getElementById(id) as HTMLElement;
@@ -258,6 +259,7 @@ export function startApp(root: HTMLElement): void {
   const connectEl = $('connect');
   const modalEl = $('modal');
   const toastEl = $('toast');
+  const backBtnEl = $('backbtn');
 
   previewEl.insertBefore(player.element, previewEl.firstChild);
   player.onError((msg) => {
@@ -1512,6 +1514,10 @@ export function startApp(root: HTMLElement): void {
   }
 
   function draw(): void {
+    // In the TV browser the remote may only move a mouse pointer – then a visible back button helps.
+    const canGoBack =
+      !!s.modal || s.fullscreen || !!s.detail || s.screen === 'settings' || (s.screen === 'main' && s.section !== 'live');
+    backBtnEl.className = 'backbtn' + (pointerMode && canGoBack && s.screen !== 'connect' ? ' show' : '');
     appEl.className =
       'app' +
       (s.screen === 'settings' ? ' is-settings' : '') +
@@ -1980,7 +1986,17 @@ export function startApp(root: HTMLElement): void {
   }
 
   function backOrExit(): void {
-    if (Date.now() - s.lastBackAt < 2000) exitApp(platform);
+    if (Date.now() - s.lastBackAt < 2000) {
+      if (platform === 'tizen' || platform === 'android') exitApp(platform);
+      else {
+        leaving = true;
+        try {
+          history.go(-2);
+        } catch (e) {
+          exitApp(platform);
+        }
+      }
+    }
     else {
       s.lastBackAt = Date.now();
       toast('Nochmal Zurück zum Beenden');
@@ -2341,6 +2357,7 @@ export function startApp(root: HTMLElement): void {
     if (!a) return;
     e.preventDefault();
     keyRepeat = e.repeat;
+    if (a === 'back') lastBackKeyAt = Date.now();
     // In the film player OK is instant (pause) – no long press there.
     if (a === 'ok' && s.vod && s.fullscreen && !s.modal) {
       if (!e.repeat) handle('ok');
@@ -2404,8 +2421,14 @@ export function startApp(root: HTMLElement): void {
       if (s.fullscreen) handle('ok');
       return;
     }
+    if (focusFrom(el, e.target as HTMLElement, false)) handle('ok');
+    else render();
+  });
+
+  /** Moves the focus to a clicked or hovered element. Returns false when OK should not follow. */
+  function focusFrom(el: HTMLElement, target: HTMLElement, hover: boolean): boolean {
     const ds = el.dataset;
-    const onRowBtn = !!(e.target as HTMLElement).closest('[data-rowbtn]');
+    const onRowBtn = !!target.closest('[data-rowbtn]');
     if (ds.channel) s.rowAction = onRowBtn;
     if (ds.ep && s.detail) s.detail.epAction = onRowBtn;
     if (ds.modal && s.modal) s.modal.index = +ds.modal;
@@ -2435,17 +2458,93 @@ export function startApp(root: HTMLElement): void {
       s.detail.focus = 'buttons';
       s.detail.btn = +ds.dbtn;
     } else if (s.detail && ds.season) {
+      if (hover) return false;
       s.detail.focus = 'seasons';
       s.detail.seasonIdx = +ds.season;
       s.detail.epIndex = 0;
       s.detail.epOffset = 0;
-      render();
-      return;
+      return false;
     } else if (s.detail && ds.ep) {
       s.detail.focus = 'episodes';
       s.detail.epIndex = +ds.ep;
     }
-    handle('ok');
+    return true;
+  }
+
+  // ---- pointer mode (TV browser): hover moves the focus, a back button appears
+  let pointerMode = false;
+  let lastHover: Element | null = null;
+  root.addEventListener('mousemove', (e) => {
+    if (!pointerMode) {
+      pointerMode = true;
+      document.documentElement.classList.add('pointer');
+      render();
+    }
+    if (s.vod && s.fullscreen) {
+      if (!s.overlay) {
+        showVodOverlay();
+        render();
+      }
+      return;
+    }
+    const target = e.target as HTMLElement;
+    const el = target.closest(
+      '[data-nav],[data-group],[data-channel],[data-setting],[data-connect],[data-vcat],[data-vitem],[data-dbtn],[data-ep],[data-modal],[data-key],[data-hit]',
+    ) as HTMLElement | null;
+    const key = el ? el.outerHTML.slice(0, 80) + (target.closest('[data-rowbtn]') ? 'btn' : '') : null;
+    if (!el || (el === lastHover && key === (lastHover as HTMLElement).dataset.hoverKey)) return;
+    lastHover = el;
+    el.dataset.hoverKey = key || '';
+    if (el.dataset.key || el.dataset.hit) {
+      if (el.dataset.key) {
+        q.zone = 'kb';
+        q.kb = +el.dataset.key;
+      } else {
+        const [sec, n] = (el.dataset.hit as string).split(':');
+        q.zone = 'res';
+        q.sec = +sec;
+        q.idx[+sec] = +n;
+      }
+      s.zone = 'channels';
+    } else focusFrom(el, target, true);
+    render();
+  });
+  backBtnEl.addEventListener('click', () => {
+    lastBackKeyAt = Date.now();
+    handle('back');
+  });
+  // click on the timeline jumps there
+  overlayEl.addEventListener('click', (e) => {
+    const bar = (e.target as HTMLElement).closest('.vod-bar') as HTMLElement | null;
+    if (!bar || !s.vod) return;
+    e.stopPropagation();
+    const r = bar.getBoundingClientRect();
+    const dur = player.duration();
+    if (dur > 0 && r.width > 0) {
+      player.seekTo(((e.clientX - r.left) / r.width) * dur);
+      saveVodProgress(false);
+      showVodOverlay();
+      render();
+    }
+  });
+
+  // ---- the browser's own back (history) must not leave the app
+  let lastBackKeyAt = 0;
+  let leaving = false;
+  try {
+    history.pushState({ gmbl: 1 }, '');
+  } catch (e) {
+    /* not supported */
+  }
+  window.addEventListener('popstate', () => {
+    if (leaving) return;
+    try {
+      history.pushState({ gmbl: 1 }, '');
+    } catch (e) {
+      /* ignore */
+    }
+    // the same press may already have arrived as a key event
+    if (Date.now() - lastBackKeyAt > 400) handle('back');
   });
   previewEl.addEventListener('dblclick', () => {
     if (s.playingId) {

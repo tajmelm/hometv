@@ -1310,3 +1310,33 @@ img.brand-mark {
 .hit-ch.focused .fav svg {
   color: inherit;
 }
+
+/* ---------- pointer mode (TV browser) ---------- */
+.backbtn {
+  display: none;
+  position: fixed;
+  z-index: 60;
+  top: 1.2rem;
+  right: 1.5rem;
+  padding: 0.8rem 1.6rem;
+  border-radius: 1.6rem;
+  background: rgba(18, 20, 28, 0.88);
+  color: #fff;
+  font-size: 1.15rem;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 0.4rem 1.4rem rgba(0, 0, 0, 0.4);
+}
+.backbtn.show {
+  display: block;
+}
+.backbtn:hover {
+  background: var(--accent-fill);
+}
+.pointer .vod-bar {
+  height: 0.7rem;
+  cursor: pointer;
+}
+.pointer .overlay {
+  pointer-events: auto;
+}
