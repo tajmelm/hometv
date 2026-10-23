@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.5.3
+- Hisense-Installationsseite: Installation über die neuere VIDAA-Funktion (V2) und Anzeige der installierten Apps.
+
 ## 0.5.2
 - Hisense-Installationsseite zeigt die genaue Antwort des TVs und die verfügbaren VIDAA-Funktionen (Fehlersuche).
 

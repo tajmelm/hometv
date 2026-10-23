@@ -95,13 +95,13 @@ PAGE = """<!doctype html>
     font-family: Roboto, Arial, sans-serif; color: #fff;
     background: radial-gradient(70rem 45rem at 10% -10%, rgba(18,184,255,.45), transparent 60%),
                 radial-gradient(60rem 40rem at 105% 110%, rgba(196,60,255,.4), transparent 60%), #05070d; }
-  .card { width: 56rem; padding: 3rem; border-radius: 1.6rem; text-align: center;
+  .card { width: 80rem; padding: 3rem; border-radius: 1.6rem; text-align: center;
     background: rgba(255,255,255,.07); border: 1px solid rgba(140,150,255,.25); }
   img { width: 11rem; height: 11rem; border-radius: 2.4rem; }
   h1 { font-size: 2.6rem; margin: 1.5rem 0 .5rem; }
   p { font-size: 1.3rem; color: rgba(255,255,255,.75); line-height: 1.5; }
   .row { margin-top: 2rem; }
-  button { font: inherit; font-size: 1.5rem; font-weight: 700; margin: 0 .6rem; padding: 1.1rem 2.6rem;
+  button { font: inherit; font-size: 1.3rem; font-weight: 700; margin: 0 .6rem; padding: 1.1rem 2.6rem;
     border: 0; border-radius: 2rem; background: rgba(255,255,255,.14); color: #fff; cursor: pointer; }
   button:focus, button:hover { outline: none; color: #fff;
     background: linear-gradient(100deg, #12b8ff 0%, #3f6bff 45%, #8a3dff 75%, #d43cff 100%);
@@ -118,6 +118,8 @@ PAGE = """<!doctype html>
   <p>Installiert GMBL TV als eigene App. Die App lädt ihre Oberfläche danach direkt von deinem Home Assistant.</p>
   <div class="row">
     <button id="install" tabindex="0">Installieren</button>
+    <button id="install2" tabindex="0">Installieren (V2)</button>
+    <button id="check" tabindex="0">Installierte Apps</button>
     <button id="remove" tabindex="0">Entfernen</button>
   </div>
   <div id="msg"></div>
@@ -128,7 +130,10 @@ PAGE = """<!doctype html>
 (function () {
   var APP = { id: '__APPID__', name: 'GMBL TV', url: '__APPURL__', icon: '__ICON__' };
   var msg = document.getElementById('msg');
-  var buttons = [document.getElementById('install'), document.getElementById('remove')];
+  var buttons = ['install', 'install2', 'check', 'remove'].map(function (id) { return document.getElementById(id); });
+  function show(v) {
+    try { return typeof v + ' ' + (typeof v === 'string' ? v : JSON.stringify(v)); } catch (e) { return String(v); }
+  }
   var idx = 0;
   function say(text, cls) { msg.textContent = text; msg.className = cls || ''; }
   function focus(i) { idx = i; buttons[i].focus(); }
@@ -140,6 +145,9 @@ PAGE = """<!doctype html>
   try {
     var names = [];
     for (var k in window) { if (/^(hisense|vidaa|omi_)/i.test(k)) names.push(k); }
+    diag('Parameter: installApp ' + (window.Hisense_installApp ? window.Hisense_installApp.length : '-') +
+      ', installApp_V2 ' + (window.Hisense_installApp_V2 ? window.Hisense_installApp_V2.length : '-') +
+      ', getInstalledApps ' + (window.Hisense_getInstalledApps ? window.Hisense_getInstalledApps.length : '-'));
     diag('VIDAA: ' + (navigator.userAgent.match(/VIDAA\\/?[\\w.]*/i) || ['?'])[0] +
       ' · Funktionen: ' + (names.length ? names.sort().join(', ') : 'keine gefunden'));
   } catch (e) { diag('Diagnose: ' + e.message); }
@@ -163,7 +171,35 @@ PAGE = """<!doctype html>
       });
     } catch (e) { say('Fehler: ' + e.message, 'err'); }
   };
+  // Newer VIDAA versions also offer a second install function.
   buttons[1].onclick = function () {
+    if (!available('Hisense_installApp_V2')) return;
+    say('Installiere (V2) …');
+    try {
+      var r = window.Hisense_installApp_V2(APP.id, APP.name, APP.icon, APP.icon, APP.icon, APP.url, 'store', function (status) {
+        diag('V2-Antwort: ' + show(status));
+        say(status === 0 || status === '0' ? 'V2: installiert. TV neu starten und in den Apps nachsehen.' : 'V2 meldet Code ' + show(status), status === 0 || status === '0' ? 'ok' : 'err');
+      });
+      if (r !== undefined) diag('V2-Rückgabe: ' + show(r));
+    } catch (e) { say('V2-Fehler: ' + e.message, 'err'); }
+  };
+  buttons[2].onclick = function () {
+    if (!available('Hisense_getInstalledApps')) return;
+    var shown = false;
+    function report(v) {
+      if (shown) return;
+      shown = true;
+      var text = show(v);
+      var found = text.indexOf(APP.id) >= 0 || text.indexOf('GMBL') >= 0;
+      say(found ? 'GMBL TV ist in der Liste der installierten Apps.' : 'GMBL TV ist NICHT in der Liste.', found ? 'ok' : 'err');
+      diag('Installierte Apps: ' + text.slice(0, 2500));
+    }
+    try {
+      var r = window.Hisense_getInstalledApps(function (v) { report(v); });
+      if (r !== undefined) report(r);
+    } catch (e) { say('Fehler: ' + e.message, 'err'); }
+  };
+  buttons[3].onclick = function () {
     if (!available('Hisense_uninstallApp')) return;
     say('Entferne …');
     try {
@@ -175,8 +211,8 @@ PAGE = """<!doctype html>
     } catch (e) { say('Fehler: ' + e.message, 'err'); }
   };
   document.addEventListener('keydown', function (e) {
-    if (e.keyCode === 37) { focus(0); e.preventDefault(); }
-    else if (e.keyCode === 39) { focus(1); e.preventDefault(); }
+    if (e.keyCode === 37) { focus(Math.max(0, idx - 1)); e.preventDefault(); }
+    else if (e.keyCode === 39) { focus(Math.min(buttons.length - 1, idx + 1)); e.preventDefault(); }
     else if (e.keyCode === 13) { buttons[idx].click(); e.preventDefault(); }
   });
   focus(0);
