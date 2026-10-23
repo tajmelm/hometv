@@ -140,7 +140,7 @@ PAGE = """<!doctype html>
   try {
     var names = [];
     for (var k in window) { if (/^(hisense|vidaa|omi_)/i.test(k)) names.push(k); }
-    diag('VIDAA: ' + (navigator.userAgent.match(/VIDAA\/?[\w.]*/i) || ['?'])[0] +
+    diag('VIDAA: ' + (navigator.userAgent.match(/VIDAA\\/?[\\w.]*/i) || ['?'])[0] +
       ' · Funktionen: ' + (names.length ? names.sort().join(', ') : 'keine gefunden'));
   } catch (e) { diag('Diagnose: ' + e.message); }
   function available(fn) {
