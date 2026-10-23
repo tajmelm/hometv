@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.5.4
+- Hisense-Installer: V2-Installation mit App-Infos als Objekt oder Text, App-Liste wartet auf die echte Antwort des TVs.
+
 ## 0.5.3
 - Hisense-Installationsseite: Installation über die neuere VIDAA-Funktion (V2) und Anzeige der installierten Apps.
 
