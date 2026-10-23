@@ -32,7 +32,30 @@ mit `npm run build:addon` neu erzeugen.
 
 Findet ein TV das Add-on nicht: in der App **Manuell verbinden** und die HA-IP eingeben (Port 8765 ist vorgegeben).
 
+## Hisense (VIDAA): GMBL TV als eigene App
+
+Hisense bietet keinen offiziellen Weg für private Apps. Über das Community-Projekt
+**Vidaa-Edge** (vidaahub) lässt sich GMBL TV aber als eigene App mit Logo installieren –
+die App lädt ihre Oberfläche dabei direkt von diesem Add-on und bleibt damit automatisch aktuell.
+
+1. Add-on läuft, `http://<HA-IP>:8765` öffnet im Browser die App (Logo, Kopplungscode).
+2. Am TV der Anleitung von Vidaa-Edge folgen (DNS umstellen, vidaahub.com öffnen, **+**).
+3. Als Adresse `http://<HA-IP>:8765` eintragen, als Name „GMBL TV“.
+
+Hinweise: Vidaa-Edge ist inoffiziell und experimentell. VIDAA spielt MPEG-TS meist nicht direkt –
+bei Xtream-Playlists daher **Stream-Format: HLS (m3u8)** wählen (Live-Kanäle stellt die App auf VIDAA
+zusätzlich automatisch auf HLS um).
+
+## Sync
+
+Favoriten (Kanäle, Filme, Serien), Merkliste und Fortschritt gleichen sich über dieses Add-on
+zwischen allen TVs ab: beim Start, jede Minute, beim Stoppen eines Films und über
+„Synchronisieren“ im Menü. Bei gleichzeitigen Änderungen gewinnt die neuere.
+Das Panel zeigt oben, wie viel gerade gespeichert ist.
+
 ## Daten
 
 Alles liegt in `/data/gmbl.json` im Add-on und ist damit Teil der normalen HA-Backups.
+Die Datei räumt sich selbst auf (fertig Gesehenes wird verkleinert, ein halbes Jahr unberührte
+angefangene Titel fallen aus „Weiterschauen“) und bleibt so auch nach Jahren klein.
 Passwörter der Playlists werden im Panel nie wieder angezeigt.

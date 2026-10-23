@@ -12,7 +12,7 @@ import {
   registerPlatformKeys,
 } from './platform';
 import { buildDemoPlaylist } from './demo';
-import { ICONS } from './icons';
+import { ICONS, LOGO } from './icons';
 import {
   AuthError,
   discover,
@@ -23,10 +23,14 @@ import {
   startPairing,
   toBaseUrl,
   type DeviceConfig,
+  type ServerPlaylist,
 } from './sync';
 import { MANUAL_DEFAULT, SERVER_PORT } from './config';
+import { SyncStore, WATCHED_AT, type SyncEntry, type VodMeta } from './syncstore';
+import { episodeUrl, movieUrl, XtreamClient, type Episode, type XtreamLogin } from './xtream';
 
 type Zone = 'nav' | 'groups' | 'channels';
+type Section = 'live' | 'movies' | 'series';
 type ConnectPhase = 'search' | 'loading' | 'code' | 'notfound' | 'manual';
 interface Group {
   key: string;
@@ -51,18 +55,69 @@ interface ConnectItem {
   cls?: string;
   act: () => void;
 }
+/** A category in the films/series section. Virtual ones come from the sync store. */
+interface VCat {
+  key: string;
+  label: string;
+  pid?: string;
+  catId?: string;
+}
+/** A poster in the grid. */
+interface VItem {
+  key: string;
+  meta: VodMeta;
+  sub?: string;
+  progress?: number;
+}
+interface Detail {
+  item: VItem;
+  loading: boolean;
+  error?: string;
+  plot?: string;
+  facts?: string;
+  episodes: Episode[];
+  seasons: number[];
+  seasonIdx: number;
+  epIndex: number;
+  epOffset: number;
+  focus: 'buttons' | 'seasons' | 'episodes';
+  btn: number;
+}
+interface ModalOption {
+  label: string;
+  act: () => void;
+}
+interface Modal {
+  title: string;
+  sub?: string;
+  options: ModalOption[];
+  index: number;
+}
+interface VodPlayback {
+  key: string;
+  meta: VodMeta;
+  /** Remaining episodes of the series, for "next episode" at the end. */
+  episodes?: Episode[];
+  login: XtreamLogin;
+}
 
 const ALL = '__all';
 const FAV = '__fav';
+const V_CONTINUE = '__continue';
+const V_FAV = '__vfav';
+const V_WATCH = '__watch';
 const ROW_REM = 3.25; // row height + gap, must match .row in styles.css
 const LONG_PRESS_MS = 650;
 const PAIR_POLL_MS = 2000;
+const PROGRESS_EVERY_MS = 15000;
+const AUTO_SYNC_MS = 60000;
 
 const NAV = [
   { id: 'live', label: 'Live TV', icon: ICONS.tv },
   { id: 'movies', label: 'Filme', icon: ICONS.film },
   { id: 'series', label: 'Serien', icon: ICONS.series },
   { id: 'search', label: 'Suche', icon: ICONS.search },
+  { id: 'sync', label: 'Synchronisieren', icon: ICONS.sync },
   { id: 'settings', label: 'Einstellungen', icon: ICONS.settings },
 ];
 
@@ -71,10 +126,17 @@ export function startApp(root: HTMLElement): void {
   registerPlatformKeys(platform);
 
   const p = storage.load();
+  const sync = new SyncStore();
+  if (p.favorites) {
+    sync.importLegacyFavorites(p.favorites);
+    delete p.favorites;
+    storage.save(p);
+  }
   const player: PlayerAdapter = new Html5Player();
 
   const s = {
     screen: 'main' as 'main' | 'settings' | 'connect',
+    section: 'live' as Section,
     fullscreen: false,
     overlay: false,
     zone: 'channels' as Zone,
@@ -102,7 +164,25 @@ export function startApp(root: HTMLElement): void {
       manual: '',
       focus: 0,
     },
+    v: {
+      kind: 'movies' as 'movies' | 'series',
+      zone: 'cats' as 'cats' | 'grid',
+      cats: [] as VCat[],
+      catIndex: 0,
+      catOffset: 0,
+      selected: V_CONTINUE,
+      items: [] as VItem[],
+      itemIndex: 0,
+      rowOffset: 0,
+      loading: false,
+      error: '',
+    },
+    detail: null as Detail | null,
+    modal: null as Modal | null,
+    vod: null as VodPlayback | null,
   };
+  const catsCache: Record<string, VCat[]> = {};
+  const itemsCache: Record<string, VItem[]> = {};
 
   // ---------- DOM skeleton ----------
   root.innerHTML = `
@@ -125,9 +205,21 @@ export function startApp(root: HTMLElement): void {
           <div class="list" id="channels"></div>
         </section>
       </section>
+      <section class="vod" id="vod">
+        <section class="groups panel">
+          <div class="panel-title" id="vcats-title"></div>
+          <div class="list" id="vcats"></div>
+        </section>
+        <section class="vgrid panel">
+          <div class="panel-title" id="vgrid-title"></div>
+          <div class="grid" id="vgrid"></div>
+        </section>
+        <div class="vdetail panel" id="vdetail"></div>
+      </section>
       <section class="settings panel" id="settings"></section>
       <section class="connect" id="connect"></section>
     </div>
+    <div class="modal" id="modal"></div>
     <div class="toast" id="toast"></div>`;
 
   const $ = (id: string) => document.getElementById(id) as HTMLElement;
@@ -140,30 +232,55 @@ export function startApp(root: HTMLElement): void {
   const previewEl = $('preview');
   const previewEmptyEl = $('preview-empty');
   const overlayEl = $('overlay');
+  const vcatsEl = $('vcats');
+  const vcatsTitleEl = $('vcats-title');
+  const vgridEl = $('vgrid');
+  const vgridTitleEl = $('vgrid-title');
+  const vdetailEl = $('vdetail');
   const settingsEl = $('settings');
   const connectEl = $('connect');
+  const modalEl = $('modal');
   const toastEl = $('toast');
 
   previewEl.insertBefore(player.element, previewEl.firstChild);
   player.onError((msg) => {
     const url = currentPlaying()?.url || '';
-    const tsHint = platform === 'web' && !/\.m3u8(\?|$)/i.test(url) ? ' (MPEG-TS-Streams laufen erst am TV)' : '';
+    const tsHint =
+      !s.vod && platform === 'web' && !/\.m3u8(\?|$)/i.test(url) ? ' (MPEG-TS-Streams laufen erst am TV)' : '';
     toast(msg + tsHint);
   });
+  player.onEnded(() => onVodEnded());
 
   // ---------- helpers ----------
   const esc = (t: string) =>
-    t.replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch] as string);
-  const isFav = (c: Channel) => !!p.favorites[c.id];
+    String(t).replace(
+      /[&<>"']/g,
+      (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch] as string,
+    );
+  const isFav = (c: Channel) => sync.isOn('favorites', 'live:' + c.id);
   const persist = () => storage.save(p);
   const currentPlaying = () => s.channels.find((c) => c.id === s.playingId);
   const focusedChannel = () => s.visible[s.channelIndex];
   const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
   const hostOf = (base: string) => base.replace(/^https?:\/\//, '');
+  const paired = () => !!(p.server && p.deviceToken);
+  const pad2 = (n: number) => (n < 10 ? '0' : '') + n;
+  const epLabel = (season?: number, episode?: number) => 'S' + pad2(season || 0) + 'E' + pad2(episode || 0);
+
+  function fmtTime(sec: number): string {
+    sec = Math.max(0, Math.floor(sec));
+    const h = Math.floor(sec / 3600);
+    const m = Math.floor((sec % 3600) / 60);
+    const ss = sec % 60;
+    return h ? h + ':' + pad2(m) + ':' + pad2(ss) : m + ':' + pad2(ss);
+  }
+
+  function remFs(): number {
+    return parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+  }
 
   function rowsFit(listEl: HTMLElement): number {
-    const fs = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-    return Math.max(3, Math.floor(listEl.clientHeight / (ROW_REM * fs)));
+    return Math.max(3, Math.floor(listEl.clientHeight / (ROW_REM * remFs())));
   }
 
   function windowStart(index: number, offset: number, count: number, total: number): number {
@@ -185,7 +302,7 @@ export function startApp(root: HTMLElement): void {
 
   function clock(): string {
     const d = new Date();
-    return (d.getHours() < 10 ? '0' : '') + d.getHours() + ':' + (d.getMinutes() < 10 ? '0' : '') + d.getMinutes();
+    return pad2(d.getHours()) + ':' + pad2(d.getMinutes());
   }
 
   let toastTimer = 0;
@@ -239,19 +356,21 @@ export function startApp(root: HTMLElement): void {
 
   function toggleFavorite(c: Channel | undefined): void {
     if (!c) return;
-    if (isFav(c)) {
-      delete p.favorites[c.id];
-      toast('„' + c.name + '“ aus Favoriten entfernt');
-    } else {
-      p.favorites[c.id] = Date.now();
-      toast('„' + c.name + '“ zu Favoriten hinzugefügt');
-    }
-    persist();
+    const on = sync.toggle('favorites', 'live:' + c.id);
+    toast(on ? '„' + c.name + '“ zu Favoriten hinzugefügt' : '„' + c.name + '“ aus Favoriten entfernt');
     rebuildGroups();
     if (s.selectedGroup === FAV) refilter();
+    scheduleSync();
   }
 
   // ---------- playlists from the Home Assistant add-on ----------
+  function playlistUrl(pl: ServerPlaylist): { url: string; init: RequestInit } {
+    if (pl.proxyPath && p.server && p.deviceToken) {
+      return { url: p.server + pl.proxyPath, init: { headers: { Authorization: 'Bearer ' + p.deviceToken } } };
+    }
+    return { url: pl.m3uUrl, init: {} };
+  }
+
   function loadServerPlaylists(cfg: DeviceConfig): Promise<void> {
     if (!cfg.playlists.length) {
       setChannels([]);
@@ -261,8 +380,9 @@ export function startApp(root: HTMLElement): void {
     }
     const multi = cfg.playlists.length > 1;
     return Promise.all(
-      cfg.playlists.map((pl) =>
-        fetch(pl.m3uUrl)
+      cfg.playlists.map((pl) => {
+        const req = playlistUrl(pl);
+        return fetch(req.url, req.init)
           .then((r) => {
             if (!r.ok) throw new Error('HTTP ' + r.status);
             return r.text();
@@ -275,8 +395,8 @@ export function startApp(root: HTMLElement): void {
           .catch((e: Error) => {
             toast('„' + pl.name + '“ konnte nicht geladen werden: ' + e.message);
             return [] as Channel[];
-          }),
-      ),
+          });
+      }),
     ).then((lists) => {
       const merged = ([] as Channel[]).concat(...lists);
       setChannels(merged);
@@ -285,36 +405,78 @@ export function startApp(root: HTMLElement): void {
     });
   }
 
+  function forgetPairing(): void {
+    p.deviceToken = undefined;
+    p.playlistsKey = undefined;
+    persist();
+    toast('Dieser TV wurde im Home Assistant entfernt – bitte neu koppeln');
+    openConnect();
+  }
+
   /** Fetches this TV's configuration; reloads playlists only when something changed. */
   function syncFromServer(force: boolean): Promise<void> {
-    if (!p.server || !p.deviceToken) return Promise.resolve();
+    if (!paired()) return Promise.resolve();
     s.syncing = true;
     render();
-    return fetchConfig(p.server, p.deviceToken)
+    return fetchConfig(p.server as string, p.deviceToken as string)
       .then((cfg) => {
         p.deviceName = cfg.device.name;
         p.epgUrls = cfg.playlists.map((x) => x.epgUrl).filter(Boolean);
+        p.lastConfig = cfg;
         const key = playlistsKey(cfg);
         const changed = key !== p.playlistsKey;
+        if (changed) Object.keys(catsCache).forEach((k) => delete catsCache[k]);
         p.playlistsKey = key;
         persist();
         if (force || changed || !s.channels.length) return loadServerPlaylists(cfg);
       })
       .catch((e: Error) => {
-        if (e instanceof AuthError) {
-          p.deviceToken = undefined;
-          p.playlistsKey = undefined;
-          persist();
-          toast('Dieser TV wurde im Home Assistant entfernt – bitte neu koppeln');
-          openConnect();
-        } else {
-          toast('GMBL Sync nicht erreichbar – zeige gespeicherte Kanäle');
-        }
+        if (e instanceof AuthError) forgetPairing();
+        else toast('GMBL Sync nicht erreichbar – zeige gespeicherte Kanäle');
       })
       .then(() => {
         s.syncing = false;
         render();
       });
+  }
+
+  // ---------- sync of favourites, watchlist and progress ----------
+  let syncTimer = 0;
+  let syncRunning: Promise<void> | null = null;
+
+  function scheduleSync(): void {
+    clearTimeout(syncTimer);
+    syncTimer = window.setTimeout(() => syncNow(false), 4000);
+  }
+
+  function syncNow(manual: boolean): Promise<void> {
+    if (!paired()) {
+      if (manual) toast('Nicht mit Home Assistant verbunden – Einstellungen → Mit Home Assistant verbinden');
+      return Promise.resolve();
+    }
+    if (syncRunning) return syncRunning;
+    clearTimeout(syncTimer);
+    s.syncing = true;
+    render();
+    syncRunning = sync
+      .push(p.server as string, p.deviceToken as string)
+      .then(() => (manual ? syncFromServer(false) : undefined))
+      .then(() => {
+        rebuildGroups();
+        if (s.selectedGroup === FAV) refilter();
+        if (s.section !== 'live' && isVirtual(s.v.selected)) showVirtual(s.v.selected);
+        if (manual) toast('Synchronisiert');
+      })
+      .catch((e: Error) => {
+        if (e.message === 'unauthorized') forgetPairing();
+        else if (manual) toast('Sync fehlgeschlagen – Änderungen bleiben gespeichert und gehen beim nächsten Mal mit');
+      })
+      .then(() => {
+        s.syncing = false;
+        syncRunning = null;
+        render();
+      });
+    return syncRunning;
   }
 
   // ---------- connect & pairing ----------
@@ -394,12 +556,15 @@ export function startApp(root: HTMLElement): void {
     p.playlistsKey = undefined;
     persist();
     setPhase('loading', 'Gekoppelt als „' + name + '“ – lade Playlists …');
-    syncFromServer(true).then(() => {
-      if (s.screen !== 'connect') return; // e.g. token rejected and connect reopened
-      s.screen = 'main';
-      s.zone = 'channels';
-      render();
-    });
+    syncFromServer(true)
+      .then(() => syncNow(false))
+      .then(() => {
+        if (s.screen !== 'connect') return; // e.g. token rejected and connect reopened
+        s.screen = 'main';
+        s.section = 'live';
+        s.zone = 'channels';
+        render();
+      });
   }
 
   function connectManual(): void {
@@ -411,9 +576,7 @@ export function startApp(root: HTMLElement): void {
     probe(base, 3000).then((ok) => {
       if (run !== connectRun) return;
       if (ok) beginPairing(base);
-      else {
-        setPhase('manual', 'Unter ' + hostOf(base) + ' antwortet kein GMBL Sync. Läuft das Add-on?');
-      }
+      else setPhase('manual', 'Unter ' + hostOf(base) + ' antwortet kein GMBL Sync. Läuft das Add-on?');
     });
   }
 
@@ -423,13 +586,13 @@ export function startApp(root: HTMLElement): void {
     persist();
     if (!s.channels.length) loadDemo();
     s.screen = 'main';
+    s.section = 'live';
     s.zone = 'channels';
   }
 
   function openManual(): void {
     if (!s.c.manual) s.c.manual = p.server ? hostOf(p.server).replace(':' + SERVER_PORT, '') : MANUAL_DEFAULT;
     setPhase('manual');
-    // Address is pre-filled, so start on "Verbinden".
     s.c.focus = connectItems().findIndex((it) => it.cls === 'primary');
   }
 
@@ -446,7 +609,7 @@ export function startApp(root: HTMLElement): void {
       case 'search':
       case 'loading':
       case 'code':
-        return [manual, { ...demo, col: 1 }];
+        return [manual, demo];
       case 'notfound':
         return [
           { label: 'Erneut suchen', row: 9, col: 0, act: startDiscovery },
@@ -496,7 +659,15 @@ export function startApp(root: HTMLElement): void {
     if (candidates.length) s.c.focus = items.indexOf(candidates[0]);
   }
 
-  // ---------- playback ----------
+  // ---------- live playback ----------
+  /** VIDAA and Titan OS browsers cannot play raw MPEG-TS – Xtream servers offer the same channel as HLS. */
+  function playable(url: string): string {
+    if ((platform === 'vidaa' || platform === 'titan') && /\/live\/[^/]+\/[^/]+\/\d+\.ts$/.test(url)) {
+      return url.replace(/\.ts$/, '.m3u8');
+    }
+    return url;
+  }
+
   let overlayTimer = 0;
   function showOverlay(): void {
     s.overlay = true;
@@ -517,7 +688,7 @@ export function startApp(root: HTMLElement): void {
     s.playingId = c.id;
     p.lastChannelId = c.id;
     persist();
-    player.play(c.url);
+    player.play(playable(c.url));
   }
 
   function zap(delta: number): void {
@@ -529,13 +700,508 @@ export function startApp(root: HTMLElement): void {
     s.playingId = c.id;
     p.lastChannelId = c.id;
     persist();
-    player.play(c.url);
+    player.play(playable(c.url));
     showOverlay();
+  }
+
+  // ---------- films & series: data ----------
+  function xtreamPlaylists(): ServerPlaylist[] {
+    const cfg = p.lastConfig;
+    return cfg ? cfg.playlists.filter((x) => x.type === 'xtream' && x.xtream) : [];
+  }
+
+  function loginFor(pid: string): XtreamLogin | null {
+    const pl = xtreamPlaylists().find((x) => x.id === pid);
+    return pl && pl.xtream ? pl.xtream : null;
+  }
+
+  function client(): XtreamClient {
+    return new XtreamClient(p.server as string, p.deviceToken as string);
+  }
+
+  const isVirtual = (key: string) => key === V_CONTINUE || key === V_FAV || key === V_WATCH;
+
+  function virtualCats(): VCat[] {
+    return [
+      { key: V_CONTINUE, label: 'Weiterschauen' },
+      { key: V_FAV, label: 'Favoriten' },
+      { key: V_WATCH, label: 'Merkliste' },
+    ];
+  }
+
+  function openVod(kind: 'movies' | 'series'): void {
+    s.section = kind;
+    s.screen = 'main';
+    s.zone = 'channels'; // leaves the menu
+    s.detail = null;
+    if (s.v.kind !== kind || !s.v.cats.length) {
+      s.v.kind = kind;
+      s.v.cats = virtualCats();
+      s.v.catIndex = 0;
+      s.v.catOffset = 0;
+      s.v.zone = 'cats';
+      loadCats(kind);
+      showVirtual(V_CONTINUE);
+    } else if (isVirtual(s.v.selected)) showVirtual(s.v.selected);
+    syncNow(false);
+  }
+
+  function loadCats(kind: 'movies' | 'series'): void {
+    const pls = xtreamPlaylists();
+    if (!pls.length || !paired()) return;
+    if (catsCache[kind]) {
+      s.v.cats = virtualCats().concat(catsCache[kind]);
+      return;
+    }
+    const multi = pls.length > 1;
+    Promise.all(
+      pls.map((pl) =>
+        (kind === 'movies' ? client().vodCategories(pl.id) : client().seriesCategories(pl.id))
+          .then((cats) =>
+            cats.map((c) => ({
+              key: pl.id + ':' + c.category_id,
+              label: (multi ? pl.name + ' · ' : '') + c.category_name,
+              pid: pl.id,
+              catId: String(c.category_id),
+            })),
+          )
+          .catch((e: Error) => {
+            toast('„' + pl.name + '“: ' + e.message);
+            return [] as VCat[];
+          }),
+      ),
+    ).then((lists) => {
+      catsCache[kind] = ([] as VCat[]).concat(...lists);
+      if (s.v.kind === kind) {
+        s.v.cats = virtualCats().concat(catsCache[kind]);
+        render();
+      }
+    });
+  }
+
+  function progressOf(key: string): SyncEntry | undefined {
+    return sync.get('progress', key);
+  }
+
+  function itemFromEntry(key: string, e: SyncEntry): VItem | null {
+    if (!e.meta) return null;
+    const m = e.meta;
+    if (m.type === 'episode') {
+      const left = e.dur && e.pos ? Math.max(0, Math.round((e.dur - e.pos) / 60)) : 0;
+      return {
+        key,
+        meta: m,
+        sub: epLabel(m.season, m.episode) + (left ? ' · noch ' + left + ' Min.' : ''),
+        progress: e.dur ? (e.pos || 0) / e.dur : 0,
+      };
+    }
+    const pr = m.type === 'movie' ? progressOf(key) : undefined;
+    return {
+      key,
+      meta: m,
+      sub: pr && !pr.watched && pr.pos ? 'bei ' + fmtTime(pr.pos) : undefined,
+      progress: pr && !pr.watched && pr.dur ? (pr.pos || 0) / pr.dur : undefined,
+    };
+  }
+
+  function showVirtual(key: string): void {
+    const kind = s.v.kind;
+    const prefix = kind === 'movies' ? 'movie:' : 'series:';
+    let entries: [string, SyncEntry][] = [];
+    if (key === V_CONTINUE) {
+      entries = sync.list(
+        'progress',
+        (k, e) => k.indexOf(kind === 'movies' ? 'movie:' : 'ep:') === 0 && !e.watched && (e.pos || 0) > 0 && !!e.meta,
+      );
+      if (kind === 'series') {
+        // one tile per series: the most recent episode
+        const seen: Record<string, true> = {};
+        entries = entries.filter(([, e]) => {
+          const sid = (e.meta && e.meta.playlistId + ':' + e.meta.seriesId) || '';
+          if (seen[sid]) return false;
+          seen[sid] = true;
+          return true;
+        });
+      }
+    } else {
+      entries = sync.list(key === V_FAV ? 'favorites' : 'watchlist', (k, e) => k.indexOf(prefix) === 0 && !!e.on && !!e.meta);
+    }
+    s.v.selected = key;
+    s.v.items = entries.map(([k, e]) => itemFromEntry(k, e)).filter((x): x is VItem => !!x);
+    s.v.itemIndex = clamp(s.v.itemIndex, 0, Math.max(0, s.v.items.length - 1));
+    s.v.loading = false;
+    s.v.error = '';
+  }
+
+  function selectCat(cat: VCat): void {
+    s.v.itemIndex = 0;
+    s.v.rowOffset = 0;
+    if (isVirtual(cat.key)) {
+      showVirtual(cat.key);
+      return;
+    }
+    s.v.selected = cat.key;
+    const cacheKey = s.v.kind + '|' + cat.key;
+    if (itemsCache[cacheKey]) {
+      s.v.items = itemsCache[cacheKey];
+      s.v.error = '';
+      return;
+    }
+    s.v.items = [];
+    s.v.loading = true;
+    s.v.error = '';
+    const pid = cat.pid as string;
+    const kind = s.v.kind;
+    const req: Promise<VItem[]> =
+      kind === 'movies'
+        ? client()
+            .vodStreams(pid, cat.catId as string)
+            .then((list) =>
+              list.map((x) => {
+                const key = 'movie:' + pid + ':' + x.stream_id;
+                const pr = progressOf(key);
+                return {
+                  key,
+                  meta: {
+                    type: 'movie' as const,
+                    title: x.name,
+                    poster: x.stream_icon,
+                    playlistId: pid,
+                    id: String(x.stream_id),
+                    ext: x.container_extension || 'mp4',
+                  },
+                  progress: pr && !pr.watched && pr.dur ? (pr.pos || 0) / pr.dur : undefined,
+                };
+              }),
+            )
+        : client()
+            .series(pid, cat.catId as string)
+            .then((list) =>
+              list.map((x) => ({
+                key: 'series:' + pid + ':' + x.series_id,
+                meta: {
+                  type: 'series' as const,
+                  title: x.name,
+                  poster: x.cover,
+                  playlistId: pid,
+                  id: String(x.series_id),
+                },
+              })),
+            );
+    req
+      .then((items) => {
+        itemsCache[cacheKey] = items;
+        if (s.v.selected === cat.key && s.v.kind === kind) s.v.items = items;
+      })
+      .catch((e: Error) => {
+        if (s.v.selected === cat.key) s.v.error = 'Konnte nicht geladen werden: ' + e.message;
+      })
+      .then(() => {
+        if (s.v.selected === cat.key) s.v.loading = false;
+        render();
+      });
+  }
+
+  // ---------- films & series: detail ----------
+  function openItem(item: VItem): void {
+    if (item.meta.type === 'episode') {
+      openContinueEpisode(item);
+      return;
+    }
+    const d: Detail = {
+      item,
+      loading: true,
+      episodes: [],
+      seasons: [],
+      seasonIdx: 0,
+      epIndex: 0,
+      epOffset: 0,
+      focus: 'buttons',
+      btn: 0,
+    };
+    s.detail = d;
+    const m = item.meta;
+    if (!loginFor(m.playlistId)) {
+      d.loading = false;
+      d.error = 'Die Playlist dieses Titels ist diesem TV nicht mehr zugewiesen.';
+      return;
+    }
+    if (m.type === 'movie') {
+      client()
+        .vodInfo(m.playlistId, m.id)
+        .then((res) => {
+          const i = res.info || {};
+          d.plot = i.plot;
+          d.facts = [
+            (i.releasedate || '').slice(0, 4),
+            i.genre,
+            i.duration_secs ? Math.round(i.duration_secs / 60) + ' Min.' : i.duration,
+            i.rating ? '★ ' + i.rating : '',
+          ]
+            .filter(Boolean)
+            .join(' · ');
+          if (!m.poster && (i.cover_big || i.movie_image)) m.poster = i.cover_big || i.movie_image;
+        })
+        .catch(() => {
+          /* details are optional – playing works without them */
+        })
+        .then(() => {
+          d.loading = false;
+          render();
+        });
+    } else {
+      client()
+        .seriesInfo(m.playlistId, m.id)
+        .then((res) => {
+          const i = res.info || {};
+          d.plot = i.plot;
+          d.facts = [(i.releaseDate || '').slice(0, 4), i.genre, i.rating ? '★ ' + i.rating : '']
+            .filter(Boolean)
+            .join(' · ');
+          d.episodes = res.episodes;
+          d.seasons = d.episodes
+            .map((e) => e.season)
+            .filter((x, idx, arr) => arr.indexOf(x) === idx);
+          const next = nextEpisode(d);
+          if (next) {
+            d.seasonIdx = Math.max(0, d.seasons.indexOf(next.ep.season));
+            d.epIndex = Math.max(0, seasonEpisodes(d).indexOf(next.ep));
+          }
+        })
+        .catch((e: Error) => {
+          d.error = 'Folgen konnten nicht geladen werden: ' + e.message;
+        })
+        .then(() => {
+          d.loading = false;
+          render();
+        });
+    }
+  }
+
+  function seasonEpisodes(d: Detail): Episode[] {
+    const season = d.seasons[d.seasonIdx];
+    return d.episodes.filter((e) => e.season === season);
+  }
+
+  const epKey = (pid: string, ep: Episode | { id: string }) => 'ep:' + pid + ':' + ep.id;
+
+  /** Where to continue a series: the started episode, or the one after the last watched. */
+  function nextEpisode(d: Detail): { ep: Episode; resumeAt: number } | null {
+    if (!d.episodes.length) return null;
+    const pid = d.item.meta.playlistId;
+    let latest = -1;
+    let latestT = 0;
+    d.episodes.forEach((ep, i) => {
+      const e = progressOf(epKey(pid, ep));
+      if (e && e.t > latestT) {
+        latestT = e.t;
+        latest = i;
+      }
+    });
+    if (latest < 0) return { ep: d.episodes[0], resumeAt: 0 };
+    const e = progressOf(epKey(pid, d.episodes[latest])) as SyncEntry;
+    if (!e.watched && (e.pos || 0) > 0) return { ep: d.episodes[latest], resumeAt: e.pos || 0 };
+    const nxt = d.episodes[latest + 1];
+    return nxt ? { ep: nxt, resumeAt: 0 } : { ep: d.episodes[latest], resumeAt: 0 };
+  }
+
+  function favLabel(on: boolean): string {
+    return on ? '♥ Favorit' : '♡ Favorit';
+  }
+
+  function detailButtons(d: Detail): ModalOption[] {
+    const m = d.item.meta;
+    const key = d.item.key;
+    const out: ModalOption[] = [];
+    if (m.type === 'movie') {
+      const pr = progressOf(key);
+      if (pr && !pr.watched && (pr.pos || 0) > 30) {
+        out.push({ label: '▶ Fortsetzen ab ' + fmtTime(pr.pos || 0), act: () => playMovie(d.item, pr.pos || 0) });
+        out.push({ label: 'Von vorne', act: () => playMovie(d.item, 0) });
+      } else {
+        out.push({ label: '▶ Abspielen', act: () => playMovie(d.item, 0) });
+      }
+    } else {
+      const next = nextEpisode(d);
+      if (next) {
+        const label =
+          (next.resumeAt > 0 ? '▶ Weiter: ' : '▶ ') + epLabel(next.ep.season, next.ep.episode) +
+          (next.resumeAt > 0 ? ' ab ' + fmtTime(next.resumeAt) : '');
+        out.push({ label, act: () => playEpisode(d, next.ep, next.resumeAt) });
+      }
+    }
+    out.push({
+      label: favLabel(sync.isOn('favorites', key)),
+      act: () => {
+        sync.toggle('favorites', key, m);
+        scheduleSync();
+      },
+    });
+    out.push({
+      label: sync.isOn('watchlist', key) ? '✓ Gemerkt' : '+ Merken',
+      act: () => {
+        sync.toggle('watchlist', key, m);
+        scheduleSync();
+      },
+    });
+    return out;
+  }
+
+  function episodeMeta(d: Detail, ep: Episode): VodMeta {
+    const m = d.item.meta;
+    return {
+      type: 'episode',
+      title: ep.title,
+      poster: m.poster,
+      playlistId: m.playlistId,
+      id: ep.id,
+      ext: ep.ext,
+      seriesId: m.id,
+      seriesTitle: m.title,
+      season: ep.season,
+      episode: ep.episode,
+    };
+  }
+
+  function chooseEpisode(d: Detail, ep: Episode): void {
+    const pr = progressOf(epKey(d.item.meta.playlistId, ep));
+    if (pr && !pr.watched && (pr.pos || 0) > 30) {
+      s.modal = {
+        title: epLabel(ep.season, ep.episode) + ' · ' + ep.title,
+        sub: 'Du warst bei ' + fmtTime(pr.pos || 0) + (pr.dur ? ' von ' + fmtTime(pr.dur) : ''),
+        options: [
+          { label: '▶ Fortsetzen', act: () => playEpisode(d, ep, pr.pos || 0) },
+          { label: 'Von vorne', act: () => playEpisode(d, ep, 0) },
+        ],
+        index: 0,
+      };
+    } else playEpisode(d, ep, 0);
+  }
+
+  function toggleEpisodeWatched(d: Detail, ep: Episode): void {
+    const key = epKey(d.item.meta.playlistId, ep);
+    const pr = progressOf(key);
+    const watched = !(pr && pr.watched);
+    sync.setWatched(key, watched, episodeMeta(d, ep));
+    toast(epLabel(ep.season, ep.episode) + (watched ? ' als gesehen markiert' : ' als ungesehen markiert'));
+    scheduleSync();
+  }
+
+  /** "Weiterschauen" tile of a series: resume right away or open the series. */
+  function openContinueEpisode(item: VItem): void {
+    const m = item.meta;
+    const pr = progressOf(item.key);
+    const login = loginFor(m.playlistId);
+    const seriesItem: VItem = {
+      key: 'series:' + m.playlistId + ':' + m.seriesId,
+      meta: { type: 'series', title: m.seriesTitle || m.title, poster: m.poster, playlistId: m.playlistId, id: m.seriesId || '' },
+    };
+    const options: ModalOption[] = [];
+    if (login) {
+      options.push({
+        label: '▶ Fortsetzen' + (pr && pr.pos ? ' ab ' + fmtTime(pr.pos) : ''),
+        act: () => startVod(item.key, m, episodeUrl(login, m.id, m.ext || 'mp4'), (pr && pr.pos) || 0),
+      });
+    }
+    options.push({ label: 'Zur Serie', act: () => openItem(seriesItem) });
+    s.modal = {
+      title: (m.seriesTitle || '') + ' · ' + epLabel(m.season, m.episode),
+      sub: m.title,
+      options,
+      index: 0,
+    };
+  }
+
+  // ---------- films & series: playback ----------
+  let progressTimer = 0;
+  let vodOverlayTimer = 0;
+
+  function playMovie(item: VItem, startAt: number): void {
+    const login = loginFor(item.meta.playlistId);
+    if (!login) return;
+    startVod(item.key, item.meta, movieUrl(login, item.meta.id, item.meta.ext || 'mp4'), startAt);
+  }
+
+  function playEpisode(d: Detail, ep: Episode, startAt: number): void {
+    const login = loginFor(d.item.meta.playlistId);
+    if (!login) return;
+    const idx = d.episodes.indexOf(ep);
+    startVod(
+      epKey(d.item.meta.playlistId, ep),
+      episodeMeta(d, ep),
+      episodeUrl(login, ep.id, ep.ext),
+      startAt,
+      d.episodes.slice(idx + 1),
+    );
+  }
+
+  function startVod(key: string, meta: VodMeta, url: string, startAt: number, episodes?: Episode[]): void {
+    const login = loginFor(meta.playlistId);
+    if (!login) return;
+    s.modal = null;
+    s.playingId = ''; // live preview stops
+    s.vod = { key, meta, episodes, login };
+    s.fullscreen = true;
+    player.play(url, startAt > 0 ? startAt : undefined);
+    showVodOverlay();
+    clearInterval(progressTimer);
+    progressTimer = window.setInterval(() => saveVodProgress(false), PROGRESS_EVERY_MS);
+  }
+
+  function saveVodProgress(pushNow: boolean): void {
+    const v = s.vod;
+    if (!v) return;
+    const pos = player.position();
+    const dur = player.duration();
+    if (dur > 0 && pos > 5) {
+      sync.setProgress(v.key, pos, dur, v.meta);
+      if (pushNow) syncNow(false);
+      else scheduleSync();
+    }
+  }
+
+  function stopVod(): void {
+    saveVodProgress(true);
+    clearInterval(progressTimer);
+    player.stop();
+    s.vod = null;
+    s.fullscreen = false;
+    s.overlay = false;
+    if (s.section !== 'live' && isVirtual(s.v.selected)) showVirtual(s.v.selected);
+  }
+
+  function onVodEnded(): void {
+    const v = s.vod;
+    if (!v) return;
+    const dur = player.duration();
+    sync.setProgress(v.key, dur, dur, v.meta); // counts as watched
+    const next = v.episodes && v.episodes[0];
+    if (next) {
+      const meta: VodMeta = { ...v.meta, id: next.id, ext: next.ext, title: next.title, season: next.season, episode: next.episode };
+      toast('Nächste Folge: ' + epLabel(next.season, next.episode) + ' · ' + next.title);
+      startVod('ep:' + meta.playlistId + ':' + next.id, meta, episodeUrl(v.login, next.id, next.ext), 0, v.episodes!.slice(1));
+      syncNow(false);
+    } else {
+      stopVod();
+    }
+    render();
+  }
+
+  function showVodOverlay(): void {
+    s.overlay = true;
+    clearTimeout(vodOverlayTimer);
+    vodOverlayTimer = window.setTimeout(() => {
+      if (!player.isPaused()) s.overlay = false;
+      render();
+    }, 4000);
   }
 
   // ---------- settings model ----------
   function settingRows(): SettingRow[] {
-    const paired = !!(p.server && p.deviceToken);
+    const last = sync.lastSync ? new Date(sync.lastSync) : null;
+    const syncHint =
+      (last ? 'letzter Sync ' + pad2(last.getHours()) + ':' + pad2(last.getMinutes()) : 'noch nicht synchronisiert') +
+      (sync.pendingCount() ? ' · ' + sync.pendingCount() + ' Änderungen warten' : '');
     return [
       {
         title: 'Modus',
@@ -564,12 +1230,13 @@ export function startApp(root: HTMLElement): void {
       },
       {
         title: 'Home Assistant',
-        hint: paired
-          ? 'gekoppelt als „' + (p.deviceName || 'TV') + '“ · ' + hostOf(p.server as string)
+        hint: paired()
+          ? 'gekoppelt als „' + (p.deviceName || 'TV') + '“ · ' + hostOf(p.server as string) + ' · ' + syncHint
           : 'nicht verbunden – Playlists werden im Home Assistant verwaltet',
-        items: paired
+        items: paired()
           ? [
-              { label: s.syncing ? 'Aktualisiere …' : 'Playlists aktualisieren', act: () => syncFromServer(true) },
+              { label: s.syncing ? 'Synchronisiere …' : 'Jetzt synchronisieren', act: () => syncNow(true) },
+              { label: 'Playlists neu laden', act: () => syncFromServer(true) },
               { label: 'Neu koppeln', act: openConnect },
             ]
           : [{ label: 'Mit Home Assistant verbinden', act: openConnect }],
@@ -596,29 +1263,39 @@ export function startApp(root: HTMLElement): void {
       'app' +
       (s.screen === 'settings' ? ' is-settings' : '') +
       (s.screen === 'connect' ? ' is-connect' : '') +
+      (s.screen === 'main' && s.section !== 'live' ? ' is-vod' : '') +
       (s.zone === 'nav' && s.screen === 'main' ? ' nav-open' : '') +
       (s.fullscreen ? ' is-fullscreen' : '');
+    drawModal();
     if (s.screen === 'connect') {
       drawConnect();
       return;
     }
     drawNav();
     if (s.screen === 'settings') drawSettings();
-    else {
+    else if (s.section === 'live') {
       drawGroups();
       drawChannels();
       drawInfo();
+    } else {
+      drawVodCats();
+      drawVodGrid();
+      drawDetail();
     }
     drawPreview();
   }
 
   function drawNav(): void {
-    const activeId = s.screen === 'settings' ? 'settings' : 'live';
+    const activeId = s.screen === 'settings' ? 'settings' : s.section;
     navEl.innerHTML =
-      '<div class="brand"><span class="brand-mark">G</span><span class="brand-text">GMBL TV</span></div>' +
+      `<div class="brand"><img class="brand-mark" src="${LOGO}" alt=""><span class="brand-text">GMBL TV</span></div>` +
       NAV.map((n, i) => {
         const focused = s.screen === 'main' && s.zone === 'nav' && i === s.navIndex;
-        const cls = 'nav-item' + (focused ? ' focused' : '') + (n.id === activeId ? ' active' : '');
+        const cls =
+          'nav-item' +
+          (focused ? ' focused' : '') +
+          (n.id === activeId ? ' active' : '') +
+          (n.id === 'sync' && s.syncing ? ' spinning' : '');
         return `<div class="${cls}" data-nav="${i}">${n.icon}<span>${n.label}</span></div>`;
       }).join('');
   }
@@ -642,7 +1319,7 @@ export function startApp(root: HTMLElement): void {
     const group = s.groups.find((g) => g.key === s.selectedGroup);
     channelsTitleEl.innerHTML =
       `<span>${esc(group ? group.label : '')}</span>` +
-      `<span class="muted">${s.syncing ? 'Aktualisiere … ' : ''}${
+      `<span class="muted">${s.syncing ? 'Synchronisiere … ' : ''}${
         s.visible.length ? s.channelIndex + 1 + ' / ' + s.visible.length : ''
       }</span>`;
 
@@ -694,7 +1371,23 @@ export function startApp(root: HTMLElement): void {
   }
 
   function drawPreview(): void {
-    previewEmptyEl.style.display = s.playingId ? 'none' : '';
+    previewEmptyEl.style.display = s.playingId || s.vod ? 'none' : '';
+    if (s.vod) {
+      const v = s.vod;
+      const pos = player.position();
+      const dur = player.duration();
+      const paused = player.isPaused();
+      const title =
+        v.meta.type === 'episode'
+          ? `${esc(v.meta.seriesTitle || '')} <span class="muted">${epLabel(v.meta.season, v.meta.episode)} · ${esc(v.meta.title)}</span>`
+          : esc(v.meta.title);
+      overlayEl.className = 'overlay vod-overlay' + (s.fullscreen && (s.overlay || paused) ? ' show' : '');
+      overlayEl.innerHTML =
+        `<div class="vod-title">${paused ? '<span class="paused">Pause</span>' : ''}${title}</div>` +
+        `<div class="vod-bar"><div style="width:${dur ? (pos / dur) * 100 : 0}%"></div></div>` +
+        `<div class="vod-times"><span>${fmtTime(pos)}</span><span class="muted">◀▶ 10 s · ▲▼ 1 Min. · OK Pause · Zurück</span><span>${dur ? fmtTime(dur) : '--:--'}</span></div>`;
+      return;
+    }
     const c = currentPlaying();
     overlayEl.className = 'overlay' + (s.fullscreen && s.overlay ? ' show' : '');
     overlayEl.innerHTML = c
@@ -705,6 +1398,177 @@ export function startApp(root: HTMLElement): void {
            </div>
            <div class="overlay-side"><div class="clock">${clock()}</div><div class="muted">▲▼ Kanal · OK Info · Zurück</div></div>
          </div>`
+      : '';
+  }
+
+  function drawVodCats(): void {
+    vcatsTitleEl.innerHTML = `<span>${s.v.kind === 'movies' ? 'Filme' : 'Serien'}</span>`;
+    const count = rowsFit(vcatsEl);
+    s.v.catOffset = windowStart(s.v.catIndex, s.v.catOffset, count, s.v.cats.length);
+    vcatsEl.innerHTML = s.v.cats
+      .slice(s.v.catOffset, s.v.catOffset + count)
+      .map((c, i) => {
+        const idx = s.v.catOffset + i;
+        const focused = s.zone !== 'nav' && !s.detail && s.v.zone === 'cats' && idx === s.v.catIndex;
+        const cls = 'row' + (focused ? ' focused' : '') + (c.key === s.v.selected ? ' selected' : '');
+        const icon =
+          c.key === V_FAV
+            ? `<span class="row-icon">${ICONS.star}</span>`
+            : c.key === V_CONTINUE
+              ? `<span class="row-icon">${ICONS.play}</span>`
+              : c.key === V_WATCH
+                ? `<span class="row-icon">${ICONS.bookmark}</span>`
+                : '';
+        return `<div class="${cls}" data-vcat="${idx}">${icon}<span class="name">${esc(c.label)}</span></div>`;
+      })
+      .join('');
+  }
+
+  function gridGeometry(): { cols: number; rows: number } {
+    const fs = remFs();
+    const gap = fs;
+    const width = vgridEl.clientWidth;
+    const cols = Math.max(2, Math.floor((width + gap) / (10.5 * fs + gap)));
+    const cardW = (width - (cols - 1) * gap) / cols;
+    const rowH = cardW * 1.5 + 3.4 * fs + gap;
+    const rows = Math.max(1, Math.floor((vgridEl.clientHeight + gap) / rowH));
+    return { cols, rows };
+  }
+
+  function drawVodGrid(): void {
+    const cat = s.v.cats.find((c) => c.key === s.v.selected);
+    const n = s.v.items.length;
+    vgridTitleEl.innerHTML =
+      `<span>${esc(cat ? cat.label : '')}</span>` +
+      `<span class="muted">${s.syncing ? 'Synchronisiere … ' : ''}${n ? s.v.itemIndex + 1 + ' / ' + n : ''}</span>`;
+
+    if (!paired()) {
+      vgridEl.innerHTML = '<div class="empty">Filme und Serien kommen vom Home Assistant. Einstellungen → Mit Home Assistant verbinden.</div>';
+      return;
+    }
+    if (!xtreamPlaylists().length && !isVirtual(s.v.selected)) {
+      vgridEl.innerHTML = '<div class="empty">Filme und Serien gibt es mit einem Xtream-Login – im Home Assistant unter GMBL TV bei der Playlist „Xtream-Login“ wählen.</div>';
+      return;
+    }
+    if (s.v.loading) {
+      vgridEl.innerHTML = '<div class="empty"><div class="spinner"></div></div>';
+      return;
+    }
+    if (s.v.error) {
+      vgridEl.innerHTML = `<div class="empty">${esc(s.v.error)}</div>`;
+      return;
+    }
+    if (!n) {
+      const msg =
+        s.v.selected === V_CONTINUE
+          ? 'Noch nichts angefangen. Was du hier oder auf einem anderen TV beginnst, erscheint hier.'
+          : s.v.selected === V_FAV
+            ? 'Noch keine Favoriten. OK lang (oder Rot) auf einem Titel.'
+            : s.v.selected === V_WATCH
+              ? 'Die Merkliste ist leer. In der Detailansicht „Merken“ wählen.'
+              : 'Keine Titel in dieser Kategorie.';
+      vgridEl.innerHTML = `<div class="empty">${esc(msg)}</div>`;
+      return;
+    }
+    const { cols, rows } = gridGeometry();
+    const row = Math.floor(s.v.itemIndex / cols);
+    s.v.rowOffset = windowStart(row, s.v.rowOffset, rows, Math.ceil(n / cols));
+    const start = s.v.rowOffset * cols;
+    vgridEl.style.gridTemplateColumns = 'repeat(' + cols + ', minmax(0, 1fr))';
+    vgridEl.innerHTML = s.v.items
+      .slice(start, start + rows * cols)
+      .map((it, i) => {
+        const idx = start + i;
+        const focused = s.zone !== 'nav' && !s.detail && s.v.zone === 'grid' && idx === s.v.itemIndex;
+        const favKey = it.meta.type === 'episode' ? 'series:' + it.meta.playlistId + ':' + it.meta.seriesId : it.key;
+        const fav = sync.isOn('favorites', favKey);
+        const title = it.meta.type === 'episode' ? it.meta.seriesTitle || it.meta.title : it.meta.title;
+        return (
+          `<div class="card${focused ? ' focused' : ''}" data-vitem="${idx}">` +
+          `<div class="poster">${
+            it.meta.poster ? `<img src="${esc(it.meta.poster)}" alt="" loading="lazy">` : `<span>${esc(initials(title))}</span>`
+          }${fav ? `<span class="badge-fav">${ICONS.star}</span>` : ''}${
+            it.progress ? `<span class="pbar"><span style="width:${Math.round(it.progress * 100)}%"></span></span>` : ''
+          }</div>` +
+          `<div class="card-title">${esc(title)}</div>` +
+          (it.sub ? `<div class="card-sub">${esc(it.sub)}</div>` : '') +
+          '</div>'
+        );
+      })
+      .join('');
+  }
+
+  function drawDetail(): void {
+    const d = s.detail;
+    vdetailEl.className = 'vdetail panel' + (d ? ' show' : '');
+    if (!d) {
+      vdetailEl.innerHTML = '';
+      return;
+    }
+    const m = d.item.meta;
+    const buttons = d.loading ? [] : detailButtons(d);
+    if (d.focus === 'buttons') d.btn = clamp(d.btn, 0, Math.max(0, buttons.length - 1));
+    let episodesHtml = '';
+    if (m.type === 'series' && !d.loading && d.episodes.length) {
+      const eps = seasonEpisodes(d);
+      const visible = Math.max(3, Math.floor((vdetailEl.clientHeight - 24 * remFs()) / (3.25 * remFs())) || 6);
+      d.epOffset = windowStart(d.epIndex, d.epOffset, visible, eps.length);
+      episodesHtml =
+        '<div class="seasons">' +
+        d.seasons
+          .map(
+            (sn, i) =>
+              `<div class="chip${d.focus === 'seasons' && i === d.seasonIdx ? ' focused' : ''}${
+                i === d.seasonIdx ? ' active' : ''
+              }" data-season="${i}">Staffel ${sn}</div>`,
+          )
+          .join('') +
+        '</div><div class="episodes">' +
+        eps
+          .slice(d.epOffset, d.epOffset + visible)
+          .map((ep, i) => {
+            const idx = d.epOffset + i;
+            const pr = progressOf(epKey(m.playlistId, ep));
+            const state = pr && pr.watched
+              ? '<span class="ep-done">✓ gesehen</span>'
+              : pr && pr.dur && pr.pos
+                ? `<span class="pbar inline"><span style="width:${Math.round(((pr.pos || 0) / pr.dur) * 100)}%"></span></span>`
+                : '';
+            const dur = ep.durationSecs ? Math.round(ep.durationSecs / 60) + ' Min.' : '';
+            return (
+              `<div class="row${d.focus === 'episodes' && idx === d.epIndex ? ' focused' : ''}" data-ep="${idx}">` +
+              `<span class="num">${ep.episode}</span><span class="name">${esc(ep.title)}</span>${state}<span class="count">${dur}</span></div>`
+            );
+          })
+          .join('') +
+        '</div>';
+    }
+    vdetailEl.innerHTML =
+      `<div class="detail-head">` +
+      `<div class="poster big">${m.poster ? `<img src="${esc(m.poster)}" alt="">` : `<span>${esc(initials(m.title))}</span>`}</div>` +
+      `<div class="detail-text"><h2>${esc(m.title)}</h2>` +
+      (d.facts ? `<div class="muted">${esc(d.facts)}</div>` : '') +
+      (d.loading ? '<div class="spinner"></div>' : '') +
+      (d.error ? `<p class="error">${esc(d.error)}</p>` : '') +
+      (d.plot ? `<p class="plot">${esc(d.plot)}</p>` : '') +
+      `<div class="detail-buttons">${buttons
+        .map(
+          (b, i) =>
+            `<div class="cbtn${d.focus === 'buttons' && i === d.btn ? ' focused' : ''}" data-dbtn="${i}">${esc(b.label)}</div>`,
+        )
+        .join('')}</div>` +
+      (m.type === 'series' && d.episodes.length ? '<div class="muted hint">Rot / OK lang auf einer Folge: gesehen umschalten</div>' : '') +
+      `</div></div>` +
+      episodesHtml;
+  }
+
+  function drawModal(): void {
+    const md = s.modal;
+    modalEl.className = 'modal' + (md ? ' show' : '');
+    modalEl.innerHTML = md
+      ? `<div class="modal-card panel"><h2>${esc(md.title)}</h2>${md.sub ? `<p class="muted">${esc(md.sub)}</p>` : ''}<div class="detail-buttons">${md.options
+          .map((o, i) => `<div class="cbtn${i === md.index ? ' focused' : ''}" data-modal="${i}">${esc(o.label)}</div>`)
+          .join('')}</div></div>`
       : '';
   }
 
@@ -729,9 +1593,9 @@ export function startApp(root: HTMLElement): void {
         .join('') +
       `<div class="setting-row sync-card">
          <div class="setting-title">${ICONS.sync}<span>Sync im Heimnetz</span></div>
-         <div class="muted">Playlists, EPG und Zugangsdaten verwaltest du im Home Assistant unter „GMBL TV“. Favoriten, Watchlist und Serienfortschritt werden als Nächstes darüber abgeglichen.</div>
+         <div class="muted">Favoriten (Kanäle, Filme, Serien), Merkliste und Fortschritt gleichen sich über Home Assistant zwischen allen TVs ab – automatisch und mit „Jetzt synchronisieren“.</div>
        </div>
-       <div class="muted foot">GMBL TV 0.2 · ${esc(PLATFORM_LABEL[platform])} · Zurück: schließen</div>`;
+       <div class="muted foot">GMBL TV 0.3 · ${esc(PLATFORM_LABEL[platform])} · Zurück: schließen</div>`;
   }
 
   function drawConnect(): void {
@@ -784,19 +1648,37 @@ export function startApp(root: HTMLElement): void {
         ? buttons((it) => it.cls === 'key', 'pad') + buttons((it) => it.cls !== 'key', 'connect-actions')
         : buttons(() => true, 'connect-actions');
     connectEl.innerHTML =
-      `<div class="connect-card panel"><div class="connect-brand"><span class="brand-mark">G</span><span>GMBL TV</span></div>` +
+      `<div class="connect-card panel"><div class="connect-brand"><img class="brand-mark" src="${LOGO}" alt=""><span>GMBL TV</span></div>` +
       `<div class="connect-body">${body}</div>${actions}</div>`;
   }
 
   // ---------- input ----------
   function handle(a: Action): void {
-    if (s.screen === 'connect') handleConnect(a);
-    else if (s.fullscreen) handleFullscreen(a);
-    else if (s.screen === 'settings') handleSettings(a);
+    if (s.modal) handleModal(a);
+    else if (s.screen === 'connect') handleConnect(a);
+    else if (s.fullscreen) {
+      if (s.vod) handleVodPlayer(a);
+      else handleFullscreen(a);
+    } else if (s.screen === 'settings') handleSettings(a);
     else if (s.zone === 'nav') handleNav(a);
-    else if (s.zone === 'groups') handleGroups(a);
+    else if (s.section !== 'live') {
+      if (s.detail) handleDetail(a);
+      else handleVod(a);
+    } else if (s.zone === 'groups') handleGroups(a);
     else handleChannels(a);
     render();
+  }
+
+  function handleModal(a: Action): void {
+    const md = s.modal as Modal;
+    if (a === 'left' || a === 'up') md.index = clamp(md.index - 1, 0, md.options.length - 1);
+    else if (a === 'right' || a === 'down') md.index = clamp(md.index + 1, 0, md.options.length - 1);
+    else if (a === 'back') s.modal = null;
+    else if (a === 'ok') {
+      const opt = md.options[md.index];
+      s.modal = null;
+      opt.act();
+    }
   }
 
   function handleConnect(a: Action): void {
@@ -836,22 +1718,51 @@ export function startApp(root: HTMLElement): void {
     }
   }
 
+  function handleVodPlayer(a: Action): void {
+    if (a === 'left') player.seekBy(-10);
+    else if (a === 'right') player.seekBy(10);
+    else if (a === 'down' || a === 'chDown') player.seekBy(-60);
+    else if (a === 'up' || a === 'chUp') player.seekBy(60);
+    else if (a === 'ok') {
+      const paused = player.togglePause();
+      if (paused) saveVodProgress(true);
+    } else if (a === 'back') {
+      stopVod();
+      return;
+    }
+    showVodOverlay();
+  }
+
   function handleNav(a: Action): void {
     if (a === 'up') s.navIndex = clamp(s.navIndex - 1, 0, NAV.length - 1);
     else if (a === 'down') s.navIndex = clamp(s.navIndex + 1, 0, NAV.length - 1);
-    else if (a === 'right' || a === 'back') s.zone = 'groups';
-    else if (a === 'ok') {
+    else if (a === 'right' || a === 'back') {
+      if (s.section === 'live') s.zone = 'groups';
+      else {
+        s.zone = 'channels';
+        s.v.zone = 'cats';
+      }
+    } else if (a === 'ok') {
       const id = NAV[s.navIndex].id;
-      if (id === 'live') s.zone = 'channels';
+      if (id === 'live') {
+        s.section = 'live';
+        s.zone = 'channels';
+      } else if (id === 'movies' || id === 'series') openVod(id);
+      else if (id === 'sync') syncNow(true);
       else if (id === 'settings') openSettings();
       else toast(NAV[s.navIndex].label + ' kommt in einer späteren Version');
     }
   }
 
+  function openNav(): void {
+    s.zone = 'nav';
+    s.navIndex = Math.max(0, NAV.findIndex((n) => n.id === s.section));
+  }
+
   function handleGroups(a: Action): void {
     if (a === 'up') s.groupIndex = clamp(s.groupIndex - 1, 0, s.groups.length - 1);
     else if (a === 'down') s.groupIndex = clamp(s.groupIndex + 1, 0, s.groups.length - 1);
-    else if (a === 'left') s.zone = 'nav';
+    else if (a === 'left') openNav();
     else if (a === 'right' || a === 'back') s.zone = 'channels';
     else if (a === 'ok') {
       const g = s.groups[s.groupIndex];
@@ -880,6 +1791,94 @@ export function startApp(root: HTMLElement): void {
     else if (a === 'back') backOrExit();
   }
 
+  function handleVod(a: Action): void {
+    const v = s.v;
+    if (v.zone === 'cats') {
+      if (a === 'up') v.catIndex = clamp(v.catIndex - 1, 0, v.cats.length - 1);
+      else if (a === 'down') v.catIndex = clamp(v.catIndex + 1, 0, v.cats.length - 1);
+      else if (a === 'left') openNav();
+      else if (a === 'right') {
+        if (v.items.length) v.zone = 'grid';
+      } else if (a === 'ok') {
+        const cat = v.cats[v.catIndex];
+        if (cat) {
+          selectCat(cat);
+          if (v.items.length || v.loading) v.zone = 'grid';
+        }
+      } else if (a === 'back') {
+        s.section = 'live';
+        s.zone = 'channels';
+      }
+      return;
+    }
+    const { cols, rows } = gridGeometry();
+    const n = v.items.length;
+    const i = v.itemIndex;
+    if (a === 'left') {
+      if (i % cols === 0) v.zone = 'cats';
+      else v.itemIndex = i - 1;
+    } else if (a === 'right') v.itemIndex = clamp(i + 1, 0, n - 1);
+    else if (a === 'up') {
+      if (i >= cols) v.itemIndex = i - cols;
+    } else if (a === 'down') {
+      if (i + cols < n) v.itemIndex = i + cols;
+      else if (Math.floor(i / cols) < Math.floor((n - 1) / cols)) v.itemIndex = n - 1;
+    } else if (a === 'chDown') v.itemIndex = clamp(i + cols * rows, 0, n - 1);
+    else if (a === 'chUp') v.itemIndex = clamp(i - cols * rows, 0, n - 1);
+    else if (a === 'ok') {
+      const it = v.items[i];
+      if (it) openItem(it);
+    } else if (a === 'red') toggleItemFavorite(v.items[i]);
+    else if (a === 'back') v.zone = 'cats';
+  }
+
+  function toggleItemFavorite(it: VItem | undefined): void {
+    if (!it) return;
+    let key = it.key;
+    let meta = it.meta;
+    if (it.meta.type === 'episode') {
+      key = 'series:' + it.meta.playlistId + ':' + it.meta.seriesId;
+      meta = { type: 'series', title: it.meta.seriesTitle || it.meta.title, poster: it.meta.poster, playlistId: it.meta.playlistId, id: it.meta.seriesId || '' };
+    }
+    const on = sync.toggle('favorites', key, meta);
+    toast('„' + meta.title + '“ ' + (on ? 'zu Favoriten hinzugefügt' : 'aus Favoriten entfernt'));
+    if (s.v.selected === V_FAV) showVirtual(V_FAV);
+    scheduleSync();
+  }
+
+  function handleDetail(a: Action): void {
+    const d = s.detail as Detail;
+    if (a === 'back') {
+      s.detail = null;
+      if (isVirtual(s.v.selected)) showVirtual(s.v.selected);
+      return;
+    }
+    if (d.loading) return;
+    const buttons = detailButtons(d);
+    const isSeries = d.item.meta.type === 'series' && d.episodes.length > 0;
+    const eps = isSeries ? seasonEpisodes(d) : [];
+    if (d.focus === 'buttons') {
+      if (a === 'left') d.btn = clamp(d.btn - 1, 0, buttons.length - 1);
+      else if (a === 'right') d.btn = clamp(d.btn + 1, 0, buttons.length - 1);
+      else if (a === 'down' && isSeries) d.focus = d.seasons.length > 1 ? 'seasons' : 'episodes';
+      else if (a === 'ok' && buttons[d.btn]) buttons[d.btn].act();
+    } else if (d.focus === 'seasons') {
+      if (a === 'left' || a === 'right') {
+        d.seasonIdx = clamp(d.seasonIdx + (a === 'left' ? -1 : 1), 0, d.seasons.length - 1);
+        d.epIndex = 0;
+        d.epOffset = 0;
+      } else if (a === 'up') d.focus = 'buttons';
+      else if (a === 'down' || a === 'ok') d.focus = 'episodes';
+    } else {
+      if (a === 'up') {
+        if (d.epIndex > 0) d.epIndex--;
+        else d.focus = d.seasons.length > 1 ? 'seasons' : 'buttons';
+      } else if (a === 'down') d.epIndex = clamp(d.epIndex + 1, 0, eps.length - 1);
+      else if (a === 'ok' && eps[d.epIndex]) chooseEpisode(d, eps[d.epIndex]);
+      else if (a === 'red' && eps[d.epIndex]) toggleEpisodeWatched(d, eps[d.epIndex]);
+    }
+  }
+
   function openSettings(): void {
     s.screen = 'settings';
     s.settingsRow = 0;
@@ -906,6 +1905,17 @@ export function startApp(root: HTMLElement): void {
     }
   }
 
+  /** Long OK press = the red button: favourite / watched, depending on where the focus is. */
+  function longPress(): void {
+    if (s.modal || s.screen !== 'main' || s.fullscreen) return;
+    if (s.section === 'live' && s.zone === 'channels') toggleFavorite(focusedChannel());
+    else if (s.section !== 'live' && s.zone !== 'nav') {
+      if (s.detail) handleDetail('red');
+      else if (s.v.zone === 'grid') toggleItemFavorite(s.v.items[s.v.itemIndex]);
+    }
+    render();
+  }
+
   /** Digits, dot and colon typed while the manual address pad is open. */
   function typedChar(e: KeyboardEvent): string | null {
     const k = e.keyCode;
@@ -921,7 +1931,7 @@ export function startApp(root: HTMLElement): void {
   let longFired = false;
   let okDown = false;
   document.addEventListener('keydown', (e) => {
-    if (s.screen === 'connect' && s.c.phase === 'manual') {
+    if (s.screen === 'connect' && s.c.phase === 'manual' && !s.modal) {
       const ch = typedChar(e);
       if (ch || e.keyCode === 8) {
         e.preventDefault();
@@ -939,10 +1949,7 @@ export function startApp(root: HTMLElement): void {
       longFired = false;
       okTimer = window.setTimeout(() => {
         longFired = true;
-        if (s.screen === 'main' && !s.fullscreen && s.zone === 'channels') {
-          toggleFavorite(focusedChannel());
-          render();
-        }
+        longPress();
       }, LONG_PRESS_MS);
       return;
     }
@@ -960,27 +1967,49 @@ export function startApp(root: HTMLElement): void {
   // Mouse / touch – handy for testing in a desktop browser.
   root.addEventListener('click', (e) => {
     const el = (e.target as HTMLElement).closest(
-      '[data-nav],[data-group],[data-channel],[data-setting],[data-connect]',
+      '[data-nav],[data-group],[data-channel],[data-setting],[data-connect],[data-vcat],[data-vitem],[data-dbtn],[data-season],[data-ep],[data-modal]',
     ) as HTMLElement | null;
     if (!el) {
       if (s.fullscreen) handle('ok');
       return;
     }
-    if (el.dataset.nav) {
+    const ds = el.dataset;
+    if (ds.modal && s.modal) s.modal.index = +ds.modal;
+    else if (ds.nav) {
       s.zone = 'nav';
-      s.navIndex = +el.dataset.nav;
-    } else if (el.dataset.group) {
+      s.navIndex = +ds.nav;
+    } else if (ds.group) {
       s.zone = 'groups';
-      s.groupIndex = +el.dataset.group;
-    } else if (el.dataset.channel) {
+      s.groupIndex = +ds.group;
+    } else if (ds.channel) {
       s.zone = 'channels';
-      s.channelIndex = +el.dataset.channel;
-    } else if (el.dataset.setting) {
-      const [r, i] = el.dataset.setting.split(':');
+      s.channelIndex = +ds.channel;
+    } else if (ds.setting) {
+      const [r, i] = ds.setting.split(':');
       s.settingsRow = +r;
       s.settingsCol = +i;
-    } else if (el.dataset.connect) {
-      s.c.focus = +el.dataset.connect;
+    } else if (ds.connect) s.c.focus = +ds.connect;
+    else if (ds.vcat) {
+      s.zone = 'channels';
+      s.v.zone = 'cats';
+      s.v.catIndex = +ds.vcat;
+    } else if (ds.vitem) {
+      s.zone = 'channels';
+      s.v.zone = 'grid';
+      s.v.itemIndex = +ds.vitem;
+    } else if (s.detail && ds.dbtn) {
+      s.detail.focus = 'buttons';
+      s.detail.btn = +ds.dbtn;
+    } else if (s.detail && ds.season) {
+      s.detail.focus = 'seasons';
+      s.detail.seasonIdx = +ds.season;
+      s.detail.epIndex = 0;
+      s.detail.epOffset = 0;
+      render();
+      return;
+    } else if (s.detail && ds.ep) {
+      s.detail.focus = 'episodes';
+      s.detail.epIndex = +ds.ep;
     }
     handle('ok');
   });
@@ -993,7 +2022,7 @@ export function startApp(root: HTMLElement): void {
   root.addEventListener(
     'wheel',
     (e) => {
-      if (s.screen !== 'main' || s.fullscreen) return;
+      if (s.screen !== 'main' || s.fullscreen || s.modal) return;
       handle(e.deltaY > 0 ? 'down' : 'up');
     },
     { passive: true },
@@ -1001,15 +2030,26 @@ export function startApp(root: HTMLElement): void {
 
   window.addEventListener('resize', render);
   setInterval(render, 30000); // clock
+  // While a film runs with the info bar visible, keep the time display moving.
+  setInterval(() => {
+    if (s.vod && s.fullscreen && (s.overlay || player.isPaused())) render();
+  }, 1000);
+  setInterval(() => {
+    if (paired() && !document.hidden) syncNow(false);
+  }, AUTO_SYNC_MS);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) saveVodProgress(true);
+    else if (paired()) syncNow(false);
+  });
 
   // ---------- boot ----------
   applyTheme(p.mode, p.accent);
   const cached = storage.loadChannels();
   if (cached && cached.length) setChannels(cached);
 
-  if (p.server && p.deviceToken) {
+  if (paired()) {
     s.screen = 'main';
-    syncFromServer(false); // shows cached channels at once, reloads only when the panel changed something
+    syncFromServer(false).then(() => syncNow(false)); // cached channels show at once
   } else if (p.standalone) {
     s.screen = 'main';
     if (!s.channels.length) loadDemo();
@@ -1018,3 +2058,5 @@ export function startApp(root: HTMLElement): void {
   }
   render();
 }
+
+export { WATCHED_AT };

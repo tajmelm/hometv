@@ -10,6 +10,9 @@ export interface ServerPlaylist {
   m3uUrl: string;
   epgUrl: string;
   userAgent?: string;
+  /** Path on the add-on that delivers this playlist (since 0.3). */
+  proxyPath?: string;
+  xtream?: { server: string; username: string; password: string };
 }
 
 export interface DeviceConfig {

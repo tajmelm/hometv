@@ -7,6 +7,9 @@ Two HTTP servers in one process, standard library only:
     POST /api/v1/pair/start            TV asks for a pairing code
     GET  /api/v1/pair/status?id=…      TV polls until the code was entered in the panel
     GET  /api/v1/config                paired TV fetches its playlists (Bearer token)
+    POST /api/v1/sync                  favourites, watchlist, progress – newest entry wins
+    GET  /api/v1/playlist/<id>         M3U download through the add-on (no CORS problems)
+    GET  /api/v1/xtream/<id>?action=…  Xtream API through the add-on (films, series)
     GET  /…                            optional: serves the web app from ./www
 
 * Admin panel (port 8099, only via Home Assistant ingress):
@@ -24,13 +27,22 @@ import mimetypes
 import os
 import re
 import secrets
+import shutil
 import threading
 import time
+import urllib.error
 import urllib.parse
+import urllib.request
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "0.2.0"
+VERSION = "0.3.0"
+SYNC_KINDS = ("favorites", "watchlist", "progress")
+DAY_MS = 24 * 3600 * 1000
+TOMBSTONE_TTL_MS = 30 * DAY_MS  # "removed from favourites" markers
+STALE_PROGRESS_MS = 180 * DAY_MS  # unfinished items untouched for half a year
+XTREAM_PARAMS = ("action", "category_id", "series_id", "vod_id")
+DEFAULT_UA = "GMBL-TV/" + VERSION
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
 WWW_DIR = os.path.join(APP_DIR, "www")
 PANEL_FILE = os.path.join(APP_DIR, "panel.html")
@@ -65,12 +77,12 @@ def server_name():
 
 
 class Store:
-    """Playlists and devices, kept in one JSON file in the add-on's /data folder."""
+    """Playlists, devices and the shared sync state, kept in one JSON file in /data."""
 
     def __init__(self, path):
         self.path = path
         self.lock = threading.RLock()
-        self.data = {"playlists": [], "devices": []}
+        self.data = {"playlists": [], "devices": [], "sync": {k: {} for k in SYNC_KINDS}}
         self.pending = {}  # pair id -> pairing request (memory only, expires)
         self._load()
 
@@ -80,6 +92,8 @@ class Store:
                 loaded = json.load(f)
             self.data["playlists"] = loaded.get("playlists", [])
             self.data["devices"] = loaded.get("devices", [])
+            sync = loaded.get("sync") or {}
+            self.data["sync"] = {k: dict(sync.get(k) or {}) for k in SYNC_KINDS}
         except FileNotFoundError:
             pass
         except ValueError:
@@ -140,6 +154,12 @@ class Store:
             self.data["playlists"] = [p for p in self.data["playlists"] if p["id"] != pid]
             for d in self.data["devices"]:
                 d["playlistIds"] = [x for x in d.get("playlistIds", []) if x != pid]
+            # Films and series of a deleted playlist take their progress and favourites with them.
+            marker = ":" + pid + ":"
+            for kind in SYNC_KINDS:
+                bucket = self.data["sync"][kind]
+                for key in [k for k in bucket if marker in k]:
+                    del bucket[key]
             self.save()
             return len(self.data["playlists"]) != before
 
@@ -239,6 +259,64 @@ class Store:
             device["lastSeen"] = now_ms()
             self.save()
 
+    # ---- sync
+
+    def merge_sync(self, changes):
+        """Apply a TV's changes (newest timestamp per entry wins) and return the full state."""
+        with self.lock:
+            limit = now_ms() + 60 * 1000  # tolerate small clock differences, refuse far-future stamps
+            for kind in SYNC_KINDS:
+                incoming = (changes or {}).get(kind) or {}
+                if not isinstance(incoming, dict):
+                    continue
+                bucket = self.data["sync"][kind]
+                for key, entry in list(incoming.items())[:2000]:
+                    clean = sanitize_entry(key, entry)
+                    if not clean:
+                        continue
+                    clean["t"] = min(clean["t"], limit)
+                    current = bucket.get(key)
+                    if current is None or clean["t"] >= current.get("t", 0):
+                        bucket[key] = clean
+            self._housekeeping()
+            self.save()
+            return {k: dict(v) for k, v in self.data["sync"].items()}
+
+    def _housekeeping(self):
+        """Keeps gmbl.json small: drop old removal markers, slim down finished items, forget stale ones."""
+        now = now_ms()
+        sync = self.data["sync"]
+        for kind in ("favorites", "watchlist"):
+            bucket = sync[kind]
+            for key in [k for k, e in bucket.items() if not e.get("on") and now - e.get("t", 0) > TOMBSTONE_TTL_MS]:
+                del bucket[key]
+        progress = sync["progress"]
+        for key, e in list(progress.items()):
+            if e.get("watched"):
+                meta = e.get("meta") or {}
+                slim = {"watched": True, "t": e.get("t", 0)}
+                if meta.get("seriesId"):
+                    slim["meta"] = {"seriesId": meta["seriesId"], "playlistId": meta.get("playlistId", "")}
+                progress[key] = slim
+            elif now - e.get("t", 0) > STALE_PROGRESS_MS:
+                del progress[key]
+
+    def sync_counts(self):
+        with self.lock:
+            s = self.data["sync"]
+            return {
+                "favorites": sum(1 for e in s["favorites"].values() if e.get("on")),
+                "watchlist": sum(1 for e in s["watchlist"].values() if e.get("on")),
+                "inProgress": sum(1 for e in s["progress"].values() if not e.get("watched")),
+                "watched": sum(1 for e in s["progress"].values() if e.get("watched")),
+            }
+
+    def device_playlist(self, device, pid):
+        """A playlist this device may use, or None."""
+        if pid not in device.get("playlistIds", []):
+            return None
+        return self.playlist(pid)
+
     # ---- views
 
     def admin_state(self):
@@ -256,7 +334,8 @@ class Store:
                 for p in self.pending.values() if p["status"] == "pending"
             ]
             return {"version": VERSION, "serverName": server_name(), "tvPort": TV_PORT,
-                    "playlists": playlists, "devices": devices, "pending": pending}
+                    "playlists": playlists, "devices": devices, "pending": pending,
+                    "sync": self.sync_counts()}
 
     def device_config(self, device):
         with self.lock:
@@ -284,7 +363,49 @@ def resolve_playlist(p):
     else:
         out["m3uUrl"] = p["url"]
         out["epgUrl"] = p.get("epgUrl", "")
+    # The TV loads the list through the add-on: no CORS limits, provider User-Agent applied here.
+    out["proxyPath"] = "/api/v1/playlist/" + p["id"]
     return out
+
+
+META_FIELDS = {
+    "type": str, "title": str, "poster": str, "playlistId": str, "id": str, "ext": str,
+    "seriesId": str, "seriesTitle": str, "season": int, "episode": int,
+}
+
+
+def sanitize_entry(key, entry):
+    """Only accept the fields the app writes, with sane types and sizes."""
+    if not isinstance(key, str) or not key or len(key) > 200 or not isinstance(entry, dict):
+        return None
+    try:
+        t = int(entry.get("t"))
+    except (TypeError, ValueError):
+        return None
+    clean = {"t": t}
+    if "on" in entry:
+        clean["on"] = bool(entry["on"])
+    for num in ("pos", "dur"):
+        if isinstance(entry.get(num), (int, float)) and entry[num] >= 0:
+            clean[num] = round(float(entry[num]), 1)
+    if "watched" in entry:
+        clean["watched"] = bool(entry["watched"])
+    meta = entry.get("meta")
+    if isinstance(meta, dict):
+        m = {}
+        for field, typ in META_FIELDS.items():
+            v = meta.get(field)
+            if typ is int and isinstance(v, (int, float)) and not isinstance(v, bool):
+                m[field] = int(v)
+            elif typ is str and isinstance(v, (str, int)) and not isinstance(v, bool):
+                m[field] = str(v)[:500]
+        if m:
+            clean["meta"] = m
+    return clean
+
+
+def provider_request(p, url):
+    return urllib.request.Request(url, headers={"User-Agent": p.get("userAgent") or DEFAULT_UA})
 
 
 STORE = None  # set in main()
@@ -337,9 +458,9 @@ class BaseHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def read_json(self):
+    def read_json(self, limit=MAX_BODY):
         length = int(self.headers.get("Content-Length") or 0)
-        if length > MAX_BODY:
+        if length > limit:
             raise ValueError("Anfrage zu groß")
         raw = self.rfile.read(length) if length else b""
         if not raw:
@@ -386,6 +507,29 @@ class TvHandler(BaseHandler):
         self.send_header("Content-Length", "0")
         self.end_headers()
 
+    def proxy(self, p, url, content_type, timeout):
+        """Fetch from the provider and stream the answer to the TV."""
+        try:
+            with urllib.request.urlopen(provider_request(p, url), timeout=timeout) as resp:
+                self.send_response(200)
+                self._headers_common()
+                self.send_header("Content-Type", content_type)
+                length = resp.headers.get("Content-Length")
+                if length:
+                    self.send_header("Content-Length", length)
+                    self.end_headers()
+                    shutil.copyfileobj(resp, self.wfile, 64 * 1024)
+                else:
+                    data = resp.read()
+                    self.send_header("Content-Length", str(len(data)))
+                    self.end_headers()
+                    self.wfile.write(data)
+        except urllib.error.HTTPError as e:
+            self.send_error_json(502, "Anbieter antwortet mit Fehler %d" % e.code)
+        except (urllib.error.URLError, OSError) as e:
+            reason = getattr(e, "reason", e)
+            self.send_error_json(502, "Anbieter nicht erreichbar: %s" % reason)
+
     def _device(self):
         auth = self.headers.get("Authorization") or ""
         token = auth[7:] if auth.startswith("Bearer ") else ""
@@ -413,6 +557,35 @@ class TvHandler(BaseHandler):
                 return self.send_error_json(401, "Gerät nicht gekoppelt")
             STORE.touch(device)
             return self.send_json(200, STORE.device_config(device))
+
+        if path == "/api/v1/sync" and method == "POST":
+            device = self._device()
+            if not device:
+                return self.send_error_json(401, "Gerät nicht gekoppelt")
+            body = self.read_json(limit=4 * 1024 * 1024)
+            state = STORE.merge_sync(body.get("changes"))
+            STORE.touch(device)
+            return self.send_json(200, {"state": state, "serverTime": now_ms()})
+
+        m = re.fullmatch(r"/api/v1/(playlist|xtream)/([\w-]+)", path)
+        if m and method == "GET":
+            device = self._device()
+            if not device:
+                return self.send_error_json(401, "Gerät nicht gekoppelt")
+            p = STORE.device_playlist(device, m.group(2))
+            if not p:
+                return self.send_error_json(404, "Playlist ist diesem Gerät nicht zugewiesen")
+            if m.group(1) == "playlist":
+                return self.proxy(p, resolve_playlist(p)["m3uUrl"], "audio/x-mpegurl; charset=utf-8", 120)
+            if p["type"] != "xtream":
+                return self.send_error_json(400, "Filme und Serien gibt es nur mit einem Xtream-Login")
+            query = urllib.parse.parse_qs(url.query)
+            params = {"username": p["username"], "password": p.get("password", "")}
+            for key in XTREAM_PARAMS:
+                if query.get(key):
+                    params[key] = query[key][0]
+            target = "%s/player_api.php?%s" % (p["server"], urllib.parse.urlencode(params))
+            return self.proxy(p, target, "application/json; charset=utf-8", 60)
 
         if path.startswith("/api/"):
             return self.send_error_json(404, "Unbekannte Adresse")
@@ -442,6 +615,8 @@ class AdminHandler(BaseHandler):
 
         if method == "GET" and path in ("/", "/index.html"):
             return self.send_file(PANEL_FILE)
+        if method == "GET" and path == "/logo.png":
+            return self.send_file(os.path.join(WWW_DIR, "icon-192.png"))
         if method == "GET" and path == "/api/state":
             return self.send_json(200, STORE.admin_state())
         if method == "POST" and path == "/api/playlists":

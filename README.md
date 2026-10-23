@@ -21,7 +21,8 @@ Ein Code-Kern für alle Geräte:
 |---|---|
 | Android TV, Fire TV (Fire OS) | APK per Sideload (z. B. App „Downloader“ oder `adb install`) |
 | Samsung (Tizen) | Entwicklermodus am TV, Installation mit Tizen CLI / Tizen Studio |
-| Hisense (VIDAA), Titan OS | kein offizieller Weg für private Apps – Plan: Web-Kern über das HA-Add-on ausliefern und im TV-Browser öffnen (wird getestet) |
+| Hisense (VIDAA) | eigene App über Vidaa-Edge, Oberfläche kommt vom Add-on (siehe gmbl_tv/DOCS.md) |
+| Titan OS | Browser-Lesezeichen auf das Add-on |
 | Fire TV mit Vega OS | später, eigener Port nötig (React Native) |
 
 ## Web-Kern starten
@@ -60,11 +61,12 @@ Die vorgeschlagene HA-Adresse steht in `web/src/config.ts`.
 
 1. ✅ Web-Kern: Themes, Hauptscreen, Gruppen, Favoriten, Vorschau und Vollbild, M3U
 2. ✅ HA-Add-on: Playlists (M3U/Xtream, EPG) und Geräte im Panel, Kopplung per Code, Auto-Suche + manuell
-3. EPG (XMLTV): Programm in der Kanalliste und Info-Leiste, EPG-Raster
-4. Xtream: Filme und Serien, Fortschritt merken
-5. Sync über das Add-on: Favoriten, Watchlist, Serienfortschritt
-6. Android-Hülle mit ExoPlayer, Tizen-Paket mit AVPlay
-7. Aufnahmen, Catch-up, Erinnerungen
+3. ✅ Filme und Serien (Xtream) mit Weiterschauen, Favoriten, Merkliste
+4. ✅ Sync über das Add-on: Favoriten, Merkliste, Fortschritt + Sync-Button; Logo überall
+5. Hisense VIDAA als eigene App (Vidaa-Edge) – Test am 65E8DS
+6. EPG (XMLTV): Programm in der Kanalliste und Info-Leiste, EPG-Raster
+7. Android-/Fire-TV-App (APK übers Add-on), Samsung-Tizen-Paket
+8. Aufnahmen, Catch-up, Erinnerungen
 
 ## Hinweise
 

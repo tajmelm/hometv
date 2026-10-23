@@ -8,9 +8,16 @@ import Hls from 'hls.js';
  */
 export interface PlayerAdapter {
   readonly element: HTMLElement;
-  play(url: string): void;
+  /** startAt in seconds – used to resume films and episodes. */
+  play(url: string, startAt?: number): void;
   stop(): void;
+  seekBy(seconds: number): void;
+  togglePause(): boolean;
+  isPaused(): boolean;
+  position(): number;
+  duration(): number;
   onError(cb: (msg: string) => void): void;
+  onEnded(cb: () => void): void;
 }
 
 export class Html5Player implements PlayerAdapter {
@@ -18,6 +25,7 @@ export class Html5Player implements PlayerAdapter {
   private hls: Hls | null = null;
   private current = '';
   private errorCb: (msg: string) => void = () => {};
+  private endedCb: () => void = () => {};
 
   constructor() {
     const v = document.createElement('video');
@@ -28,6 +36,7 @@ export class Html5Player implements PlayerAdapter {
     v.addEventListener('error', () => {
       if (this.current) this.errorCb('Stream kann hier nicht abgespielt werden');
     });
+    v.addEventListener('ended', () => this.endedCb());
     this.element = v;
   }
 
@@ -35,12 +44,32 @@ export class Html5Player implements PlayerAdapter {
     this.errorCb = cb;
   }
 
-  play(url: string): void {
-    if (url === this.current) return;
+  onEnded(cb: () => void): void {
+    this.endedCb = cb;
+  }
+
+  play(url: string, startAt?: number): void {
+    const v = this.element;
+    if (url === this.current) {
+      if (startAt != null) v.currentTime = startAt;
+      if (v.paused) v.play().catch(() => {});
+      return;
+    }
     this.stop();
     this.current = url;
-    const v = this.element;
     v.muted = false;
+
+    if (startAt && startAt > 0) {
+      const seek = () => {
+        v.removeEventListener('loadedmetadata', seek);
+        try {
+          v.currentTime = startAt;
+        } catch (e) {
+          /* not seekable */
+        }
+      };
+      v.addEventListener('loadedmetadata', seek);
+    }
 
     const isHls = /\.m3u8(\?|$)/i.test(url);
     if (isHls && Hls && Hls.isSupported()) {
@@ -52,7 +81,7 @@ export class Html5Player implements PlayerAdapter {
       hls.attachMedia(v);
       this.hls = hls;
     } else {
-      // Native HLS (Safari, many TVs) or progressive / MPEG-TS on TVs that support it.
+      // Native HLS (Safari, many TVs), progressive files (films, episodes) or MPEG-TS on TVs.
       v.src = url;
     }
 
@@ -75,5 +104,33 @@ export class Html5Player implements PlayerAdapter {
     const v = this.element;
     v.removeAttribute('src');
     v.load();
+  }
+
+  seekBy(seconds: number): void {
+    const v = this.element;
+    const d = this.duration();
+    let t = v.currentTime + seconds;
+    if (d > 0) t = Math.min(t, d - 1);
+    v.currentTime = Math.max(0, t);
+  }
+
+  togglePause(): boolean {
+    const v = this.element;
+    if (v.paused) v.play().catch(() => {});
+    else v.pause();
+    return v.paused;
+  }
+
+  isPaused(): boolean {
+    return this.element.paused;
+  }
+
+  position(): number {
+    return this.element.currentTime || 0;
+  }
+
+  duration(): number {
+    const d = this.element.duration;
+    return isFinite(d) ? d : 0;
   }
 }

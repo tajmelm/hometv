@@ -143,6 +143,12 @@ body {
   font-weight: 800;
   font-size: 1.25rem;
 }
+img.brand-mark {
+  display: block;
+  background: none;
+  object-fit: cover;
+  box-shadow: 0 0.3rem 1rem rgba(80, 90, 255, 0.35);
+}
 .brand-text,
 .nav-item span {
   margin-left: 1rem;
@@ -628,7 +634,10 @@ body {
   margin-bottom: 2rem;
 }
 .connect-brand .brand-mark {
-  margin-right: 0.9rem;
+  width: 4.5rem;
+  height: 4.5rem;
+  border-radius: 1.1rem;
+  margin-right: 1.1rem;
 }
 .connect-body {
   width: 100%;
@@ -779,4 +788,309 @@ body {
 .toast.show {
   opacity: 1;
   transform: translate(-50%, 0);
+}
+
+/* ---------- films & series ---------- */
+.vod {
+  display: none;
+}
+.app.is-vod > .groups,
+.app.is-vod > .main {
+  display: none;
+}
+/* the shared <video> lives in .main – keep it reachable for fullscreen playback */
+.app.is-vod.is-fullscreen > .main {
+  display: block;
+  position: absolute;
+  width: 0;
+  height: 0;
+  margin: 0;
+}
+.app.is-vod .vod {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+.vod > .groups {
+  margin-right: 1rem;
+}
+.vgrid {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.grid {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-auto-rows: max-content;
+  gap: 1rem;
+  padding: 0.5rem 1.25rem 1.25rem;
+  overflow: hidden;
+}
+.grid .empty {
+  grid-column: 1 / -1;
+}
+.card {
+  min-width: 0;
+  border-radius: 0.8rem;
+  cursor: pointer;
+}
+.poster {
+  position: relative;
+  height: 0;
+  padding-top: 150%; /* 2:3 – works on older TV browsers without aspect-ratio */
+  border-radius: 0.7rem;
+  overflow: hidden;
+  background: var(--panel-2);
+  color: var(--text-3);
+  font-weight: 800;
+  font-size: 1.6rem;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.poster > span:first-child {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  right: 0;
+  transform: translateY(-50%);
+  text-align: center;
+}
+.poster img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.card.focused .poster {
+  transform: scale(1.04);
+  box-shadow: 0 0 0 0.22rem var(--accent), 0 0.8rem 2rem rgba(var(--accent-rgb), 0.35);
+}
+.card-title {
+  margin-top: 0.55rem;
+  font-size: 0.98rem;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.card.focused .card-title {
+  color: var(--accent);
+}
+.card-sub {
+  font-size: 0.85rem;
+  color: var(--text-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.badge-fav {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  width: 1.8rem;
+  height: 1.8rem;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.55);
+  color: var(--accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.badge-fav svg {
+  width: 1rem;
+  height: 1rem;
+}
+.pbar {
+  position: absolute;
+  left: 0.6rem;
+  right: 0.6rem;
+  bottom: 0.6rem;
+  height: 0.3rem;
+  border-radius: 0.15rem;
+  background: rgba(255, 255, 255, 0.3);
+  overflow: hidden;
+}
+.pbar > span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+.pbar.inline {
+  position: static;
+  width: 6rem;
+  flex: none;
+  background: var(--panel-2);
+}
+.row.focused .pbar.inline > span {
+  background: var(--on-accent);
+}
+.ep-done {
+  color: var(--accent);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.row.focused .ep-done {
+  color: inherit;
+}
+
+/* detail sheet over the grid */
+.vdetail {
+  display: none;
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 3;
+  padding: 2rem 2.5rem;
+  flex-direction: column;
+}
+.vdetail.show {
+  display: flex;
+}
+[data-mode='glass'] .vdetail {
+  background: rgba(12, 14, 22, 0.86);
+}
+.detail-head {
+  display: flex;
+  flex: none;
+}
+.poster.big {
+  width: 13rem;
+  height: 19.5rem; /* padding-top % would follow the wide parent here */
+  padding-top: 0;
+  flex: none;
+  margin-right: 2rem;
+  font-size: 2.4rem;
+}
+.detail-text {
+  flex: 1;
+  min-width: 0;
+}
+.detail-text > * + * {
+  margin-top: 0.8rem;
+}
+.detail-text h2 {
+  font-size: 2.2rem;
+  line-height: 1.15;
+}
+.detail-text .plot {
+  font-size: 1.05rem;
+  line-height: 1.5;
+  color: var(--text-2);
+  max-width: 60rem;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.detail-text .error {
+  color: #ff6b70;
+}
+.detail-text .spinner {
+  margin: 1rem 0 0;
+}
+.detail-buttons {
+  display: flex;
+  flex-wrap: wrap;
+}
+.detail-buttons .cbtn {
+  margin: 0.4rem 0.75rem 0 0;
+}
+.hint {
+  font-size: 0.85rem;
+}
+.seasons {
+  display: flex;
+  flex-wrap: wrap;
+  margin-top: 1.5rem;
+  flex: none;
+}
+.seasons .chip {
+  margin: 0 0.6rem 0.5rem 0;
+}
+.episodes {
+  flex: 1;
+  min-height: 0;
+  margin-top: 0.5rem;
+  overflow: hidden;
+}
+
+/* small choice dialog (resume / start over) */
+.modal {
+  display: none;
+  position: fixed;
+  z-index: 40;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.55);
+  align-items: center;
+  justify-content: center;
+}
+.modal.show {
+  display: flex;
+}
+.modal-card {
+  width: 40rem;
+  padding: 2rem 2.25rem;
+  background: var(--panel);
+}
+[data-mode='glass'] .modal-card {
+  background: rgba(18, 20, 30, 0.92);
+}
+.modal-card h2 {
+  font-size: 1.5rem;
+  margin-bottom: 0.5rem;
+}
+.modal-card p {
+  margin-bottom: 1rem;
+}
+
+/* player info bar for films and episodes */
+.vod-overlay .vod-title {
+  font-size: 1.6rem;
+  font-weight: 700;
+  margin-bottom: 1rem;
+}
+.vod-overlay .vod-title .muted {
+  font-weight: 500;
+  margin-left: 0.6rem;
+}
+.paused {
+  display: inline-block;
+  margin-right: 0.8rem;
+  padding: 0.15rem 0.7rem;
+  border-radius: 0.4rem;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 1rem;
+  vertical-align: middle;
+}
+.vod-bar {
+  height: 0.4rem;
+  border-radius: 0.2rem;
+  background: rgba(255, 255, 255, 0.25);
+  overflow: hidden;
+}
+.vod-bar > div {
+  height: 100%;
+  background: var(--accent);
+}
+.vod-times {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 0.6rem;
+  font-variant-numeric: tabular-nums;
+  font-size: 1.05rem;
+}
+
+.nav-item.spinning svg {
+  animation: spin 1s linear infinite;
 }
