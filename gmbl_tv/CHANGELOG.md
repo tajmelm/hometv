@@ -1,0 +1,25 @@
+# Änderungen
+
+## 0.5.1
+- Hisense-Installer funktioniert auch, wenn Port 443 belegt ist (z. B. Tailscale Funnel): Installationsseite auf einem anderen Port, das Panel zeigt die genaue Adresse.
+
+## 0.5.0
+- Hisense-Installer im Add-on: GMBL TV als eigene App auf VIDAA installieren, ohne fremde Server (Installationsmodus im Panel, 30 Minuten).
+
+## 0.4.4
+- Tastentest in den Einstellungen der App.
+
+## 0.4.3
+- Schneller Start auch bei großen Playlists: Zwischenspeicher im Add-on und am TV, Filme/Folgen aus der Live-Liste gefiltert.
+
+## 0.4.2
+- Bedienung im TV-Browser: Zurück verlässt die App nicht mehr, Mauszeiger-Modus mit Zurück-Button.
+
+## 0.4.1
+- Playlist-Adressen und Benutzernamen werden im Panel nur noch beim Bearbeiten angezeigt.
+
+## 0.4.0
+- Film-Player mit Zeitleiste und Buttons, Spulen 30 s (halten = schneller), globale Suche, Favorit- und Gesehen-Buttons.
+
+## 0.3.x
+- Filme und Serien, Weiterschauen, Favoriten, Merkliste, Sync zwischen allen TVs, Logo und GMBL-Farben.
