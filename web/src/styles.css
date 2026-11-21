@@ -298,6 +298,13 @@ img.brand-mark {
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
+/* Android WebViews draw video on a separate layer that cannot be clipped: inside a rounded
+   box with overflow hidden it stays black (sound only). Square corners, no clipping there. */
+[data-platform='android'] .preview {
+  border-radius: 0;
+  overflow: visible;
+  box-shadow: none;
+}
 .video {
   position: absolute;
   top: 0;

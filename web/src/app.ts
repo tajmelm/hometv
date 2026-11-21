@@ -126,6 +126,7 @@ const NAV = [
 
 export function startApp(root: HTMLElement): void {
   const platform = detectPlatform();
+  document.documentElement.setAttribute('data-platform', platform);
   registerPlatformKeys(platform);
 
   const p = storage.load();

@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.8.4
+- Android/Fire TV: Vorschaufenster zeigt jetzt das Bild (war schwarz mit Ton).
+
 ## 0.8.3
 - TVs, die GMBL TV vom Add-on laden (Hisense, Android, Fire TV), laden nach einem Add-on-Update von selbst neu – sobald gerade nichts im Vollbild läuft. Die Version unten in den Einstellungen entspricht jetzt der Add-on-Version.
 
