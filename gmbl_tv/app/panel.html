@@ -188,9 +188,19 @@
         <h2 id="inst-title">Hisense-App installieren (VIDAA)</h2>
         <div class="sub">Installiert GMBL TV als eigene App auf Hisense-Fernsehern – alles bleibt in deinem Netz.</div>
       </div>
-      <button type="button" class="primary" id="inst-btn">Installationsmodus starten</button>
     </div>
-    <div id="inst-body"></div>
+    <div class="list" id="vd-tvs"></div>
+    <form id="vd-form" class="row">
+      <label style="flex:1 1 220px">IP-Adresse des Fernsehers<input id="vd-ip" inputmode="decimal" placeholder="z. B. 10.0.1.97" required></label>
+      <button type="submit" class="primary" id="vd-pair">Mit TV verbinden</button>
+    </form>
+    <form id="vd-pin-form" class="row" hidden>
+      <label style="flex:0 1 220px">PIN vom Fernseher<input id="vd-pin" class="code" inputmode="numeric" maxlength="4" placeholder="0000" autocomplete="off"></label>
+      <button type="submit" class="primary">Bestätigen</button>
+      <button type="button" id="vd-pin-cancel">Abbrechen</button>
+    </form>
+    <div class="msg" id="vd-msg"></div>
+    <div class="sub">Der TV muss eingeschaltet sein. Beim Verbinden zeigt er eine 4-stellige PIN, die du hier einträgst. Danach installiert ein Klick GMBL TV ins Home-Menü – ohne PC, ohne fremde Server.</div>
   </section>
 
   <div class="hint" id="tv-hint"></div>
@@ -490,49 +500,62 @@
       .catch(function (err) { setMsg($('pl-msg'), err.message, 'err'); });
   });
 
-  // ---- Hisense installer
-  var inst = null;
-  function renderInstaller() {
-    if (!inst) return;
-    var btn = $('inst-btn');
-    btn.textContent = inst.active ? 'Installationsmodus beenden' : 'Installationsmodus starten';
-    btn.className = inst.active ? '' : 'primary';
-    var ip = inst.haIp || '<IP von Home Assistant>';
-    var p = inst.ports;
-    var portsOff = p && (!p['53/udp'] || !p['443/tcp']);
-    var httpsPort = p && p['443/tcp'];
-    var site = 'https://vidaahub.com' + (httpsPort && httpsPort !== 443 ? ':' + httpsPort : '');
-    var html = '';
-    if (inst.error) html += '<div class="msg err">' + esc(inst.error) + '</div>';
-    if (portsOff) {
-      html += '<div class="hint">Zuerst einmalig die Ports freigeben: <strong>Einstellungen → Add-ons → GMBL TV → Konfiguration → Netzwerk</strong>, ' +
-        'dort bei <code>53/udp</code> „53“ und bei <code>443/tcp</code> „8443“ (oder 443, falls frei) eintragen, speichern, Add-on neu starten. ' +
-        'Nach der Installation kannst du die Felder wieder leeren.</div>';
-    }
-    html += '<div class="sub" style="margin-top:4px">' + (inst.active
-      ? '<span class="dot on"></span>Aktiv – endet automatisch in ' + Math.ceil(inst.remaining / 60) + ' Min.'
-      : 'Aus') + '</div>';
-    html += '<ol class="steps">' +
-      '<li>Am TV: <strong>Einstellungen → Netzwerk → Netzwerkkonfiguration</strong>, IP-Modus „Manuell“, IP/Maske/Gateway wie bisher, als <strong>DNS ' + esc(ip) + '</strong>.</li>' +
-      '<li>Im Browser des TVs <strong>' + esc(site) + '</strong> öffnen (genau so eintippen) und die Zertifikatswarnung bestätigen.</li>' +
-      '<li>Auf <strong>Installieren</strong> drücken – GMBL TV erscheint in den Apps.</li>' +
-      '<li>DNS am TV wieder auf „Automatisch“ stellen und den TV neu starten.</li>' +
-      '<li>Hier den Installationsmodus beenden (sonst nach 30 Min. von selbst).</li></ol>';
-    $('inst-body').innerHTML = html;
+  // ---- Hisense / VIDAA: pair and install over the TV's remote interface
+  var vd = { pairingId: '', ip: '' };
+  function renderVidaa(st) {
+    if (!st) return;
+    $('vd-tvs').innerHTML = st.tvs.length ? st.tvs.map(function (t) {
+      return '<div class="item"><div class="item-head"><span class="badge">Hisense</span><span class="name">' + esc(t.ip) + '</span>' +
+        '<button type="button" class="small primary" data-vd-install="' + esc(t.ip) + '">GMBL TV installieren</button>' +
+        '<button type="button" class="small" data-vd-pair="' + esc(t.ip) + '">Neu koppeln</button>' +
+        '<button type="button" class="small danger" data-vd-forget="' + esc(t.ip) + '">Entfernen</button></div>' +
+        '<div class="meta">' + (t.msg ? '<span class="dot' + (t.ok ? ' on' : '') + '"></span>' + esc(t.msg) : 'gekoppelt') + '</div></div>';
+    }).join('') : '';
   }
-  function loadInstaller() {
-    return api('GET', 'api/installer').then(function (s) { inst = s; renderInstaller(); }).catch(function () {});
+  function loadVidaa() {
+    return api('GET', 'api/vidaa').then(renderVidaa).catch(function () {});
   }
-  $('inst-btn').addEventListener('click', function () {
-    var btn = $('inst-btn');
-    btn.disabled = true;
-    api('POST', 'api/installer', { action: inst && inst.active ? 'stop' : 'start' })
-      .then(function (s) { inst = s; renderInstaller(); })
-      .catch(function (e) { inst = inst || {}; inst.error = e.message; renderInstaller(); })
-      .then(function () { btn.disabled = false; });
+  function vdPair(ip) {
+    setMsg($('vd-msg'), 'Verbinde mit ' + ip + ' – am TV erscheint gleich eine PIN (bis zu einer Minute) …');
+    $('vd-pair').disabled = true;
+    api('POST', 'api/vidaa', { action: 'pair', ip: ip }).then(function (r) {
+      vd.pairingId = r.pairingId; vd.ip = r.ip;
+      $('vd-pin-form').hidden = false;
+      $('vd-pin').value = '';
+      $('vd-pin').focus();
+      setMsg($('vd-msg'), 'PIN vom Fernseher eintragen (sie gilt etwa eine Minute).', 'ok');
+    }).catch(function (e) { setMsg($('vd-msg'), e.message, 'err'); })
+      .then(function () { $('vd-pair').disabled = false; loadVidaa(); });
+  }
+  function vdInstall(ip, btn) {
+    if (btn) btn.disabled = true;
+    setMsg($('vd-msg'), 'Installiere GMBL TV auf ' + ip + ' …');
+    api('POST', 'api/vidaa', { action: 'install', ip: ip }).then(function (r) {
+      setMsg($('vd-msg'), r.ok ? 'GMBL TV ist auf ' + ip + ' installiert – im Home-Menü des TVs zu finden.'
+        : 'Gesendet, aber der TV hat die App nicht bestätigt – bitte im Home-Menü nachsehen.', r.ok ? 'ok' : '');
+    }).catch(function (e) { setMsg($('vd-msg'), e.message, 'err'); })
+      .then(function () { if (btn) btn.disabled = false; loadVidaa(); });
+  }
+  $('vd-form').addEventListener('submit', function (e) { e.preventDefault(); vdPair($('vd-ip').value.trim()); });
+  $('vd-pin').addEventListener('input', function (e) { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 4); });
+  $('vd-pin-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    setMsg($('vd-msg'), 'Prüfe PIN …');
+    api('POST', 'api/vidaa', { action: 'confirm', pairingId: vd.pairingId, pin: $('vd-pin').value }).then(function (r) {
+      $('vd-pin-form').hidden = true;
+      setMsg($('vd-msg'), 'Gekoppelt mit ' + r.ip + ' – jetzt installieren …', 'ok');
+      vdInstall(r.ip, null);
+    }).catch(function (err) { setMsg($('vd-msg'), err.message, 'err'); loadVidaa(); });
   });
-  loadInstaller();
-  setInterval(loadInstaller, 15000);
+  $('vd-pin-cancel').addEventListener('click', function () { $('vd-pin-form').hidden = true; setMsg($('vd-msg'), ''); });
+  $('vd-tvs').addEventListener('click', function (e) {
+    var t = e.target;
+    if (t.getAttribute('data-vd-install')) vdInstall(t.getAttribute('data-vd-install'), t);
+    if (t.getAttribute('data-vd-pair')) vdPair(t.getAttribute('data-vd-pair'));
+    var f = t.getAttribute('data-vd-forget');
+    if (f) armThen(t, 'Kopplung löschen?', function () { api('POST', 'api/vidaa', { action: 'forget', ip: f }).then(renderVidaa); });
+  });
+  loadVidaa();
 
   load();
   // Pick up waiting TVs and "last seen" without reloading the page.

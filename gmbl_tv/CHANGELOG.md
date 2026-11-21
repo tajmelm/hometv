@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.7.0
+- Hisense/VIDAA direkt aus Home Assistant: im Panel TV-IP eintragen, PIN vom TV bestätigen – das Add-on installiert GMBL TV ins Home-Menü. Kein PC, kein Sidee, kein DNS-Umstellen mehr. Kopplungen bleiben gespeichert, neu installieren mit einem Klick.
+- Alter DNS-Installer (Ports 53/80/443, Option dns_upstream) entfernt.
+
 ## 0.6.0
 - Panel → Playlists → **Gruppen**: Live-TV-Gruppen sowie Film- und Serien-Kategorien des Anbieters für alle TVs ausblenden (mit Suche und „alle an/aus“). Das Add-on filtert die Listen, bevor sie an die TVs gehen.
 

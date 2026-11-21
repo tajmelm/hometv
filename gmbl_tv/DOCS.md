@@ -34,23 +34,23 @@ Findet ein TV das Add-on nicht: in der App **Manuell verbinden** und die HA-IP e
 
 ## Hisense (VIDAA): GMBL TV als eigene App
 
-VIDAA installiert eigene Apps nur von einer Seite unter „vidaahub.com“. Das Add-on spielt diese
-Seite für 30 Minuten selbst – ohne fremde Server, alles bleibt im Heimnetz:
+Die App wird direkt aus dem Panel auf den Fernseher geschickt – kein PC, kein DNS-Umstellen,
+keine fremden Server. Das Add-on spricht dafür mit der Fernbedien-Schnittstelle des TVs
+(dieselbe, die auch die VIDAA-Handy-App nutzt):
 
-1. Einmalig: **Konfiguration → Netzwerk** im Add-on – bei `53/udp` „53“ und bei `443/tcp` „443“
-   eintragen (ist 443 belegt, z. B. durch Tailscale Funnel: „8443“), speichern, Add-on neu starten.
-   `80/tcp` ist optional (nur Weiterleitung). Standard ist alles aus.
-2. Im Panel **„Installationsmodus starten“**.
-3. Am TV den DNS auf die IP von Home Assistant stellen, im Browser `https://vidaahub.com` öffnen
-   (bzw. `https://vidaahub.com:8443`, die genaue Adresse steht im Panel),
-   Zertifikatswarnung bestätigen, **Installieren**.
-4. DNS am TV zurück auf „Automatisch“, TV neu starten. Modus im Panel beenden
-   (oder er endet nach 30 Min. von selbst). Die Ports kannst du danach wieder leeren.
+1. TV einschalten. Im Panel unter **Hisense-App installieren** die IP des TVs eintragen,
+   **Mit TV verbinden**.
+2. Der TV zeigt eine 4-stellige PIN – im Panel eintragen, **Bestätigen**.
+3. Das Add-on koppelt sich und installiert GMBL TV sofort. Die App liegt danach im Home-Menü
+   des TVs.
 
-Während der Modus läuft, beantwortet das Add-on nur `vidaahub.com` selbst, alle anderen
-Namen gibt es an den normalen DNS weiter. Falls die eigene IP nicht erkannt wird: Option `ha_ip`.
-Die App lädt ihre Oberfläche später direkt von diesem Add-on und ist damit immer aktuell.
+Die Kopplung bleibt gespeichert (`/data/vidaa/`); erneut installieren oder aktualisieren geht
+später mit einem Klick. Der TV lädt die App als Adresse `http://<HA-IP>:8765/` – wird die
+HA-IP falsch erkannt, in der Konfiguration `ha_ip` setzen und neu installieren.
+Die Oberfläche kommt immer direkt von diesem Add-on und ist damit automatisch aktuell.
 VIDAA spielt MPEG-TS meist nicht direkt – bei Xtream daher **Stream-Format: HLS (m3u8)** wählen.
+
+Die TV-Verbindung stammt aus dem Projekt Sidee (MIT-Lizenz, `app/sidee/LICENSE`).
 
 ## Sync
 

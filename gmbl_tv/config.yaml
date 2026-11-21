@@ -1,5 +1,5 @@
 name: GMBL TV
-version: "0.6.0"
+version: "0.7.0"
 slug: gmbl_tv
 description: Playlists, Geräte und Sync für GMBL TV – nur im Heimnetz
 arch:
@@ -14,24 +14,15 @@ ingress_port: 8099
 panel_icon: mdi:television-play
 panel_title: GMBL TV
 # Schnittstelle für die TVs im Heimnetz
-# Hisense-Installer: nur zum Installieren der App freigeben (Standard: aus)
 ports:
   8765/tcp: 8765
-  53/udp: null
-  80/tcp: null
-  443/tcp: null
 ports_description:
   8765/tcp: Schnittstelle für die GMBL-TV-Apps
-  53/udp: Hisense-Installer – DNS (nur während der Installation)
-  80/tcp: Hisense-Installer – Weiterleitung (nur während der Installation)
-  443/tcp: Hisense-Installer – Installationsseite (nur während der Installation)
-# liest die eigene IP-Adresse und Port-Freigaben (Hisense-Installer)
+# liest die eigene IP-Adresse (Adresse, die beim Hisense-TV hinterlegt wird)
 hassio_api: true
 options:
   server_name: GMBL Sync
   ha_ip: ""
-  dns_upstream: ""
 schema:
   server_name: str
   ha_ip: str?
-  dns_upstream: str?

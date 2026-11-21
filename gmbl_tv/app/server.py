@@ -39,10 +39,10 @@ import urllib.request
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from installer import Installer
+from vidaa import Vidaa
 from transcode import Transcoder
 
-VERSION = "0.6.0"
+VERSION = "0.7.0"
 SYNC_KINDS = ("favorites", "watchlist", "progress")
 DAY_MS = 24 * 3600 * 1000
 TOMBSTONE_TTL_MS = 30 * DAY_MS  # "removed from favourites" markers
@@ -601,8 +601,38 @@ def playlist_groups(p):
     return out
 
 
+def supervisor_get(path):
+    token = os.environ.get("SUPERVISOR_TOKEN")
+    if not token:
+        return None
+    req = urllib.request.Request("http://supervisor" + path, headers={"Authorization": "Bearer " + token})
+    try:
+        with urllib.request.urlopen(req, timeout=5) as r:
+            return json.load(r).get("data")
+    except Exception:  # noqa: BLE001 – the Supervisor API is optional here
+        return None
+
+
+_HA_IP = {"v": "", "t": 0.0}
+
+
+def ha_ip():
+    """Address the TVs use to reach this add-on: option ha_ip, else HA's primary IPv4."""
+    manual = (option("ha_ip") or "").strip()
+    if manual:
+        return manual
+    if time.time() - _HA_IP["t"] > 300:
+        info = supervisor_get("/network/info") or {}
+        for iface in info.get("interfaces", []):
+            if iface.get("primary") and iface.get("ipv4", {}).get("address"):
+                _HA_IP["v"] = iface["ipv4"]["address"][0].split("/")[0]
+                _HA_IP["t"] = time.time()
+                break
+    return _HA_IP["v"]
+
+
 STORE = None  # set in main()
-INSTALLER = None  # Hisense VIDAA installer, set in main()
+VIDAA = None  # Hisense VIDAA installer, set in main()
 TRANSCODER = None  # live sound conversion, set in main()
 
 
@@ -923,11 +953,21 @@ class AdminHandler(BaseHandler):
             return self.send_file(PANEL_FILE)
         if method == "GET" and path == "/logo.png":
             return self.send_file(os.path.join(WWW_DIR, "icon-192.png"))
-        if path == "/api/installer":
+        if path == "/api/vidaa":
             if method == "POST":
-                action = self.read_json().get("action")
-                return self.send_json(200, INSTALLER.start() if action == "start" else INSTALLER.stop())
-            return self.send_json(200, INSTALLER.state())
+                body = self.read_json()
+                action = body.get("action")
+                if action == "pair":
+                    return self.send_json(200, VIDAA.pair_start(body.get("ip")))
+                if action == "confirm":
+                    return self.send_json(200, VIDAA.pair_confirm(body.get("pairingId"), body.get("pin")))
+                if action == "install":
+                    return self.send_json(200, VIDAA.install(body.get("ip")))
+                if action == "forget":
+                    VIDAA.forget(body.get("ip"))
+                    return self.send_json(200, VIDAA.state())
+                raise ValueError("Unbekannte Aktion")
+            return self.send_json(200, VIDAA.state())
         if method == "GET" and path == "/api/state":
             return self.send_json(200, STORE.admin_state())
         if method == "POST" and path == "/api/playlists":
@@ -976,9 +1016,9 @@ class AdminHandler(BaseHandler):
 
 def main():
     global STORE
-    global INSTALLER
+    global VIDAA
     STORE = Store(DB_FILE)
-    INSTALLER = Installer(DATA_DIR, WWW_DIR, TV_PORT, log, option)
+    VIDAA = Vidaa(DATA_DIR, log, lambda: ("http://%s:%d/" % (ha_ip(), TV_PORT)) if ha_ip() else "")
     global TRANSCODER
     TRANSCODER = Transcoder(log)
     tv = ThreadingHTTPServer(("0.0.0.0", TV_PORT), TvHandler)
