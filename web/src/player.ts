@@ -78,8 +78,23 @@ export class Html5Player implements PlayerAdapter {
     const isHls = /\.m3u8(\?|$)/i.test(url);
     if (isHls && Hls && Hls.isSupported()) {
       const hls = new Hls({ maxBufferLength: 30 });
+      let triedNative = false;
       hls.on(Hls.Events.ERROR, (_evt: unknown, data: { fatal: boolean; details: string }) => {
-        if (data.fatal) this.errorCb('Stream-Fehler: ' + data.details);
+        if (!data.fatal) return;
+        // hls.js cannot demux every stream (e.g. HEVC or AC3 in MPEG-TS -> fragParsingError).
+        // The TV's own player often can, so hand the URL to the <video> element once.
+        if (this.hls === hls && !triedNative) {
+          triedNative = true;
+          hls.destroy();
+          this.hls = null;
+          v.src = url;
+          v.play().catch(() => {
+            v.muted = true;
+            v.play().catch(() => {});
+          });
+          return;
+        }
+        this.errorCb('Stream-Fehler: ' + data.details);
       });
       hls.loadSource(url);
       hls.attachMedia(v);

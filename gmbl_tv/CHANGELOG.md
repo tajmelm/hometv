@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.5.7
+- Player: Kann hls.js einen Sender nicht verarbeiten (z. B. fragParsingError bei HEVC oder AC3), spielt die App ihn automatisch über den eingebauten Player des TVs ab.
+
 ## 0.5.6
 - Hisense-Installer: Logo wird während der Installation auch über img.vidaahub.com ausgeliefert (wie bei allen TV-Apps), neue Varianten für V1 und V2, Anzeige der Firmware-Version.
 
