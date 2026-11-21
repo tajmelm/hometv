@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.8.5
+- Panel → Geräte: Playlist-Zuordnung ist gesperrt, bis man „Playlists bearbeiten“ tippt (kein versehentliches Umschalten mehr).
+
 ## 0.8.4
 - Android/Fire TV: Vorschaufenster zeigt jetzt das Bild (war schwarz mit Ton).
 

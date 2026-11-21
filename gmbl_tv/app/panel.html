@@ -266,6 +266,20 @@
     }).join('');
   }
 
+  // Playlist assignment of a TV is read-only until "Bearbeiten" – no accidental taps.
+  var editingDevices = {};
+  function devicePlaylists(d) {
+    var ids = d.playlistIds || [];
+    if (editingDevices[d.id]) {
+      return '<div class="chips">' + chipsHtml(ids, 'data-dev-pl="' + esc(d.id) + '"') + '</div>' +
+        '<div class="row" style="margin-top:8px"><button type="button" class="small primary" data-dev-done="' + esc(d.id) + '">Fertig</button></div>';
+    }
+    var names = state.playlists.filter(function (p) { return ids.indexOf(p.id) >= 0; })
+      .map(function (p) { return '<span class="chip on" style="cursor:default">' + esc(p.name) + '</span>'; });
+    return '<div class="chips">' + (names.length ? names.join('') : '<span class="empty">Keine Playlist zugewiesen</span>') + '</div>' +
+      '<div class="row" style="margin-top:8px"><button type="button" class="small" data-dev-edit="' + esc(d.id) + '">Playlists bearbeiten</button></div>';
+  }
+
   function renderWaiting() {
     $('waiting').innerHTML = state.pending.length
       ? '<span class="sub" style="align-self:center">Wartende TVs:</span>' + state.pending.map(function (p) {
@@ -293,7 +307,7 @@
         '<button type="button" class="small" data-rename="' + esc(d.id) + '">Umbenennen</button>' +
         '<button type="button" class="small danger" data-del-device="' + esc(d.id) + '">Entfernen</button></div>' +
         '<div class="meta">' + esc(meta || 'Gerät') + ' · zuletzt ' + esc(ago(d.lastSeen)) + '</div>' +
-        '<div class="chips">' + chipsHtml(d.playlistIds || [], 'data-dev-pl="' + esc(d.id) + '"') + '</div></div>';
+        devicePlaylists(d) + '</div>';
     }).join('') : '<div class="empty">Noch kein TV gekoppelt.</div>';
 
     $('playlists').innerHTML = state.playlists.length ? state.playlists.map(function (p) {
@@ -440,6 +454,8 @@
   });
   $('devices').addEventListener('click', function (e) {
     var t = e.target;
+    if (t.getAttribute('data-dev-edit')) { editingDevices[t.getAttribute('data-dev-edit')] = true; render(); return; }
+    if (t.getAttribute('data-dev-done')) { delete editingDevices[t.getAttribute('data-dev-done')]; render(); return; }
     var ren = t.getAttribute('data-rename');
     if (ren) {
       var item = t.closest('.item');
