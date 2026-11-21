@@ -52,6 +52,20 @@ VIDAA spielt MPEG-TS meist nicht direkt – bei Xtream daher **Stream-Format: HL
 
 Die TV-Verbindung stammt aus dem Projekt Sidee (MIT-Lizenz, `app/sidee/LICENSE`).
 
+## Android TV, Fire TV, Android-Handy
+
+1. Einmalig am Gerät **ADB-Debugging** einschalten. Fire TV: Einstellungen → Mein Fire TV
+   (bzw. Gerät) → Entwickleroptionen. Fehlen die Entwickleroptionen: Einstellungen → Mein Fire TV
+   → Info, 7× auf den Gerätenamen drücken.
+2. Im Panel unter **Android TV / Fire TV** die IP des Geräts eintragen, **Installieren**.
+3. Beim ersten Mal fragt der TV „USB-Debugging zulassen?“ – **Immer von diesem Computer zulassen**
+   wählen, dann im Panel nochmal **Installieren**.
+4. Die App startet sofort, zeigt einen Kopplungscode – wie gewohnt im Panel bestätigen.
+
+Updates: Bringt ein Add-on-Update eine neue App-Version mit, zeigt das Panel **Aktualisieren**.
+Ohne ADB geht es auch von Hand: am Gerät `http://<HA-IP>:8765/gmbltv.apk` laden
+(z. B. mit der App „Downloader“) und installieren.
+
 ## Sync
 
 Favoriten (Kanäle, Filme, Serien), Merkliste und Fortschritt gleichen sich über dieses Add-on

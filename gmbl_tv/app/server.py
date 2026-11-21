@@ -39,10 +39,13 @@ import urllib.request
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+mimetypes.add_type("application/vnd.android.package-archive", ".apk")
+
+from android import Android
 from vidaa import Vidaa
 from transcode import Transcoder
 
-VERSION = "0.7.0"
+VERSION = "0.8.0"
 SYNC_KINDS = ("favorites", "watchlist", "progress")
 DAY_MS = 24 * 3600 * 1000
 TOMBSTONE_TTL_MS = 30 * DAY_MS  # "removed from favourites" markers
@@ -58,6 +61,7 @@ VOD_URL = re.compile(r"/(movie|series)/", re.I)
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
 WWW_DIR = os.path.join(APP_DIR, "www")
 PANEL_FILE = os.path.join(APP_DIR, "panel.html")
+APK_DIR = os.path.join(APP_DIR, "apk")
 DATA_DIR = os.environ.get("GMBL_DATA", "/data")
 DB_FILE = os.path.join(DATA_DIR, "gmbl.json")
 CACHE_DIR = os.path.join(DATA_DIR, "cache")
@@ -633,6 +637,7 @@ def ha_ip():
 
 STORE = None  # set in main()
 VIDAA = None  # Hisense VIDAA installer, set in main()
+ANDROID = None  # Android / Fire TV installer over ADB, set in main()
 TRANSCODER = None  # live sound conversion, set in main()
 
 
@@ -849,6 +854,10 @@ class TvHandler(BaseHandler):
         url = urllib.parse.urlparse(self.path)
         path = url.path
 
+        if path == "/gmbltv.apk" and method == "GET":
+            # Sideload by hand (e.g. app "Downloader" on Fire TV): http://<HA-IP>:8765/gmbltv.apk
+            return self.send_file(os.path.join(APK_DIR, "gmbltv.apk"))
+
         if path == "/api/v1/hello" and method == "GET":
             return self.send_json(200, {"app": "gmbl-tv-sync", "version": VERSION, "name": server_name()})
 
@@ -953,6 +962,18 @@ class AdminHandler(BaseHandler):
             return self.send_file(PANEL_FILE)
         if method == "GET" and path == "/logo.png":
             return self.send_file(os.path.join(WWW_DIR, "icon-192.png"))
+        if path == "/api/android":
+            if method == "POST":
+                body = self.read_json()
+                action = body.get("action")
+                if action == "install":
+                    return self.send_json(200, ANDROID.install(body.get("ip")))
+                if action == "launch":
+                    return self.send_json(200, ANDROID.launch(body.get("ip")))
+                if action == "forget":
+                    return self.send_json(200, ANDROID.forget(body.get("ip")))
+                raise ValueError("Unbekannte Aktion")
+            return self.send_json(200, ANDROID.state())
         if path == "/api/vidaa":
             if method == "POST":
                 body = self.read_json()
@@ -1018,7 +1039,10 @@ def main():
     global STORE
     global VIDAA
     STORE = Store(DB_FILE)
-    VIDAA = Vidaa(DATA_DIR, log, lambda: ("http://%s:%d/" % (ha_ip(), TV_PORT)) if ha_ip() else "")
+    app_url = lambda: ("http://%s:%d/" % (ha_ip(), TV_PORT)) if ha_ip() else ""  # noqa: E731
+    VIDAA = Vidaa(DATA_DIR, log, app_url)
+    global ANDROID
+    ANDROID = Android(DATA_DIR, APK_DIR, log, app_url)
     global TRANSCODER
     TRANSCODER = Transcoder(log)
     tv = ThreadingHTTPServer(("0.0.0.0", TV_PORT), TvHandler)

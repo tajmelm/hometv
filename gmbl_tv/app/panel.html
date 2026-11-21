@@ -203,6 +203,22 @@
     <div class="sub">Der TV muss eingeschaltet sein. Beim Verbinden zeigt er eine 4-stellige PIN, die du hier einträgst. Danach installiert ein Klick GMBL TV ins Home-Menü – ohne PC, ohne fremde Server.</div>
   </section>
 
+  <section class="card" aria-labelledby="and-title">
+    <div class="item-head">
+      <div style="flex:1">
+        <h2 id="and-title">Android TV / Fire TV</h2>
+        <div class="sub" id="and-sub">Installiert und aktualisiert GMBL TV über ADB – direkt aus Home Assistant.</div>
+      </div>
+    </div>
+    <div class="list" id="and-devs"></div>
+    <form id="and-form" class="row">
+      <label style="flex:1 1 220px">IP-Adresse des Geräts<input id="and-ip" inputmode="decimal" placeholder="z. B. 10.0.1.120" required></label>
+      <button type="submit" class="primary" id="and-go">Installieren</button>
+    </form>
+    <div class="msg" id="and-msg"></div>
+    <div class="sub">Einmalig am Gerät: <b>ADB-Debugging</b> einschalten (Fire TV: Einstellungen → Mein Fire TV → Entwickleroptionen; fehlt der Punkt, 7× auf „Info → Name des Fire TV“ drücken). Beim ersten Mal fragt der TV „USB-Debugging zulassen?“ – „Immer zulassen“ wählen. Ohne ADB: am Gerät mit der App „Downloader“ <span id="and-apk-url"></span> laden.</div>
+  </section>
+
   <div class="hint" id="tv-hint"></div>
 </div>
 
@@ -556,6 +572,43 @@
     if (f) armThen(t, 'Kopplung löschen?', function () { api('POST', 'api/vidaa', { action: 'forget', ip: f }).then(renderVidaa); });
   });
   loadVidaa();
+
+  // ---- Android / Fire TV over ADB
+  function renderAndroid(st) {
+    if (!st) return;
+    $('and-sub').textContent = st.apk ? 'Installiert und aktualisiert GMBL TV ' + st.apk + ' über ADB – direkt aus Home Assistant.'
+      : 'Die Android-App ist in dieser Add-on-Version noch nicht enthalten.';
+    $('and-apk-url').textContent = st.appUrl ? st.appUrl + 'gmbltv.apk' : '';
+    $('and-devs').innerHTML = st.devices.map(function (d) {
+      var old = st.apk && d.version && d.version !== st.apk;
+      return '<div class="item"><div class="item-head"><span class="badge">Android</span><span class="name">' + esc(d.model || d.ip) + '</span>' +
+        '<button type="button" class="small primary" data-and-install="' + esc(d.ip) + '">' + (old ? 'Aktualisieren' : 'Neu installieren') + '</button>' +
+        '<button type="button" class="small" data-and-launch="' + esc(d.ip) + '">Starten</button>' +
+        '<button type="button" class="small danger" data-and-forget="' + esc(d.ip) + '">Entfernen</button></div>' +
+        '<div class="meta">' + esc(d.ip) + (d.version ? ' · App ' + esc(d.version) : '') +
+        (d.msg ? ' · <span class="dot' + (d.ok ? ' on' : '') + '"></span>' + esc(d.msg) : '') + '</div></div>';
+    }).join('');
+  }
+  function loadAndroid() {
+    return api('GET', 'api/android').then(renderAndroid).catch(function () {});
+  }
+  function andRun(action, ip, btn) {
+    if (btn) btn.disabled = true;
+    setMsg($('and-msg'), action === 'install' ? 'Verbinde mit ' + ip + ' und installiere … (bis zu 2 Minuten, ggf. am TV „Zulassen“ bestätigen)' : 'Starte GMBL TV auf ' + ip + ' …');
+    api('POST', 'api/android', { action: action, ip: ip }).then(function (r) {
+      setMsg($('and-msg'), action === 'install' ? 'GMBL TV ist auf ' + (r.model || ip) + ' installiert und läuft.' : 'Gestartet.', 'ok');
+    }).catch(function (e) { setMsg($('and-msg'), e.message, 'err'); })
+      .then(function () { if (btn) btn.disabled = false; loadAndroid(); });
+  }
+  $('and-form').addEventListener('submit', function (e) { e.preventDefault(); andRun('install', $('and-ip').value.trim(), $('and-go')); });
+  $('and-devs').addEventListener('click', function (e) {
+    var t = e.target;
+    if (t.getAttribute('data-and-install')) andRun('install', t.getAttribute('data-and-install'), t);
+    if (t.getAttribute('data-and-launch')) andRun('launch', t.getAttribute('data-and-launch'), t);
+    var f = t.getAttribute('data-and-forget');
+    if (f) armThen(t, 'Wirklich entfernen?', function () { api('POST', 'api/android', { action: 'forget', ip: f }).then(renderAndroid); });
+  });
+  loadAndroid();
 
   load();
   // Pick up waiting TVs and "last seen" without reloading the page.
