@@ -66,6 +66,12 @@ Updates: Bringt ein Add-on-Update eine neue App-Version mit, zeigt das Panel **A
 Ohne ADB geht es auch von Hand: am Gerät `http://<HA-IP>:8765/gmbltv.apk` laden
 (z. B. mit der App „Downloader“) und installieren.
 
+## iPad, iPhone, Browser
+
+Safari (oder jeder Browser) im Heimnetz: `http://<HA-IP>:8765` öffnen, mit Code koppeln wie ein TV.
+In Safari über **Teilen → Zum Home-Bildschirm** bekommt GMBL TV eine eigene Kachel und startet
+ohne Adressleiste. Favoriten und Fortschritt gleichen sich mit den TVs ab.
+
 ## Sync
 
 Favoriten (Kanäle, Filme, Serien), Merkliste und Fortschritt gleichen sich über dieses Add-on

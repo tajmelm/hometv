@@ -45,7 +45,7 @@ from android import Android
 from vidaa import Vidaa
 from transcode import Transcoder
 
-VERSION = "0.8.5"
+VERSION = "0.8.6"
 SYNC_KINDS = ("favorites", "watchlist", "progress")
 DAY_MS = 24 * 3600 * 1000
 TOMBSTONE_TTL_MS = 30 * DAY_MS  # "removed from favourites" markers

@@ -721,7 +721,7 @@ export function startApp(root: HTMLElement): void {
   // ---------- live playback ----------
   /** VIDAA and Titan OS browsers cannot play raw MPEG-TS – Xtream servers offer the same channel as HLS. */
   function playable(url: string): string {
-    if ((platform === 'vidaa' || platform === 'titan' || platform === 'android') && /\/live\/[^/]+\/[^/]+\/\d+\.ts$/.test(url)) {
+    if (platform !== 'tizen' && /\/live\/[^/]+\/[^/]+\/\d+\.ts$/.test(url)) {
       return url.replace(/\.ts$/, '.m3u8');
     }
     return url;
@@ -1161,6 +1161,43 @@ export function startApp(root: HTMLElement): void {
     const watched = !(pr && pr.watched);
     sync.setWatched(key, watched, episodeMeta(d, ep));
     toast(epLabel(ep.season, ep.episode) + (watched ? ' als gesehen markiert' : ' als ungesehen markiert'));
+    scheduleSync();
+  }
+
+  /** OK on a season: mark the whole season (or everything up to it) as seen / unseen. */
+  function seasonMenu(d: Detail): void {
+    const season = d.seasons[d.seasonIdx];
+    const eps = seasonEpisodes(d);
+    const mark = (list: Episode[], watched: boolean, text: string) => {
+      list.forEach((ep) => {
+        const key = epKey(d.item.meta.playlistId, ep);
+        const pr = progressOf(key);
+        if (!!(pr && pr.watched) !== watched) sync.setWatched(key, watched, episodeMeta(d, ep));
+      });
+      toast(text);
+      scheduleSync();
+    };
+    const upTo = d.episodes.filter((e) => e.season <= season);
+    const options = [
+      { label: '▶ Folgen anzeigen', act: () => { d.focus = 'episodes'; } },
+      { label: '✓ Staffel ' + season + ' gesehen', act: () => mark(eps, true, 'Staffel ' + season + ' als gesehen markiert') },
+    ];
+    if (d.seasonIdx > 0) {
+      options.push({ label: '✓ Staffel 1 bis ' + season + ' gesehen', act: () => mark(upTo, true, 'Staffel 1–' + season + ' als gesehen markiert') });
+    }
+    options.push({ label: '↺ Staffel ' + season + ' ungesehen', act: () => mark(eps, false, 'Staffel ' + season + ' als ungesehen markiert') });
+    s.modal = { title: d.item.meta.title + ' · Staffel ' + season, sub: eps.length + ' Folgen', options, index: 0 };
+  }
+
+  /** In the episode list: everything before this episode as seen (catching up after watching elsewhere). */
+  function markUpTo(d: Detail, ep: Episode): void {
+    const list = d.episodes.filter((e) => e.season < ep.season || (e.season === ep.season && e.episode <= ep.episode));
+    list.forEach((e) => {
+      const key = epKey(d.item.meta.playlistId, e);
+      const pr = progressOf(key);
+      if (!(pr && pr.watched)) sync.setWatched(key, true, episodeMeta(d, e));
+    });
+    toast('Bis ' + epLabel(ep.season, ep.episode) + ' als gesehen markiert');
     scheduleSync();
   }
 
@@ -2348,7 +2385,8 @@ export function startApp(root: HTMLElement): void {
         d.epIndex = 0;
         d.epOffset = 0;
       } else if (a === 'up') d.focus = 'buttons';
-      else if (a === 'down' || a === 'ok') d.focus = 'episodes';
+      else if (a === 'down') d.focus = 'episodes';
+      else if (a === 'ok' || a === 'red') seasonMenu(d);
     } else {
       if (a !== 'ok' && a !== 'right' && a !== 'red') {
         const wasAction = d.epAction;
@@ -2356,7 +2394,21 @@ export function startApp(root: HTMLElement): void {
         if (wasAction && a === 'left') return;
       }
       if (a === 'right') d.epAction = true;
-      else if (a === 'ok' && d.epAction && eps[d.epIndex]) toggleEpisodeWatched(d, eps[d.epIndex]);
+      else if (a === 'ok' && d.epAction && eps[d.epIndex]) {
+        const ep = eps[d.epIndex];
+        const pr = progressOf(epKey(d.item.meta.playlistId, ep));
+        s.modal = {
+          title: epLabel(ep.season, ep.episode) + ' · ' + ep.title,
+          sub: '',
+          options: pr && pr.watched
+            ? [{ label: '↺ Als ungesehen markieren', act: () => toggleEpisodeWatched(d, ep) }]
+            : [
+                { label: '✓ Diese Folge gesehen', act: () => toggleEpisodeWatched(d, ep) },
+                { label: '✓ Bis hier alles gesehen', act: () => markUpTo(d, ep) },
+              ],
+          index: 0,
+        };
+      }
       else if (a === 'up') {
         if (d.epIndex > 0) d.epIndex--;
         else d.focus = d.seasons.length > 1 ? 'seasons' : 'buttons';
@@ -2556,6 +2608,12 @@ export function startApp(root: HTMLElement): void {
       s.detail.btn = +ds.dbtn;
     } else if (s.detail && ds.season) {
       if (hover) return false;
+      // Tap on the season that is already open: same menu as OK on the remote.
+      if (s.detail.seasonIdx === +ds.season) {
+        s.detail.focus = 'seasons';
+        seasonMenu(s.detail);
+        return false;
+      }
       s.detail.focus = 'seasons';
       s.detail.seasonIdx = +ds.season;
       s.detail.epIndex = 0;

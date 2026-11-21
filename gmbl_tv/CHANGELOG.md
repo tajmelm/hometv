@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.8.6
+- Serien: OK auf einer Staffel öffnet ein Menü – ganze Staffel gesehen / ungesehen, „Staffel 1 bis X gesehen“. Bei einer Folge (→ dann OK, oder ☰/Rot): „Diese Folge gesehen“ oder „Bis hier alles gesehen“.
+- iPad/iPhone/Browser: GMBL TV läuft direkt unter http://<HA-IP>:8765 (Safari → Teilen → „Zum Home-Bildschirm“ für eine eigene App-Kachel). Live-Sender laufen dort jetzt auch (HLS statt MPEG-TS).
+
 ## 0.8.5
 - Panel → Geräte: Playlist-Zuordnung ist gesperrt, bis man „Playlists bearbeiten“ tippt (kein versehentliches Umschalten mehr).
 
