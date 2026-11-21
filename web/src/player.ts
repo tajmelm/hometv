@@ -87,8 +87,10 @@ export class Html5Player implements PlayerAdapter {
           triedNative = true;
           hls.destroy();
           this.hls = null;
+          v.muted = false;
           v.src = url;
-          v.play().catch(() => {
+          v.play().catch((e: unknown) => {
+            if ((e as { name?: string })?.name !== 'NotAllowedError') return;
             v.muted = true;
             v.play().catch(() => {});
           });
@@ -106,8 +108,10 @@ export class Html5Player implements PlayerAdapter {
 
     const p = v.play();
     if (p && typeof p.catch === 'function') {
-      p.catch(() => {
-        // Autoplay with sound blocked – start muted instead.
+      p.catch((e: unknown) => {
+        // Only when autoplay with sound is blocked – an AbortError (e.g. after switching
+        // to the TV's own player) must not leave the stream muted.
+        if ((e as { name?: string })?.name !== 'NotAllowedError') return;
         v.muted = true;
         v.play().catch(() => {});
       });

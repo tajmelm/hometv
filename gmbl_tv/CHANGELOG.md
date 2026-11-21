@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.5.8
+- Player: Nach dem Wechsel auf den TV-Player blieb der Ton stumm – jetzt wird nur noch stummgeschaltet, wenn der TV Autoplay mit Ton wirklich blockiert.
+
 ## 0.5.7
 - Player: Kann hls.js einen Sender nicht verarbeiten (z. B. fragParsingError bei HEVC oder AC3), spielt die App ihn automatisch über den eingebauten Player des TVs ab.
 
