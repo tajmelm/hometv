@@ -20,12 +20,13 @@ import {
   pairStatus,
   playlistsKey,
   probe,
+  serverVersion,
   startPairing,
   toBaseUrl,
   type DeviceConfig,
   type ServerPlaylist,
 } from './sync';
-import { MANUAL_DEFAULT, SERVER_PORT } from './config';
+import { APP_VERSION, MANUAL_DEFAULT, SERVER_PORT } from './config';
 import { SyncStore, WATCHED_AT, type SyncEntry, type VodMeta } from './syncstore';
 import { episodeUrl, movieUrl, XtreamClient, type Episode, type XSeries, type XtreamLogin, type XVod } from './xtream';
 
@@ -1962,7 +1963,7 @@ export function startApp(root: HTMLElement): void {
          <div class="setting-title">${ICONS.sync}<span>Sync im Heimnetz</span></div>
          <div class="muted">Favoriten (Kanäle, Filme, Serien), Merkliste und Fortschritt gleichen sich über Home Assistant zwischen allen TVs ab – automatisch und mit „Jetzt synchronisieren“.</div>
        </div>
-       <div class="muted foot">GMBL TV 0.8.2 · ${esc(PLATFORM_LABEL[platform])} · Zurück: schließen${
+       <div class="muted foot">GMBL TV ${APP_VERSION} · ${esc(PLATFORM_LABEL[platform])} · Zurück: schließen${
          lastKeyInfo ? ' · Tastentest: ' + esc(lastKeyInfo) : ''
        }</div>`;
   }
@@ -2662,12 +2663,34 @@ export function startApp(root: HTMLElement): void {
   setInterval(() => {
     if (s.vod && s.fullscreen && (s.overlay || player.isPaused())) render();
   }, 1000);
+  // Apps that load this page from the add-on (Hisense, Android, Fire TV) stay open for days:
+  // after an add-on update, reload once the user is not watching full screen.
+  const servedByAddon = location.protocol === 'http:' && location.port === String(SERVER_PORT);
+  function reloadIfUpdated(): void {
+    if (!servedByAddon || s.fullscreen || s.vod) return;
+    serverVersion(location.origin).then((v) => {
+      if (!v || v === APP_VERSION || s.fullscreen || s.vod) return;
+      // At most one reload per add-on version, so a version mismatch can never loop.
+      try {
+        if (localStorage.getItem('gmbl.reloadedFor') === v) return;
+        localStorage.setItem('gmbl.reloadedFor', v);
+      } catch (e) {
+        return;
+      }
+      saveVodProgress(true);
+      location.reload();
+    });
+  }
   setInterval(() => {
     if (paired() && !document.hidden) syncNow(false);
+    if (!document.hidden) reloadIfUpdated();
   }, AUTO_SYNC_MS);
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) saveVodProgress(true);
-    else if (paired()) syncNow(false);
+    else {
+      if (paired()) syncNow(false);
+      reloadIfUpdated();
+    }
   });
 
   // ---------- boot ----------

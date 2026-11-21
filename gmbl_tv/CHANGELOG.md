@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.8.3
+- TVs, die GMBL TV vom Add-on laden (Hisense, Android, Fire TV), laden nach einem Add-on-Update von selbst neu – sobald gerade nichts im Vollbild läuft. Die Version unten in den Einstellungen entspricht jetzt der Add-on-Version.
+
 ## 0.8.2
 - Android/Fire TV: Live-Sender laufen als HLS (m3u8) statt MPEG-TS, das die Android-WebView nicht abspielen kann.
 - Kann ein Gerät einen Stream gar nicht abspielen, verpackt ihn das Add-on einmal neu (Bild unverändert, Ton AAC), bevor eine Fehlermeldung kommt.

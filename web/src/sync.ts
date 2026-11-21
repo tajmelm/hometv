@@ -65,6 +65,14 @@ export function probe(base: string, ms = 1500): Promise<boolean> {
     .catch(() => false);
 }
 
+/** Version of the add-on at this base URL ('' when it does not answer). */
+export function serverVersion(base: string, ms = 3000): Promise<string> {
+  return fetchWithTimeout(base + '/api/v1/hello', {}, ms)
+    .then((r) => (r.ok ? r.json() : null))
+    .then((j) => (j && j.app === 'gmbl-tv-sync' ? String(j.version || '') : ''))
+    .catch(() => '');
+}
+
 /** Resolves with the first base URL that answers, or null when none does. */
 function firstAnswering(bases: string[], ms: number): Promise<string | null> {
   if (!bases.length) return Promise.resolve(null);
