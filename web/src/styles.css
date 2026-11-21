@@ -6,11 +6,11 @@
 }
 
 html {
-  font-size: calc(100vw / 120);
+  font-size: calc(100vw / 120 * var(--ui-scale, 1));
 }
 @media (max-aspect-ratio: 16/9) {
   html {
-    font-size: calc(100vh / 67.5);
+    font-size: calc(100vh / 67.5 * var(--ui-scale, 1));
   }
 }
 

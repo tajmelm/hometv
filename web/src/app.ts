@@ -1,5 +1,5 @@
 import { parseM3u, type Channel } from './m3u';
-import { accentSwatch, applyTheme, ACCENTS, MODES } from './theme';
+import { accentSwatch, applyScale, applyTheme, ACCENTS, MODES, UI_SCALES } from './theme';
 import * as storage from './storage';
 import { Html5Player, type PlayerAdapter } from './player';
 import { toAction, type Action } from './keys';
@@ -333,21 +333,51 @@ export function startApp(root: HTMLElement): void {
   }
 
   // ---------- channel data ----------
+  function isHiddenGroup(group: string): boolean {
+    return !!p.hiddenGroups && p.hiddenGroups.indexOf(group) >= 0;
+  }
+
+  /** Channels outside hidden groups – what "Alle Kanäle" shows. */
+  function shownChannels(): Channel[] {
+    return p.hiddenGroups && p.hiddenGroups.length ? s.channels.filter((c) => !isHiddenGroup(c.group)) : s.channels;
+  }
+
   function rebuildGroups(): void {
     const counts = new Map<string, number>();
     for (const c of s.channels) counts.set(c.group, (counts.get(c.group) || 0) + 1);
     const favCount = s.channels.filter(isFav).length;
     s.groups = [
-      { key: ALL, label: 'Alle Kanäle', count: s.channels.length },
+      { key: ALL, label: 'Alle Kanäle', count: shownChannels().length },
       { key: FAV, label: 'Favoriten', count: favCount },
     ];
-    counts.forEach((count, key) => s.groups.push({ key, label: key, count }));
+    counts.forEach((count, key) => {
+      if (!isHiddenGroup(key)) s.groups.push({ key, label: key, count });
+    });
+  }
+
+  /** Hide a live TV group on this TV (red / long OK in the group list); settings bring it back. */
+  function hideGroup(key: string): void {
+    if (key === ALL || key === FAV) return;
+    p.hiddenGroups = (p.hiddenGroups || []).concat(key);
+    persist();
+    if (s.selectedGroup === key) s.selectedGroup = ALL;
+    rebuildGroups();
+    refilter();
+    s.groupIndex = clamp(s.groupIndex, 0, s.groups.length - 1);
+    toast('Gruppe „' + key + '“ ausgeblendet – wieder einblenden unter Einstellungen');
+  }
+
+  function showGroups(keys: string[] | null): void {
+    p.hiddenGroups = keys ? (p.hiddenGroups || []).filter((g) => keys.indexOf(g) < 0) : [];
+    persist();
+    rebuildGroups();
+    refilter();
   }
 
   function refilter(): void {
     s.visible =
       s.selectedGroup === ALL
-        ? s.channels
+        ? shownChannels()
         : s.selectedGroup === FAV
           ? s.channels.filter(isFav)
           : s.channels.filter((c) => c.group === s.selectedGroup);
@@ -715,6 +745,23 @@ export function startApp(root: HTMLElement): void {
     s.playingId = c.id;
     p.lastChannelId = c.id;
     persist();
+    playLive(c);
+  }
+
+  /** Live streams may get their sound converted by the add-on (AC3/EAC3 → AAC). */
+  function liveTranscoder(url: string): string | null {
+    if (!paired() || !p.server || !p.deviceToken) return null;
+    return (
+      p.server.replace(/\/+$/, '') +
+      '/api/v1/tc/start?t=' +
+      encodeURIComponent(p.deviceToken) +
+      '&u=' +
+      encodeURIComponent(url)
+    );
+  }
+
+  function playLive(c: Channel): void {
+    if (player.setTranscoder) player.setTranscoder(liveTranscoder);
     player.play(playable(c.url));
   }
 
@@ -727,7 +774,7 @@ export function startApp(root: HTMLElement): void {
     s.playingId = c.id;
     p.lastChannelId = c.id;
     persist();
-    player.play(playable(c.url));
+    playLive(c);
     showOverlay();
   }
 
@@ -1170,6 +1217,7 @@ export function startApp(root: HTMLElement): void {
     s.playingId = ''; // live preview stops
     s.vod = { key, meta, episodes, login };
     s.fullscreen = true;
+    if (player.setTranscoder) player.setTranscoder(null);
     player.play(url, startAt > 0 ? startAt : undefined);
     showVodOverlay();
     clearInterval(progressTimer);
@@ -1491,6 +1539,29 @@ export function startApp(root: HTMLElement): void {
           },
         })),
       },
+      {
+        title: 'Schriftgröße',
+        items: UI_SCALES.map((sc) => ({
+          label: sc.label,
+          active: (p.uiScale || 1) === sc.value,
+          act: () => {
+            p.uiScale = sc.value;
+            persist();
+            applyScale(p.uiScale);
+          },
+        })),
+      },
+      ...(p.hiddenGroups && p.hiddenGroups.length
+        ? [
+            {
+              title: 'Ausgeblendete Gruppen',
+              hint: 'OK blendet die Gruppe wieder ein',
+              items: [{ label: 'Alle einblenden', act: () => showGroups(null) }].concat(
+                p.hiddenGroups.map((g) => ({ label: g, act: () => showGroups([g]) })),
+              ),
+            },
+          ]
+        : []),
       {
         title: 'Home Assistant',
         hint: paired()
@@ -1891,7 +1962,7 @@ export function startApp(root: HTMLElement): void {
          <div class="setting-title">${ICONS.sync}<span>Sync im Heimnetz</span></div>
          <div class="muted">Favoriten (Kanäle, Filme, Serien), Merkliste und Fortschritt gleichen sich über Home Assistant zwischen allen TVs ab – automatisch und mit „Jetzt synchronisieren“.</div>
        </div>
-       <div class="muted foot">GMBL TV 0.4 · ${esc(PLATFORM_LABEL[platform])} · Zurück: schließen${
+       <div class="muted foot">GMBL TV 0.5.9 · ${esc(PLATFORM_LABEL[platform])} · Zurück: schließen${
          lastKeyInfo ? ' · Tastentest: ' + esc(lastKeyInfo) : ''
        }</div>`;
   }
@@ -2023,7 +2094,11 @@ export function startApp(root: HTMLElement): void {
       } else showOverlay();
     } else if (a === 'left' || a === 'right') showOverlay();
     else if (a === 'red') toggleFavorite(currentPlaying());
-    else if (a === 'back') {
+    else if (a === 'ff' && player.toggleTranscode) {
+      // Manual fallback when the TV does not report missing sound by itself.
+      if (!paired()) toast('Ton-Umwandlung braucht die Verbindung zu Home Assistant');
+      else toast(player.toggleTranscode() ? 'Ton wird über Home Assistant umgewandelt' : 'Original-Ton');
+    } else if (a === 'back') {
       s.fullscreen = false;
       s.overlay = false;
     }
@@ -2151,7 +2226,10 @@ export function startApp(root: HTMLElement): void {
     else if (a === 'down') s.groupIndex = clamp(s.groupIndex + 1, 0, s.groups.length - 1);
     else if (a === 'left') openNav();
     else if (a === 'right' || a === 'back') s.zone = 'channels';
-    else if (a === 'ok') {
+    else if (a === 'red') {
+      const g = s.groups[s.groupIndex];
+      if (g) hideGroup(g.key);
+    } else if (a === 'ok') {
       const g = s.groups[s.groupIndex];
       if (!g) return;
       s.selectedGroup = g.key;
@@ -2316,7 +2394,10 @@ export function startApp(root: HTMLElement): void {
   function longPress(): void {
     if (s.modal || s.screen !== 'main' || s.fullscreen) return;
     if (s.section === 'live' && s.zone === 'channels') toggleFavorite(focusedChannel());
-    else if (s.section !== 'live' && s.zone !== 'nav') {
+    else if (s.section === 'live' && s.zone === 'groups') {
+      const g = s.groups[s.groupIndex];
+      if (g) hideGroup(g.key);
+    } else if (s.section !== 'live' && s.zone !== 'nav') {
       if (s.detail) handleDetail('red');
       else if (s.v.zone === 'grid') toggleItemFavorite(s.v.items[s.v.itemIndex]);
     }
@@ -2591,6 +2672,7 @@ export function startApp(root: HTMLElement): void {
 
   // ---------- boot ----------
   applyTheme(p.mode, p.accent);
+  applyScale(p.uiScale);
   if (paired() || p.standalone) {
     s.screen = 'main';
     s.syncing = paired(); // shows "Synchronisiere …" until the cache is read

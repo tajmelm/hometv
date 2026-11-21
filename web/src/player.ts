@@ -22,6 +22,19 @@ export interface PlayerAdapter {
   duration(): number;
   onError(cb: (msg: string) => void): void;
   onEnded(cb: () => void): void;
+  /**
+   * Live TV only: builds the add-on URL that re-encodes the sound (AAC) of a stream the TV
+   * shows without sound (e.g. AC3/EAC3). null switches it off (films, episodes).
+   */
+  setTranscoder?(fn: ((url: string) => string | null) | null): void;
+  /** Switch the current stream to / back from the converted sound. Returns the new state. */
+  toggleTranscode?(): boolean;
+}
+
+/** Chromium counters – tell whether the TV actually decodes any sound. */
+interface DecodeCounters {
+  webkitAudioDecodedByteCount?: number;
+  webkitVideoDecodedByteCount?: number;
 }
 
 export class Html5Player implements PlayerAdapter {
@@ -30,6 +43,9 @@ export class Html5Player implements PlayerAdapter {
   private current = '';
   private errorCb: (msg: string) => void = () => {};
   private endedCb: () => void = () => {};
+  private transcoder: ((url: string) => string | null) | null = null;
+  private transcoding = false;
+  private audioTimer = 0;
 
   constructor() {
     const v = document.createElement('video');
@@ -52,6 +68,59 @@ export class Html5Player implements PlayerAdapter {
     this.endedCb = cb;
   }
 
+  setTranscoder(fn: ((url: string) => string | null) | null): void {
+    this.transcoder = fn;
+  }
+
+  toggleTranscode(): boolean {
+    if (!this.current) return this.transcoding;
+    if (this.transcoding) {
+      // back to the original stream
+      const url = this.current;
+      this.current = '';
+      this.play(url);
+      return false;
+    }
+    return this.startTranscode();
+  }
+
+  /** Hand the stream to the add-on, which passes the picture through and converts the sound to AAC. */
+  private startTranscode(): boolean {
+    const url = this.transcoder && this.current ? this.transcoder(this.current) : null;
+    if (!url) return false;
+    if (this.hls) {
+      this.hls.destroy();
+      this.hls = null;
+    }
+    this.transcoding = true;
+    const v = this.element;
+    v.muted = false;
+    v.src = url;
+    v.play().catch(() => {});
+    return true;
+  }
+
+  /**
+   * After the TV's own player took over: picture but no sound means the TV cannot decode the
+   * audio codec. Chromium counts decoded bytes, so a few seconds of video without any audio
+   * bytes is a reliable sign – then the add-on converts the sound.
+   */
+  private watchAudio(url: string): void {
+    clearTimeout(this.audioTimer);
+    if (!this.transcoder) return;
+    const v = this.element;
+    const check = () => {
+      v.removeEventListener('playing', check);
+      this.audioTimer = window.setTimeout(() => {
+        const c = v as unknown as DecodeCounters;
+        if (this.current !== url || this.transcoding || v.paused) return;
+        if (typeof c.webkitAudioDecodedByteCount !== 'number') return; // TV does not tell
+        if (c.webkitAudioDecodedByteCount === 0 && (c.webkitVideoDecodedByteCount || 0) > 0) this.startTranscode();
+      }, 4000);
+    };
+    v.addEventListener('playing', check);
+  }
+
   play(url: string, startAt?: number): void {
     const v = this.element;
     if (url === this.current) {
@@ -61,6 +130,7 @@ export class Html5Player implements PlayerAdapter {
     }
     this.stop();
     this.current = url;
+    this.transcoding = false;
     v.muted = false;
 
     if (startAt && startAt > 0) {
@@ -89,6 +159,7 @@ export class Html5Player implements PlayerAdapter {
           this.hls = null;
           v.muted = false;
           v.src = url;
+          this.watchAudio(url);
           v.play().catch((e: unknown) => {
             if ((e as { name?: string })?.name !== 'NotAllowedError') return;
             v.muted = true;
@@ -104,6 +175,7 @@ export class Html5Player implements PlayerAdapter {
     } else {
       // Native HLS (Safari, many TVs), progressive files (films, episodes) or MPEG-TS on TVs.
       v.src = url;
+      this.watchAudio(url);
     }
 
     const p = v.play();
@@ -119,6 +191,8 @@ export class Html5Player implements PlayerAdapter {
   }
 
   stop(): void {
+    clearTimeout(this.audioTimer);
+    this.transcoding = false;
     if (this.hls) {
       this.hls.destroy();
       this.hls = null;

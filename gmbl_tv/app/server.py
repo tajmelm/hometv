@@ -10,6 +10,8 @@ Two HTTP servers in one process, standard library only:
     POST /api/v1/sync                  favourites, watchlist, progress – newest entry wins
     GET  /api/v1/playlist/<id>         M3U download through the add-on (no CORS problems)
     GET  /api/v1/xtream/<id>?action=…  Xtream API through the add-on (films, series)
+    GET  /api/v1/tc/start?t=…&u=…      live stream with sound converted to AAC (ffmpeg, HLS)
+    GET  /api/v1/tc/<session>/<file>   playlist and segments of that conversion
     GET  /…                            optional: serves the web app from ./www
 
 * Admin panel (port 8099, only via Home Assistant ingress):
@@ -38,8 +40,9 @@ import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from installer import Installer
+from transcode import Transcoder
 
-VERSION = "0.5.6"
+VERSION = "0.5.9"
 SYNC_KINDS = ("favorites", "watchlist", "progress")
 DAY_MS = 24 * 3600 * 1000
 TOMBSTONE_TTL_MS = 30 * DAY_MS  # "removed from favourites" markers
@@ -498,6 +501,7 @@ def provider_request(p, url):
 
 STORE = None  # set in main()
 INSTALLER = None  # Hisense VIDAA installer, set in main()
+TRANSCODER = None  # live sound conversion, set in main()
 
 
 # --------------------------------------------------------------------------- http helpers
@@ -649,6 +653,41 @@ class TvHandler(BaseHandler):
             reason = getattr(e, "reason", e)
             self.send_error_json(502, "Anbieter nicht erreichbar: %s" % reason)
 
+    def start_transcode(self, query):
+        """The <video> element cannot send headers, so the device token comes as ?t=."""
+        device = STORE.device_by_token(query.get("t", [""])[0])
+        if not device:
+            return self.send_error_json(401, "Gerät nicht gekoppelt")
+        stream = query.get("u", [""])[0]
+        target = urllib.parse.urlparse(stream)
+        if target.scheme not in ("http", "https") or not target.hostname:
+            return self.send_error_json(400, "Ungültige Stream-Adresse")
+        # Only streams of this device's own playlists – no open proxy.
+        playlist = None
+        for pid in device.get("playlistIds", []):
+            p = STORE.playlist(pid)
+            if not p:
+                continue
+            source = p.get("server") if p.get("type") == "xtream" else p.get("url")
+            if source and urllib.parse.urlparse(source).hostname == target.hostname:
+                playlist = p
+                break
+            if p.get("type") != "xtream" and playlist is None:
+                playlist = p  # M3U lists may point to other hosts
+        if not playlist:
+            return self.send_error_json(403, "Stream gehört zu keiner Playlist dieses Geräts")
+        if not Transcoder.available():
+            return self.send_error_json(501, "ffmpeg fehlt im Add-on")
+        sess = TRANSCODER.start(stream, playlist.get("userAgent") or DEFAULT_UA)
+        if not sess:
+            return self.send_error_json(502, "Stream ließ sich nicht umwandeln")
+        STORE.touch(device)
+        self.send_response(302)
+        self._headers_common()
+        self.send_header("Location", "/api/v1/tc/%s/index.m3u8" % sess.id)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
     def _device(self):
         auth = self.headers.get("Authorization") or ""
         token = auth[7:] if auth.startswith("Bearer ") else ""
@@ -705,6 +744,28 @@ class TvHandler(BaseHandler):
                     params[key] = query[key][0]
             target = "%s/player_api.php?%s" % (p["server"], urllib.parse.urlencode(params))
             return self.proxy(p, target, "application/json; charset=utf-8", 60)
+
+        if path == "/api/v1/tc/start" and method == "GET":
+            return self.start_transcode(urllib.parse.parse_qs(url.query))
+
+        m = re.fullmatch(r"/api/v1/tc/([\w-]+)/([\w.]+)", path)
+        if m and method == "GET":
+            full = TRANSCODER.file(m.group(1), m.group(2))
+            if not full:
+                return self.send_error_json(404, "Umwandlung beendet")
+            ctype = "application/vnd.apple.mpegurl" if full.endswith(".m3u8") else "video/mp2t"
+            try:
+                with open(full, "rb") as fh:
+                    body = fh.read()
+            except OSError:
+                return self.send_error_json(404, "Segment nicht mehr vorhanden")
+            self.send_response(200)
+            self._headers_common()
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
 
         if path.startswith("/api/"):
             return self.send_error_json(404, "Unbekannte Adresse")
@@ -778,6 +839,8 @@ def main():
     global INSTALLER
     STORE = Store(DB_FILE)
     INSTALLER = Installer(DATA_DIR, WWW_DIR, TV_PORT, log, option)
+    global TRANSCODER
+    TRANSCODER = Transcoder(log)
     tv = ThreadingHTTPServer(("0.0.0.0", TV_PORT), TvHandler)
     admin = ThreadingHTTPServer(("0.0.0.0", ADMIN_PORT), AdminHandler)
     threading.Thread(target=admin.serve_forever, daemon=True).start()

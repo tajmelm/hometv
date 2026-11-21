@@ -1,0 +1,135 @@
+"""Sound conversion for live TV.
+
+Some channels (often the FHD/RAW variants) send Dolby sound (AC3/EAC3). Web players on TVs
+such as Hisense VIDAA show the picture but stay silent. Here ffmpeg reads the stream, passes
+the picture through unchanged and converts only the sound to AAC – light on the CPU.
+The TV gets a short HLS playlist with fresh segments.
+
+A session ends by itself when the TV stops fetching segments for a while.
+"""
+
+import os
+import secrets
+import shutil
+import subprocess
+import threading
+import time
+
+ROOT = "/tmp/gmbl-tc"
+IDLE_SECONDS = 40  # no segment request for this long -> stop ffmpeg
+MAX_SESSIONS = 3  # e.g. one per TV; the oldest is stopped first
+READY_TIMEOUT = 20  # seconds until the first playlist must exist
+
+
+class Session:
+    def __init__(self, sid, url, user_agent, log):
+        self.id = sid
+        self.url = url
+        self.dir = os.path.join(ROOT, sid)
+        self.last_access = time.time()
+        os.makedirs(self.dir, exist_ok=True)
+        cmd = [
+            "ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error",
+            "-user_agent", user_agent,
+            "-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "5",
+            "-fflags", "+genpts",
+            "-i", url,
+            "-map", "0:v:0?", "-map", "0:a:0?",
+            "-c:v", "copy",
+            "-c:a", "aac", "-b:a", "192k", "-ac", "2",
+            "-f", "hls",
+            "-hls_time", "4", "-hls_list_size", "8",
+            "-hls_flags", "delete_segments+independent_segments+omit_endlist",
+            "-hls_segment_filename", os.path.join(self.dir, "s%05d.ts"),
+            os.path.join(self.dir, "index.m3u8"),
+        ]
+        self.proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+        threading.Thread(target=self._log_errors, args=(log,), daemon=True).start()
+
+    def _log_errors(self, log):
+        for line in self.proc.stderr:
+            text = line.decode("utf-8", "replace").strip()
+            if text:
+                log("Ton-Umwandlung %s: %s" % (self.id[:6], text[:200]))
+
+    def alive(self):
+        return self.proc.poll() is None
+
+    def wait_ready(self):
+        playlist = os.path.join(self.dir, "index.m3u8")
+        end = time.time() + READY_TIMEOUT
+        while time.time() < end:
+            if os.path.isfile(playlist):
+                return True
+            if not self.alive():
+                return False
+            time.sleep(0.3)
+        return False
+
+    def stop(self):
+        if self.alive():
+            self.proc.terminate()
+            try:
+                self.proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                self.proc.kill()
+        shutil.rmtree(self.dir, ignore_errors=True)
+
+
+class Transcoder:
+    def __init__(self, log):
+        self.log = log
+        self.lock = threading.Lock()
+        self.sessions = {}  # id -> Session
+        shutil.rmtree(ROOT, ignore_errors=True)
+        os.makedirs(ROOT, exist_ok=True)
+        threading.Thread(target=self._reaper, daemon=True).start()
+
+    @staticmethod
+    def available():
+        return shutil.which("ffmpeg") is not None
+
+    def start(self, url, user_agent):
+        """Returns a ready session for this stream (reused if it already runs) or None."""
+        with self.lock:
+            for s in self.sessions.values():
+                if s.url == url and s.alive():
+                    s.last_access = time.time()
+                    return s
+            while len(self.sessions) >= MAX_SESSIONS:
+                oldest = min(self.sessions.values(), key=lambda x: x.last_access)
+                del self.sessions[oldest.id]
+                oldest.stop()
+            sess = Session(secrets.token_urlsafe(12), url, user_agent, self.log)
+            self.sessions[sess.id] = sess
+        self.log("Ton-Umwandlung gestartet (%d aktiv)" % len(self.sessions))
+        if sess.wait_ready():
+            return sess
+        with self.lock:
+            self.sessions.pop(sess.id, None)
+        sess.stop()
+        self.log("Ton-Umwandlung: Stream ließ sich nicht öffnen")
+        return None
+
+    def file(self, sid, name):
+        """Path of a playlist or segment of a running session, or None."""
+        if not (name == "index.m3u8" or (name.startswith("s") and name.endswith(".ts") and name[1:-3].isdigit())):
+            return None
+        with self.lock:
+            sess = self.sessions.get(sid)
+            if not sess:
+                return None
+            sess.last_access = time.time()
+        path = os.path.join(sess.dir, name)
+        return path if os.path.isfile(path) else None
+
+    def _reaper(self):
+        while True:
+            time.sleep(5)
+            now = time.time()
+            with self.lock:
+                old = [s for s in self.sessions.values() if now - s.last_access > IDLE_SECONDS or not s.alive()]
+                for s in old:
+                    del self.sessions[s.id]
+            for s in old:
+                s.stop()

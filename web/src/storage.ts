@@ -6,6 +6,10 @@ import type { DeviceConfig } from './sync';
 export interface Persisted {
   mode: ThemeMode;
   accent: Accent;
+  /** UI size: 1 = normal, 1.15 = large, 1.3 = extra large. */
+  uiScale?: number;
+  /** Live TV groups hidden on this TV. */
+  hiddenGroups?: string[];
   /** Before 0.3 favourites were local only; moved into SyncStore on first start. */
   favorites?: Record<string, number>;
   /** Last configuration from the add-on – films/series work from it even before it answers. */
@@ -30,6 +34,7 @@ const CHANNELS_KEY = 'gmbl-tv:channels:v1';
 export const DEFAULTS: Persisted = {
   mode: 'glass',
   accent: 'gmbl',
+  uiScale: 1.15,
 };
 
 export function load(): Persisted {

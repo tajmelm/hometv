@@ -57,3 +57,14 @@ export function applyTheme(mode: ThemeMode, accent: Accent): void {
   root.style.setProperty('--glow1-rgb', a.glow ? a.glow[0] : rgb);
   root.style.setProperty('--glow2-rgb', a.glow ? a.glow[1] : rgb);
 }
+
+export const UI_SCALES: { value: number; label: string }[] = [
+  { value: 1, label: 'Normal' },
+  { value: 1.15, label: 'Groß' },
+  { value: 1.3, label: 'Sehr groß' },
+];
+
+/** Everything is sized in rem, so one factor on the root scales text and layout together. */
+export function applyScale(scale: number | undefined): void {
+  document.documentElement.style.setProperty('--ui-scale', String(scale || 1));
+}

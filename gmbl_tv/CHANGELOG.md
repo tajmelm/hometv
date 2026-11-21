@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.5.9
+- Ton-Umwandlung: Sender, die am TV ohne Ton laufen (Dolby AC3/EAC3, oft FHD/RAW), wandelt das Add-on mit ffmpeg in AAC um – das Bild bleibt unverändert. Startet automatisch, wenn der TV kein Ton dekodiert; im Vollbild schaltet ▶▶ von Hand um.
+- Einstellungen → Schriftgröße: Normal, Groß (neuer Standard), Sehr groß.
+- Live-TV-Gruppen ausblenden: in der Gruppenliste Rot oder OK lang drücken. Einblenden unter Einstellungen → Ausgeblendete Gruppen.
+- web/build-addon.sh: Build ohne npm-Pakete (tsc + bun), hls.js weiter vom CDN.
+
 ## 0.5.8
 - Player: Nach dem Wechsel auf den TV-Player blieb der Ton stumm – jetzt wird nur noch stummgeschaltet, wenn der TV Autoplay mit Ton wirklich blockiert.
 
