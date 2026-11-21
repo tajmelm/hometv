@@ -54,7 +54,11 @@ export class Html5Player implements PlayerAdapter {
     v.playsInline = true;
     v.setAttribute('playsinline', '');
     v.addEventListener('error', () => {
-      if (this.current) this.errorCb('Stream kann hier nicht abgespielt werden');
+      if (!this.current) return;
+      // The device cannot play this stream at all (e.g. raw MPEG-TS in an Android WebView):
+      // let the add-on repackage it once before giving up.
+      if (!this.transcoding && this.startTranscode()) return;
+      this.errorCb('Stream kann hier nicht abgespielt werden');
     });
     v.addEventListener('ended', () => this.endedCb());
     this.element = v;
@@ -95,7 +99,23 @@ export class Html5Player implements PlayerAdapter {
     this.transcoding = true;
     const v = this.element;
     v.muted = false;
-    v.src = url;
+    // The converted stream is plain H.264/AAC HLS: hls.js plays it everywhere with MSE
+    // (Android WebViews have no native HLS); TVs without MSE use their own player.
+    if (Hls && Hls.isSupported()) {
+      const hls = new Hls({ maxBufferLength: 30 });
+      hls.on(Hls.Events.ERROR, (_evt: unknown, data: { fatal: boolean; details: string }) => {
+        if (!data.fatal || this.hls !== hls) return;
+        hls.destroy();
+        this.hls = null;
+        v.src = url;
+        v.play().catch(() => {});
+      });
+      hls.loadSource(url);
+      hls.attachMedia(v);
+      this.hls = hls;
+    } else {
+      v.src = url;
+    }
     v.play().catch(() => {});
     return true;
   }

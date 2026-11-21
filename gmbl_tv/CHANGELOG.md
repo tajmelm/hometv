@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.8.2
+- Android/Fire TV: Live-Sender laufen als HLS (m3u8) statt MPEG-TS, das die Android-WebView nicht abspielen kann.
+- Kann ein Gerät einen Stream gar nicht abspielen, verpackt ihn das Add-on einmal neu (Bild unverändert, Ton AAC), bevor eine Fehlermeldung kommt.
+
 ## 0.8.1
 - Panel: IP-Felder zeigen am iPhone eine Tastatur mit Punkt (vorher nur Komma); ein Komma wird ohnehin als Punkt gelesen.
 

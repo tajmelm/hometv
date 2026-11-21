@@ -719,7 +719,7 @@ export function startApp(root: HTMLElement): void {
   // ---------- live playback ----------
   /** VIDAA and Titan OS browsers cannot play raw MPEG-TS – Xtream servers offer the same channel as HLS. */
   function playable(url: string): string {
-    if ((platform === 'vidaa' || platform === 'titan') && /\/live\/[^/]+\/[^/]+\/\d+\.ts$/.test(url)) {
+    if ((platform === 'vidaa' || platform === 'titan' || platform === 'android') && /\/live\/[^/]+\/[^/]+\/\d+\.ts$/.test(url)) {
       return url.replace(/\.ts$/, '.m3u8');
     }
     return url;
@@ -1962,7 +1962,7 @@ export function startApp(root: HTMLElement): void {
          <div class="setting-title">${ICONS.sync}<span>Sync im Heimnetz</span></div>
          <div class="muted">Favoriten (Kanäle, Filme, Serien), Merkliste und Fortschritt gleichen sich über Home Assistant zwischen allen TVs ab – automatisch und mit „Jetzt synchronisieren“.</div>
        </div>
-       <div class="muted foot">GMBL TV 0.5.9 · ${esc(PLATFORM_LABEL[platform])} · Zurück: schließen${
+       <div class="muted foot">GMBL TV 0.8.2 · ${esc(PLATFORM_LABEL[platform])} · Zurück: schließen${
          lastKeyInfo ? ' · Tastentest: ' + esc(lastKeyInfo) : ''
        }</div>`;
   }
