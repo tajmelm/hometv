@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.6.0
+- Panel → Playlists → **Gruppen**: Live-TV-Gruppen sowie Film- und Serien-Kategorien des Anbieters für alle TVs ausblenden (mit Suche und „alle an/aus“). Das Add-on filtert die Listen, bevor sie an die TVs gehen.
+
 ## 0.5.9
 - Ton-Umwandlung: Sender, die am TV ohne Ton laufen (Dolby AC3/EAC3, oft FHD/RAW), wandelt das Add-on mit ffmpeg in AAC um – das Bild bleibt unverändert. Startet automatisch, wenn der TV kein Ton dekodiert; im Vollbild schaltet ▶▶ von Hand um.
 - Einstellungen → Schriftgröße: Normal, Groß (neuer Standard), Sehr groß.

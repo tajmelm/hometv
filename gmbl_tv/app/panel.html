@@ -68,6 +68,11 @@
   .hint code { font-weight: 700; }
   .steps { margin: 6px 0 0; padding-left: 22px; display: grid; gap: 6px; font-size: 14px; }
   .steps strong { font-weight: 600; }
+  .grp-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px; max-height: 420px; overflow: auto; padding: 2px; }
+  .grp { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 8px; background: var(--field); font-size: 13.5px; cursor: pointer; user-select: none; }
+  .grp input { width: auto; margin: 0; }
+  .grp.off { opacity: .55; text-decoration: line-through; }
+  .grp .cnt { margin-left: auto; color: var(--text-3); font-size: 12px; }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -152,6 +157,29 @@
       </div>
       <div class="msg" id="pl-msg"></div>
     </form>
+    <div id="grp-box" class="item" hidden>
+      <div class="item-head">
+        <strong id="grp-title" style="flex:1">Gruppen</strong>
+        <div class="seg" id="grp-tabs">
+          <button type="button" data-kind="live" class="on">Live-TV</button>
+          <button type="button" data-kind="movies">Filme</button>
+          <button type="button" data-kind="series">Serien</button>
+        </div>
+      </div>
+      <div class="sub">Haken weg = Gruppe wird auf keinem TV angezeigt. Gilt für alle Geräte mit dieser Playlist.</div>
+      <div class="row">
+        <label style="flex:1 1 260px">Suchen<input id="grp-search" placeholder="z. B. DE, Sport, XXX"></label>
+        <button type="button" class="small" id="grp-all-on">Alle sichtbaren an</button>
+        <button type="button" class="small" id="grp-all-off">Alle sichtbaren aus</button>
+      </div>
+      <div class="sub" id="grp-sum"></div>
+      <div class="grp-list" id="grp-list"></div>
+      <div class="row">
+        <button type="button" class="primary" id="grp-save">Speichern</button>
+        <button type="button" id="grp-cancel">Schließen</button>
+      </div>
+      <div class="msg" id="grp-msg"></div>
+    </div>
   </section>
 
   <section class="card" aria-labelledby="inst-title">
@@ -248,13 +276,109 @@
       var used = state.devices.filter(function (d) { return (d.playlistIds || []).indexOf(p.id) >= 0; }).length;
       return '<div class="item"><div class="item-head"><span class="badge">' + (p.type === 'xtream' ? 'Xtream' : 'M3U') + '</span>' +
         '<span class="name">' + esc(p.name) + '</span>' +
+        '<button type="button" class="small" data-groups-pl="' + esc(p.id) + '">Gruppen</button>' +
         '<button type="button" class="small" data-edit-pl="' + esc(p.id) + '">Bearbeiten</button>' +
         '<button type="button" class="small danger" data-del-pl="' + esc(p.id) + '">Löschen</button></div>' +
-        '<div class="meta">' + esc(target) + (p.epgUrl ? ' · EPG hinterlegt' : '') + ' · auf ' + used + ' Gerät' + (used === 1 ? '' : 'en') + '</div></div>';
+        '<div class="meta">' + esc(target) + (p.epgUrl ? ' · EPG hinterlegt' : '') + ' · auf ' + used + ' Gerät' + (used === 1 ? '' : 'en') +
+        hiddenText(p) + '</div></div>';
     }).join('') : '<div class="empty">Noch keine Playlist.</div>';
 
     $('tv-hint').innerHTML = 'Findet ein TV den Server nicht automatisch: in der App <strong>Manuell verbinden</strong> wählen und die IP-Adresse dieses Home Assistant mit Port <code>' + esc(state.tvPort) + '</code> eingeben.';
   }
+
+  function hiddenText(p) {
+    var h = p.hidden || {};
+    var n = (h.live || []).length + (h.movies || []).length + (h.series || []).length;
+    return n ? ' · ' + n + ' Gruppe' + (n === 1 ? '' : 'n') + ' ausgeblendet' : '';
+  }
+
+  // ---- hide groups / categories per playlist
+  var grp = null; // {pid, data, hidden: {live:{}, movies:{}, series:{}}, kind}
+  function grpItems() {
+    var d = grp.data, k = grp.kind;
+    return k === 'live'
+      ? d.live.map(function (g) { return { key: g.name, name: g.name, count: g.count }; })
+      : d[k].map(function (c) { return { key: c.id, name: c.name }; });
+  }
+  function grpFiltered() {
+    var q = $('grp-search').value.trim().toLowerCase();
+    return grpItems().filter(function (g) { return !q || g.name.toLowerCase().indexOf(q) >= 0; });
+  }
+  function renderGroups() {
+    if (!grp || !grp.data) return;
+    Array.prototype.forEach.call($('grp-tabs').querySelectorAll('button'), function (b) {
+      b.classList.toggle('on', b.getAttribute('data-kind') === grp.kind);
+    });
+    var hid = grp.hidden[grp.kind];
+    var all = grpItems();
+    var off = all.filter(function (g) { return hid[g.key]; }).length;
+    $('grp-sum').textContent = all.length + ' Gruppen · ' + off + ' ausgeblendet' + (grp.data.errors.length ? ' · ' + grp.data.errors.join(' · ') : '');
+    var list = grpFiltered();
+    $('grp-list').innerHTML = list.length ? list.map(function (g) {
+      var on = !hid[g.key];
+      return '<label class="grp' + (on ? '' : ' off') + '"><input type="checkbox" data-grp="' + esc(g.key) + '"' + (on ? ' checked' : '') + '>' +
+        '<span>' + esc(g.name) + '</span>' + (g.count != null ? '<span class="cnt">' + g.count + '</span>' : '') + '</label>';
+    }).join('') : '<div class="empty">Keine Gruppen' + ($('grp-search').value ? ' für diese Suche' : '') + '.</div>';
+  }
+  function openGroups(p) {
+    $('pl-form').hidden = true;
+    $('grp-box').hidden = false;
+    $('grp-title').textContent = 'Gruppen · ' + p.name;
+    $('grp-search').value = '';
+    setMsg($('grp-msg'), 'Lade Gruppen vom Anbieter …');
+    $('grp-list').innerHTML = '';
+    $('grp-sum').textContent = '';
+    grp = { pid: p.id, data: null, kind: 'live', hidden: { live: {}, movies: {}, series: {} } };
+    if (p.type !== 'xtream') {
+      $('grp-tabs').querySelector('[data-kind="movies"]').hidden = true;
+      $('grp-tabs').querySelector('[data-kind="series"]').hidden = true;
+    } else {
+      $('grp-tabs').querySelector('[data-kind="movies"]').hidden = false;
+      $('grp-tabs').querySelector('[data-kind="series"]').hidden = false;
+    }
+    var pid = p.id;
+    api('GET', 'api/playlists/' + pid + '/groups').then(function (d) {
+      if (!grp || grp.pid !== pid) return;
+      grp.data = d;
+      ['live', 'movies', 'series'].forEach(function (k) {
+        (d.hidden[k] || []).forEach(function (key) { grp.hidden[k][key] = true; });
+      });
+      setMsg($('grp-msg'), '');
+      renderGroups();
+    }).catch(function (e) { setMsg($('grp-msg'), e.message, 'err'); });
+    $('grp-box').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  $('grp-tabs').addEventListener('click', function (e) {
+    var k = e.target.getAttribute('data-kind');
+    if (k && grp) { grp.kind = k; renderGroups(); }
+  });
+  $('grp-search').addEventListener('input', renderGroups);
+  $('grp-list').addEventListener('change', function (e) {
+    var key = e.target.getAttribute('data-grp');
+    if (key == null || !grp) return;
+    if (e.target.checked) delete grp.hidden[grp.kind][key];
+    else grp.hidden[grp.kind][key] = true;
+    renderGroups();
+  });
+  function setAll(on) {
+    if (!grp || !grp.data) return;
+    grpFiltered().forEach(function (g) {
+      if (on) delete grp.hidden[grp.kind][g.key];
+      else grp.hidden[grp.kind][g.key] = true;
+    });
+    renderGroups();
+  }
+  $('grp-all-on').addEventListener('click', function () { setAll(true); });
+  $('grp-all-off').addEventListener('click', function () { setAll(false); });
+  $('grp-cancel').addEventListener('click', function () { $('grp-box').hidden = true; grp = null; });
+  $('grp-save').addEventListener('click', function () {
+    if (!grp || !grp.data) return;
+    var body = {};
+    ['live', 'movies', 'series'].forEach(function (k) { body[k] = Object.keys(grp.hidden[k]); });
+    api('POST', 'api/playlists/' + grp.pid + '/groups', body)
+      .then(function (s) { state = s; render(); setMsg($('grp-msg'), 'Gespeichert – die TVs übernehmen es beim nächsten App-Start oder über Einstellungen → Jetzt synchronisieren.', 'ok'); })
+      .catch(function (e) { setMsg($('grp-msg'), e.message, 'err'); });
+  });
 
   function load() {
     return api('GET', 'api/state').then(function (s) { state = s; render(); })
@@ -329,6 +453,7 @@
     if (b) setType(b.getAttribute('data-type'));
   });
   function openForm(p) {
+    $('grp-box').hidden = true;
     $('pl-form').hidden = false;
     $('pl-form-title').textContent = p ? 'Playlist bearbeiten' : 'Neue Playlist';
     $('pl-id').value = p ? p.id : '';
@@ -348,6 +473,8 @@
   $('pl-new').addEventListener('click', function () { openForm(null); });
   $('pl-cancel').addEventListener('click', function () { $('pl-form').hidden = true; });
   $('playlists').addEventListener('click', function (e) {
+    var grpId = e.target.getAttribute('data-groups-pl');
+    if (grpId) openGroups(state.playlists.filter(function (p) { return p.id === grpId; })[0]);
     var edit = e.target.getAttribute('data-edit-pl');
     if (edit) openForm(state.playlists.filter(function (p) { return p.id === edit; })[0]);
     var del = e.target.getAttribute('data-del-pl');

@@ -42,12 +42,16 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from installer import Installer
 from transcode import Transcoder
 
-VERSION = "0.5.9"
+VERSION = "0.6.0"
 SYNC_KINDS = ("favorites", "watchlist", "progress")
 DAY_MS = 24 * 3600 * 1000
 TOMBSTONE_TTL_MS = 30 * DAY_MS  # "removed from favourites" markers
 STALE_PROGRESS_MS = 180 * DAY_MS  # unfinished items untouched for half a year
 XTREAM_PARAMS = ("action", "category_id", "series_id", "vod_id")
+HIDDEN_KINDS = ("live", "movies", "series")
+# Xtream actions whose answers are filtered by hidden film / series categories
+XTREAM_FILTER = {"get_vod_categories": "movies", "get_vod_streams": "movies",
+                 "get_series_categories": "series", "get_series": "series"}
 DEFAULT_UA = "GMBL-TV/" + VERSION
 PLAYLIST_MAX_AGE = 6 * 3600  # seconds – refreshed in the background after that
 VOD_URL = re.compile(r"/(movie|series)/", re.I)
@@ -161,6 +165,21 @@ class Store:
                 self.data["playlists"].append(result)
             self.save()
             return result
+
+    def set_hidden(self, pid, body):
+        """Groups / categories of a playlist that no TV shows (live: group names, films/series: category ids)."""
+        with self.lock:
+            p = self.playlist(pid)
+            if not p:
+                return None
+            hidden = {}
+            for kind in HIDDEN_KINDS:
+                items = body.get(kind) if isinstance(body.get(kind), list) else []
+                hidden[kind] = sorted({str(x)[:300] for x in items if str(x).strip()})
+            p["hidden"] = hidden
+            p["updatedAt"] = now_ms()  # TVs notice the change and reload their lists
+            self.save()
+            return p
 
     def delete_playlist(self, pid):
         with self.lock:
@@ -459,6 +478,59 @@ def strip_vod(text):
     return "\n".join(out) + "\n", kept, dropped
 
 
+GROUP_ATTR = re.compile(r'group-title="([^"]*)"', re.I)
+
+
+def hidden_of(p, kind):
+    return set((p.get("hidden") or {}).get(kind) or [])
+
+
+def channel_groups(text):
+    """Live group names with channel counts, in playlist order."""
+    counts, group, ext = {}, None, None
+    for line in text.splitlines():
+        s = line.strip()
+        if not s:
+            continue
+        if s.upper().startswith("#EXTINF"):
+            m = GROUP_ATTR.search(s)
+            group = m.group(1).strip() if m else None
+        elif s.upper().startswith("#EXTGRP:"):
+            ext = s[8:].strip()
+        elif not s.startswith("#"):
+            name = group or ext or "Ohne Gruppe"
+            counts[name] = counts.get(name, 0) + 1
+            group = None
+    return counts
+
+
+def filter_groups(text, hidden):
+    """Drop the channels of hidden groups from an M3U text."""
+    if not hidden:
+        return text
+    out, pending, group, ext = [], [], None, None
+    for line in text.splitlines():
+        s = line.strip()
+        if not s:
+            continue
+        if s.startswith("#"):
+            if s.upper().startswith("#EXTM3U"):
+                out.append(s)
+                continue
+            if s.upper().startswith("#EXTINF"):
+                m = GROUP_ATTR.search(s)
+                group = m.group(1).strip() if m else None
+            elif s.upper().startswith("#EXTGRP:"):
+                ext = s[8:].strip()
+            pending.append(s)
+            continue
+        if (group or ext or "Ohne Gruppe") not in hidden:
+            out.extend(pending)
+            out.append(s)
+        pending, group = [], None
+    return "\n".join(out) + "\n"
+
+
 def refresh_playlist(p):
     """Download from the provider, keep live channels, store gzip-compressed. Returns the file path."""
     url = resolve_playlist(p)["m3uUrl"]
@@ -497,6 +569,36 @@ def refresh_in_background(p):
 
 def provider_request(p, url):
     return urllib.request.Request(url, headers={"User-Agent": p.get("userAgent") or DEFAULT_UA})
+
+
+def xtream_get(p, url, timeout=90):
+    with urllib.request.urlopen(provider_request(p, url), timeout=timeout) as resp:
+        return json.loads(resp.read().decode("utf-8", "replace"))
+
+
+def xtream_action(p, action):
+    q = urllib.parse.urlencode({"username": p["username"], "password": p.get("password", ""), "action": action})
+    return xtream_get(p, "%s/player_api.php?%s" % (p["server"], q))
+
+
+def playlist_groups(p):
+    """Everything the provider offers, for the panel's "hide groups" dialog."""
+    path = cache_path(p["id"])
+    if not os.path.isfile(path):
+        path = refresh_playlist(p)
+    with gzip.open(path, "rb") as f:
+        counts = channel_groups(f.read().decode("utf-8", "replace"))
+    out = {"live": [{"name": k, "count": v} for k, v in counts.items()], "movies": [], "series": [],
+           "hidden": {k: sorted(hidden_of(p, k)) for k in HIDDEN_KINDS}, "errors": []}
+    if p["type"] == "xtream":
+        for kind, action in (("movies", "get_vod_categories"), ("series", "get_series_categories")):
+            try:
+                cats = xtream_action(p, action)
+                out[kind] = [{"id": str(c.get("category_id")), "name": c.get("category_name") or "?"}
+                             for c in cats if isinstance(c, dict)]
+            except Exception as e:  # noqa: BLE001 – the panel shows what is missing
+                out["errors"].append("%s: %s" % ("Filme" if kind == "movies" else "Serien", e))
+    return out
 
 
 STORE = None  # set in main()
@@ -619,7 +721,13 @@ class TvHandler(BaseHandler):
         with open(path, "rb") as f:
             data = f.read()
         gz = "gzip" in (self.headers.get("Accept-Encoding") or "")
-        if not gz:
+        hidden = hidden_of(p, "live")
+        if hidden:
+            text = filter_groups(gzip.decompress(data).decode("utf-8", "replace"), hidden)
+            data = text.encode("utf-8")
+            if gz:
+                data = gzip.compress(data, 5)
+        elif not gz:
             data = gzip.decompress(data)
         self.send_response(200)
         self._headers_common()
@@ -688,6 +796,20 @@ class TvHandler(BaseHandler):
         self.send_header("Content-Length", "0")
         self.end_headers()
 
+    def xtream_filtered(self, p, target, params, hidden):
+        """Like proxy(), but without the categories hidden in the panel."""
+        if params.get("category_id") in hidden:
+            return self.send_json(200, [])
+        try:
+            items = xtream_get(p, target)
+        except urllib.error.HTTPError as e:
+            return self.send_error_json(502, "Anbieter antwortet mit Fehler %d" % e.code)
+        except (urllib.error.URLError, OSError, ValueError) as e:
+            return self.send_error_json(502, "Anbieter nicht erreichbar: %s" % getattr(e, "reason", e))
+        if isinstance(items, list):
+            items = [x for x in items if not (isinstance(x, dict) and str(x.get("category_id")) in hidden)]
+        return self.send_json(200, items)
+
     def _device(self):
         auth = self.headers.get("Authorization") or ""
         token = auth[7:] if auth.startswith("Bearer ") else ""
@@ -743,6 +865,10 @@ class TvHandler(BaseHandler):
                 if query.get(key):
                     params[key] = query[key][0]
             target = "%s/player_api.php?%s" % (p["server"], urllib.parse.urlencode(params))
+            kind = XTREAM_FILTER.get(params.get("action", ""))
+            hidden = hidden_of(p, kind) if kind else set()
+            if hidden:
+                return self.xtream_filtered(p, target, params, hidden)
             return self.proxy(p, target, "application/json; charset=utf-8", 60)
 
         if path == "/api/v1/tc/start" and method == "GET":
@@ -807,6 +933,20 @@ class AdminHandler(BaseHandler):
         if method == "POST" and path == "/api/playlists":
             STORE.upsert_playlist(self.read_json())
             return self.send_json(200, STORE.admin_state())
+
+        m = re.fullmatch(r"/api/playlists/([\w-]+)/groups", path)
+        if m:
+            p = STORE.playlist(m.group(1))
+            if not p:
+                return self.send_error_json(404, "Playlist nicht gefunden")
+            if method == "GET":
+                try:
+                    return self.send_json(200, playlist_groups(p))
+                except (urllib.error.URLError, OSError) as e:
+                    return self.send_error_json(502, "Anbieter nicht erreichbar: %s" % getattr(e, "reason", e))
+            if method == "POST":
+                STORE.set_hidden(p["id"], self.read_json(limit=2 * 1024 * 1024))
+                return self.send_json(200, STORE.admin_state())
 
         m = re.fullmatch(r"/api/playlists/([\w-]+)", path)
         if m and method == "DELETE":
