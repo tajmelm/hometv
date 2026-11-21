@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.8.1
+- Panel: IP-Felder zeigen am iPhone eine Tastatur mit Punkt (vorher nur Komma); ein Komma wird ohnehin als Punkt gelesen.
+
 ## 0.8.0
 - Android TV / Fire TV / Android: neue App (ab Fire OS 5), wird im Panel per IP über ADB installiert, aktualisiert und gestartet. Die App lädt ihre Oberfläche vom Add-on, kennt die HA-Adresse automatisch und koppelt sich wie gewohnt per Code.
 - Fire-TV-Fernbedienung: Zurück funktioniert, Menü-Taste (☰) = Favorit.

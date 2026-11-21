@@ -19,7 +19,7 @@ ADB_PORT = 5555
 
 
 def _clean_ip(value):
-    value = (value or "").strip()
+    value = (value or "").strip().replace(",", ".")
     host, _, port = value.partition(":")
     try:
         ipaddress.ip_address(host)

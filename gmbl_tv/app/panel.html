@@ -191,7 +191,7 @@
     </div>
     <div class="list" id="vd-tvs"></div>
     <form id="vd-form" class="row">
-      <label style="flex:1 1 220px">IP-Adresse des Fernsehers<input id="vd-ip" inputmode="decimal" placeholder="z. B. 10.0.1.97" required></label>
+      <label style="flex:1 1 220px">IP-Adresse des Fernsehers<input id="vd-ip" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="z. B. 10.0.1.97" required></label>
       <button type="submit" class="primary" id="vd-pair">Mit TV verbinden</button>
     </form>
     <form id="vd-pin-form" class="row" hidden>
@@ -212,7 +212,7 @@
     </div>
     <div class="list" id="and-devs"></div>
     <form id="and-form" class="row">
-      <label style="flex:1 1 220px">IP-Adresse des Geräts<input id="and-ip" inputmode="decimal" placeholder="z. B. 10.0.1.120" required></label>
+      <label style="flex:1 1 220px">IP-Adresse des Geräts<input id="and-ip" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="z. B. 10.0.1.120" required></label>
       <button type="submit" class="primary" id="and-go">Installieren</button>
     </form>
     <div class="msg" id="and-msg"></div>
@@ -552,7 +552,7 @@
     }).catch(function (e) { setMsg($('vd-msg'), e.message, 'err'); })
       .then(function () { if (btn) btn.disabled = false; loadVidaa(); });
   }
-  $('vd-form').addEventListener('submit', function (e) { e.preventDefault(); vdPair($('vd-ip').value.trim()); });
+  $('vd-form').addEventListener('submit', function (e) { e.preventDefault(); vdPair($('vd-ip').value.trim().replace(/,/g, '.')); });
   $('vd-pin').addEventListener('input', function (e) { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 4); });
   $('vd-pin-form').addEventListener('submit', function (e) {
     e.preventDefault();
@@ -600,7 +600,7 @@
     }).catch(function (e) { setMsg($('and-msg'), e.message, 'err'); })
       .then(function () { if (btn) btn.disabled = false; loadAndroid(); });
   }
-  $('and-form').addEventListener('submit', function (e) { e.preventDefault(); andRun('install', $('and-ip').value.trim(), $('and-go')); });
+  $('and-form').addEventListener('submit', function (e) { e.preventDefault(); andRun('install', $('and-ip').value.trim().replace(/,/g, '.'), $('and-go')); });
   $('and-devs').addEventListener('click', function (e) {
     var t = e.target;
     if (t.getAttribute('data-and-install')) andRun('install', t.getAttribute('data-and-install'), t);

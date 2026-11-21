@@ -23,7 +23,7 @@ APP_NAME = "GMBL TV"
 
 
 def _clean_ip(value):
-    value = (value or "").strip()
+    value = (value or "").strip().replace(",", ".")
     try:
         return str(ipaddress.ip_address(value))
     except ValueError:
