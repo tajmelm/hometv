@@ -65,6 +65,14 @@ export function probe(base: string, ms = 1500): Promise<boolean> {
     .catch(() => false);
 }
 
+/** The add-on's hello: web app version and the Android app it carries (null when it does not answer). */
+export function serverHello(base: string, ms = 4000): Promise<{ version: string; apk: string } | null> {
+  return fetchWithTimeout(base + '/api/v1/hello', {}, ms)
+    .then((r) => (r.ok ? r.json() : null))
+    .then((j) => (j && j.app === 'gmbl-tv-sync' ? { version: String(j.version || ''), apk: String(j.apk || '') } : null))
+    .catch(() => null);
+}
+
 /** Version of the add-on at this base URL ('' when it does not answer). */
 export function serverVersion(base: string, ms = 3000): Promise<string> {
   return fetchWithTimeout(base + '/api/v1/hello', {}, ms)

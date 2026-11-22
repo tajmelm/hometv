@@ -20,6 +20,7 @@ import {
   pairStatus,
   playlistsKey,
   probe,
+  serverHello,
   serverVersion,
   startPairing,
   toBaseUrl,
@@ -121,12 +122,17 @@ const NAV = [
   { id: 'series', label: 'Serien', icon: ICONS.series },
   { id: 'search', label: 'Suche', icon: ICONS.search },
   { id: 'sync', label: 'Synchronisieren', icon: ICONS.sync },
+  { id: 'exit', label: 'App beenden', icon: ICONS.power },
   { id: 'settings', label: 'Einstellungen', icon: ICONS.settings },
 ];
 
 export function startApp(root: HTMLElement): void {
   const platform = detectPlatform();
   document.documentElement.setAttribute('data-platform', platform);
+  // A browser tab (iPad, PC) cannot close itself – no exit button there.
+  const nav = NAV.filter((n) => n.id !== 'exit' || platform !== 'web');
+  // Apps that load this page from the add-on (Hisense, Android, Fire TV, iPad home screen).
+  const servedByAddon = location.protocol === 'http:' && location.port === String(SERVER_PORT);
   registerPlatformKeys(platform);
 
   const p = storage.load();
@@ -1547,6 +1553,71 @@ export function startApp(root: HTMLElement): void {
   }
 
   // ---------- settings model ----------
+  /** Version of the installed Android/Fire TV app (from its user agent), '' elsewhere. */
+  function androidAppVersion(): string {
+    const m = /GMBLAndroid\/([\d.]+)/.exec(navigator.userAgent);
+    return m ? m[1] : '';
+  }
+
+  const newer = (a: string, b: string): boolean => {
+    const pa = a.split('.').map(Number);
+    const pb = b.split('.').map(Number);
+    for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+      if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) > (pb[i] || 0);
+    }
+    return false;
+  };
+
+  let updateBusy = false;
+  /** Settings → "Nach Update suchen": new web app from the add-on, new Android app over ADB. */
+  function checkForUpdate(): void {
+    const base = p.server || (servedByAddon ? location.origin : '');
+    if (!base) {
+      toast('Nicht mit Home Assistant verbunden');
+      return;
+    }
+    updateBusy = true;
+    render();
+    serverHello(base)
+      .then((h) => {
+        updateBusy = false;
+        if (!h) {
+          toast('Home Assistant nicht erreichbar');
+          return;
+        }
+        const appNow = androidAppVersion();
+        if (platform === 'android' && h.apk && appNow && newer(h.apk, appNow) && p.deviceToken) {
+          s.modal = {
+            title: 'Neue App-Version ' + h.apk,
+            sub: 'Installiert ist ' + appNow + '. Home Assistant installiert das Update, die App startet danach neu.',
+            options: [
+              { label: 'Jetzt aktualisieren', act: () => requestAppUpdate(base) },
+              { label: 'Später', act: () => {} },
+            ],
+            index: 0,
+          };
+        } else if (h.version && h.version !== APP_VERSION) {
+          toast('Update auf ' + h.version + ' – wird geladen …');
+          saveVodProgress(true);
+          window.setTimeout(() => location.reload(), 800);
+        } else toast('GMBL TV ist aktuell (' + APP_VERSION + ')');
+        render();
+      });
+  }
+
+  function requestAppUpdate(base: string): void {
+    toast('Update wird installiert – die App startet gleich neu …');
+    saveVodProgress(true);
+    fetch(base + '/api/v1/android/update', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + p.deviceToken },
+    })
+      .then((r) => r.json().then((j) => {
+        if (!r.ok) toast(j.error || 'Update fehlgeschlagen');
+      }))
+      .catch(() => toast('Home Assistant nicht erreichbar'));
+  }
+
   function settingRows(): SettingRow[] {
     const last = sync.lastSync ? new Date(sync.lastSync) : null;
     const syncHint =
@@ -1615,6 +1686,11 @@ export function startApp(root: HTMLElement): void {
           : [{ label: 'Mit Home Assistant verbinden', act: openConnect }],
       },
       {
+        title: 'Software',
+        hint: 'GMBL TV ' + APP_VERSION + (androidAppVersion() ? ' · App ' + androidAppVersion() : ''),
+        items: [{ label: updateBusy ? 'Prüfe …' : 'Nach Update suchen', act: checkForUpdate }],
+      },
+      {
         title: 'Ohne Server',
         items: [{ label: 'Demo-Playlist laden', act: loadDemo }],
       },
@@ -1669,13 +1745,14 @@ export function startApp(root: HTMLElement): void {
     const activeId = s.screen === 'settings' ? 'settings' : s.section;
     navEl.innerHTML =
       `<div class="brand"><img class="brand-mark" src="${LOGO}" alt=""><span class="brand-text">GMBL TV</span></div>` +
-      NAV.map((n, i) => {
+      nav.map((n, i) => {
         const focused = s.screen === 'main' && s.zone === 'nav' && i === s.navIndex;
         const cls =
           'nav-item' +
           (focused ? ' focused' : '') +
           (n.id === activeId ? ' active' : '') +
-          (n.id === 'sync' && s.syncing ? ' spinning' : '');
+          (n.id === 'sync' && s.syncing ? ' spinning' : '') +
+          (n.id === 'exit' ? ' exit' : '');
         return `<div class="${cls}" data-nav="${i}">${n.icon}<span>${n.label}</span></div>`;
       }).join('');
   }
@@ -2234,8 +2311,8 @@ export function startApp(root: HTMLElement): void {
   }
 
   function handleNav(a: Action): void {
-    if (a === 'up') s.navIndex = clamp(s.navIndex - 1, 0, NAV.length - 1);
-    else if (a === 'down') s.navIndex = clamp(s.navIndex + 1, 0, NAV.length - 1);
+    if (a === 'up') s.navIndex = clamp(s.navIndex - 1, 0, nav.length - 1);
+    else if (a === 'down') s.navIndex = clamp(s.navIndex + 1, 0, nav.length - 1);
     else if (a === 'right' || a === 'back') {
       if (s.section === 'live') s.zone = 'groups';
       else if (s.section === 'search') s.zone = 'channels';
@@ -2244,7 +2321,7 @@ export function startApp(root: HTMLElement): void {
         s.v.zone = 'cats';
       }
     } else if (a === 'ok') {
-      const id = NAV[s.navIndex].id;
+      const id = nav[s.navIndex].id;
       if (id === 'live') {
         s.section = 'live';
         s.zone = 'channels';
@@ -2252,12 +2329,17 @@ export function startApp(root: HTMLElement): void {
       else if (id === 'sync') syncNow(true);
       else if (id === 'settings') openSettings();
       else if (id === 'search') openSearch();
+      else if (id === 'exit') {
+        saveVodProgress(true);
+        if (paired()) syncNow(false);
+        window.setTimeout(() => exitApp(platform), 300);
+      }
     }
   }
 
   function openNav(): void {
     s.zone = 'nav';
-    s.navIndex = Math.max(0, NAV.findIndex((n) => n.id === s.section));
+    s.navIndex = Math.max(0, nav.findIndex((n) => n.id === s.section));
   }
 
   function handleGroups(a: Action): void {
@@ -2724,7 +2806,6 @@ export function startApp(root: HTMLElement): void {
   }, 1000);
   // Apps that load this page from the add-on (Hisense, Android, Fire TV) stay open for days:
   // after an add-on update, reload once the user is not watching full screen.
-  const servedByAddon = location.protocol === 'http:' && location.port === String(SERVER_PORT);
   function reloadIfUpdated(): void {
     if (!servedByAddon || s.fullscreen || s.vod) return;
     serverVersion(location.origin).then((v) => {

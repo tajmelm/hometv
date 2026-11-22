@@ -186,8 +186,13 @@ img.brand-mark {
   width: 1.6rem;
   height: 1.6rem;
 }
+.nav-item.exit,
 .nav-item:last-child {
   margin-top: auto;
+}
+/* exit sits right above the gear, both at the bottom */
+.nav-item.exit + .nav-item:last-child {
+  margin-top: 0;
 }
 .nav-item.active {
   color: var(--accent);

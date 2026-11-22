@@ -45,7 +45,7 @@ from android import Android
 from vidaa import Vidaa
 from transcode import Transcoder
 
-VERSION = "0.8.7"
+VERSION = "0.8.8"
 SYNC_KINDS = ("favorites", "watchlist", "progress")
 DAY_MS = 24 * 3600 * 1000
 TOMBSTONE_TTL_MS = 30 * DAY_MS  # "removed from favourites" markers
@@ -859,7 +859,25 @@ class TvHandler(BaseHandler):
             return self.send_file(os.path.join(APK_DIR, "gmbltv.apk"))
 
         if path == "/api/v1/hello" and method == "GET":
-            return self.send_json(200, {"app": "gmbl-tv-sync", "version": VERSION, "name": server_name()})
+            return self.send_json(200, {"app": "gmbl-tv-sync", "version": VERSION, "name": server_name(),
+                                        "apk": ANDROID.apk_version() if ANDROID else ""})
+
+        if path == "/api/v1/android/update" and method == "POST":
+            # The Android/Fire TV app asks for its own update: install over ADB to the address
+            # the request came from. Runs in the background – the install restarts the app.
+            device = self._device()
+            if not device:
+                return self.send_error_json(401, "Gerät nicht gekoppelt")
+            ip = self.client_address[0]
+
+            def run():
+                try:
+                    ANDROID.install(ip)
+                except ValueError as e:
+                    log("App-Update für %s fehlgeschlagen: %s" % (ip, e))
+
+            threading.Thread(target=run, daemon=True).start()
+            return self.send_json(202, {"ok": True})
 
         if path == "/api/v1/pair/start" and method == "POST":
             req = STORE.start_pairing(self.read_json())
