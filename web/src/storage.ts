@@ -15,7 +15,7 @@ export interface Persisted {
   /** Last configuration from the add-on – films/series work from it even before it answers. */
   lastConfig?: DeviceConfig;
   lastChannelId?: string;
-  /** Add-on address, e.g. http://10.0.11.253:8765 */
+  /** Add-on address, e.g. http://192.168.1.10:8765 */
   server?: string;
   deviceToken?: string;
   deviceName?: string;

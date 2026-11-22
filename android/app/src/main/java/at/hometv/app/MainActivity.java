@@ -73,7 +73,7 @@ public class MainActivity extends Activity {
         if (takeServerFromIntent(intent)) start();
     }
 
-    /** "am start ... --es server http://10.0.11.253:8765/" from the Home Assistant add-on. */
+    /** "am start ... --es server http://192.168.1.10:8765/" from the Home Assistant add-on. */
     private boolean takeServerFromIntent(Intent intent) {
         String server = intent != null ? intent.getStringExtra(KEY_SERVER) : null;
         if (server == null || server.trim().isEmpty()) return false;
@@ -93,7 +93,7 @@ public class MainActivity extends Activity {
         prefs().edit().putString(KEY_SERVER, url).apply();
     }
 
-    /** "10.0.11.253" -> "http://10.0.11.253:8765/" */
+    /** "192.168.1.10" -> "http://192.168.1.10:8765/" */
     private static String normalize(String input) {
         String s = input.trim();
         if (!s.contains("://")) s = "http://" + s;

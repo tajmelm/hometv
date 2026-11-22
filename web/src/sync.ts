@@ -28,7 +28,7 @@ export type PairStatus =
 
 export class AuthError extends Error {}
 
-/** "10.0.11.253" → "http://10.0.11.253:8765"; keeps an explicit port or scheme. */
+/** "192.168.1.10" → "http://192.168.1.10:8765"; keeps an explicit port or scheme. */
 export function toBaseUrl(input: string): string {
   let s = input.trim().replace(/\/+$/, '');
   if (!/^https?:\/\//i.test(s)) s = 'http://' + s;
