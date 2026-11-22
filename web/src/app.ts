@@ -27,7 +27,7 @@ import {
   type DeviceConfig,
   type ServerPlaylist,
 } from './sync';
-import { APP_VERSION, MANUAL_DEFAULT, SERVER_PORT } from './config';
+import { APP_VERSION, MANUAL_EXAMPLE, SERVER_PORT } from './config';
 import { SyncStore, WATCHED_AT, type SyncEntry, type VodMeta } from './syncstore';
 import { episodeUrl, movieUrl, XtreamClient, type Episode, type XSeries, type XtreamLogin, type XVod } from './xtream';
 
@@ -697,7 +697,7 @@ export function startApp(root: HTMLElement): void {
   }
 
   function openManual(): void {
-    if (!s.c.manual) s.c.manual = p.server ? hostOf(p.server).replace(':' + SERVER_PORT, '') : MANUAL_DEFAULT;
+    if (!s.c.manual) s.c.manual = p.server ? hostOf(p.server).replace(':' + SERVER_PORT, '') : '';
     setPhase('manual');
     s.c.focus = connectItems().findIndex((it) => it.cls === 'primary');
   }
@@ -2165,7 +2165,7 @@ export function startApp(root: HTMLElement): void {
         body =
           `<h2>Manuell verbinden</h2>` +
           `<p class="muted">IP-Adresse von Home Assistant. Die Zifferntasten der Fernbedienung gehen auch.</p>` +
-          `<div class="ip-field">${esc(c.manual) || '<span class="muted">z. B. ' + MANUAL_DEFAULT + '</span>'}<span class="caret"></span>` +
+          `<div class="ip-field">${esc(c.manual) || '<span class="muted">z. B. ' + MANUAL_EXAMPLE + '</span>'}<span class="caret"></span>` +
           `${c.manual.indexOf(':') < 0 ? `<span class="muted">:${SERVER_PORT}</span>` : ''}</div>` +
           (c.message ? `<p class="error">${esc(c.message)}</p>` : '');
         break;

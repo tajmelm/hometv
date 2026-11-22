@@ -39,6 +39,7 @@
   .card.collapsed { gap: 0; }
   h2 .count { font-weight: 500; font-size: 13px; color: var(--text-2); }
   .sub { color: var(--text-2); font-size: 13px; }
+  .setup-hint { border-color: var(--accent); background: var(--accent-soft); }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 20px; display: grid; gap: 14px; }
   .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
   label { display: grid; gap: 5px; font-size: 13px; color: var(--text-2); flex: 1 1 200px; min-width: 0; }
@@ -92,6 +93,12 @@
       <div class="sub" id="server-info">Verbinde …</div>
     </div>
   </header>
+
+  <section class="card setup-hint" id="setup-hint" hidden>
+    <h2>Noch ein Schritt: IP-Adresse von Home Assistant</h2>
+    <div class="sub">HomeTV konnte die Adresse deines Home Assistant nicht selbst erkennen. Die TVs brauchen sie, um die App zu laden.
+      Trage sie unter <b>Einstellungen → Apps → HomeTV → Konfiguration → „IP-Adresse von Home Assistant“</b> ein (z. B. 192.168.1.10), speichern, fertig.</div>
+  </section>
 
   <section class="card" aria-labelledby="pair-title">
     <div>
@@ -314,10 +321,11 @@
 
   function render() {
     var sy = state.sync || {};
-    $('server-info').textContent = state.serverName + ' · Version ' + state.version + ' · TV-Port ' + state.tvPort +
+    $('server-info').textContent = state.serverName + ' · Version ' + state.version + ' · ' + (state.haIp ? state.haIp + ':' : 'TV-Port ') + state.tvPort +
       ' · Sync: ' + (sy.inProgress || 0) + ' angefangen, ' + (sy.watched || 0) + ' gesehen, ' +
       (sy.favorites || 0) + ' Favoriten, ' + (sy.watchlist || 0) + ' gemerkt';
     renderWaiting();
+    $('setup-hint').hidden = !!state.haIp;
 
     var sel =Object.keys(pairSelection).filter(function (k) { return pairSelection[k]; });
     $('pair-playlists').innerHTML = chipsHtml(sel, 'data-pair');

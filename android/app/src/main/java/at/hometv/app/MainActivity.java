@@ -48,7 +48,6 @@ import java.util.Collections;
 public class MainActivity extends Activity {
     private static final String PREFS = "hometv";
     private static final String KEY_SERVER = "server";
-    private static final String DEFAULT_HOST = "10.0.11.253";
     private static final int PORT = 8765;
 
     private FrameLayout root;
@@ -205,7 +204,9 @@ public class MainActivity extends Activity {
 
         final EditText ip = new EditText(this);
         String saved = server();
-        ip.setText(saved.isEmpty() ? DEFAULT_HOST : Uri.parse(saved).getHost());
+        ip.setText(saved.isEmpty() ? "" : Uri.parse(saved).getHost());
+        ip.setHint("z. B. 192.168.1.10");
+        ip.setHintTextColor(Color.rgb(120, 128, 145));
         ip.setTextColor(Color.WHITE);
         ip.setTextSize(24);
         ip.setSingleLine(true);

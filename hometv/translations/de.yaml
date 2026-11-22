@@ -1,0 +1,11 @@
+configuration:
+  ha_ip:
+    name: IP-Adresse von Home Assistant
+    description: >-
+      Die Adresse, unter der deine TVs Home Assistant im Heimnetz erreichen, z. B. 192.168.1.10.
+      Leer lassen = automatisch erkennen. Wird sie nicht erkannt, zeigt das HomeTV-Panel einen Hinweis.
+  server_name:
+    name: Name des Servers
+    description: So heißt dieser Server auf den TVs (z. B. beim Koppeln).
+network:
+  8765/tcp: Schnittstelle für die HomeTV-Apps auf den TVs

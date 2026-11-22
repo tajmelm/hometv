@@ -113,6 +113,13 @@ export interface DiscoverOptions {
 export async function discover(opts: DiscoverOptions): Promise<string | null> {
   const quick: string[] = [];
   if (opts.saved) quick.push(opts.saved);
+  // Samsung (Tizen) package: the loader remembers where it found the add-on.
+  try {
+    const loader = JSON.parse(localStorage.getItem('hometv:loader') || 'null');
+    if (loader && loader.base) quick.push(String(loader.base).replace(/\/$/, ''));
+  } catch (e) {
+    /* not the Samsung package */
+  }
   if (/^http:/.test(location.protocol) && location.port === String(SERVER_PORT)) quick.push(location.origin);
   SERVER_HINTS.forEach((h) => quick.push(toBaseUrl(h)));
   const unique = quick.filter((b, i) => quick.indexOf(b) === i);

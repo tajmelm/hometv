@@ -1,5 +1,10 @@
 # Änderungen
 
+## 1.0.1
+- Konfiguration mit verständlichen Feldern (Deutsch/Englisch): „IP-Adresse von Home Assistant“ und „Name des Servers“.
+- Panel zeigt einen Hinweis, wenn die HA-IP nicht erkannt wurde, und die verwendete Adresse oben in der Statuszeile.
+- Keine fest eingebaute IP mehr in den Apps: Sie finden HA über homeassistant.local bzw. die Adresse, von der sie geladen wurden; „Manuell verbinden“ ist leer mit Beispiel.
+
 ## 1.0.0
 - Alles heißt jetzt HomeTV: Add-on (`hometv`), Android-/Fire-TV-App (`at.hometv.app`), Samsung- und Hisense-App. Beim ersten Start übernimmt das Add-on Playlists, Geräte, Favoriten, Fortschritt, Hisense-Kopplungen und die ADB-Freigaben der vorherigen Installation.
 - Die Apps auf den Geräten einmal neu installieren (Panel) und neu koppeln.

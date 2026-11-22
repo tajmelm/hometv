@@ -45,7 +45,7 @@ from android import Android
 from vidaa import Vidaa
 from transcode import Transcoder
 
-VERSION = "1.0.0"
+VERSION = "1.0.1"
 SYNC_KINDS = ("favorites", "watchlist", "progress")
 DAY_MS = 24 * 3600 * 1000
 TOMBSTONE_TTL_MS = 30 * DAY_MS  # "removed from favourites" markers
@@ -608,15 +608,24 @@ def playlist_groups(p):
     return out
 
 
+_SUPERVISOR_WARNED = set()
+
+
 def supervisor_get(path):
     token = os.environ.get("SUPERVISOR_TOKEN")
     if not token:
+        if "token" not in _SUPERVISOR_WARNED:
+            _SUPERVISOR_WARNED.add("token")
+            log("Hinweis: keine Verbindung zur Supervisor-API – HA-IP bitte in der Konfiguration (ha_ip) eintragen")
         return None
     req = urllib.request.Request("http://supervisor" + path, headers={"Authorization": "Bearer " + token})
     try:
         with urllib.request.urlopen(req, timeout=5) as r:
             return json.load(r).get("data")
-    except Exception:  # noqa: BLE001 – the Supervisor API is optional here
+    except Exception as e:  # noqa: BLE001 – the Supervisor API is optional here
+        if path not in _SUPERVISOR_WARNED:
+            _SUPERVISOR_WARNED.add(path)
+            log("Hinweis: Supervisor %s nicht lesbar (%s)" % (path, e))
         return None
 
 
@@ -1044,7 +1053,9 @@ class AdminHandler(BaseHandler):
                 raise ValueError("Unbekannte Aktion")
             return self.send_json(200, VIDAA.state())
         if method == "GET" and path == "/api/state":
-            return self.send_json(200, STORE.admin_state())
+            state = STORE.admin_state()
+            state["haIp"] = ha_ip()
+            return self.send_json(200, state)
         if method == "POST" and path == "/api/playlists":
             STORE.upsert_playlist(self.read_json())
             return self.send_json(200, STORE.admin_state())

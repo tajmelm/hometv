@@ -4,11 +4,8 @@ export const APP_VERSION = '1.0.0';
 /** Port of the HomeTV add-on's TV interface. */
 export const SERVER_PORT = 8765;
 
-/**
- * Addresses tried first when searching for the add-on.
- * The Home Assistant address is pre-filled for this household; change it here if HA moves.
- */
-export const SERVER_HINTS = ['10.0.11.253', 'homeassistant.local', 'homeassistant'];
+/** Names tried when searching for the add-on (besides the address the app was loaded from). */
+export const SERVER_HINTS = ['homeassistant.local', 'homeassistant'];
 
-/** Pre-filled value for "Manuell verbinden". */
-export const MANUAL_DEFAULT = '10.0.11.253';
+/** Example shown in the empty "Manuell verbinden" field. */
+export const MANUAL_EXAMPLE = '192.168.1.10';

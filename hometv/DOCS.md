@@ -16,8 +16,12 @@ Nichts davon geht ins Internet: Die TVs holen sich ihre Einstellungen direkt von
 
 1. Home Assistant: **Einstellungen → Add-ons → Add-on Store → ⋮ → Repositories**,
    `https://github.com/tajmelm/hometv` hinzufügen.
-2. „HomeTV“ installieren, starten, „In Seitenleiste anzeigen“ aktivieren.
-3. Updates: neue Version im Repository → im Add-on-Store erscheint „Aktualisieren“.
+2. „HomeTV“ installieren.
+3. Reiter **Konfiguration**: bei **„IP-Adresse von Home Assistant“** die IP deines Home Assistant im
+   Heimnetz eintragen (z. B. 192.168.1.10). Leer lassen geht auch – dann erkennt das Add-on sie selbst;
+   klappt das nicht, weist das Panel darauf hin.
+4. Starten, „In Seitenleiste anzeigen“ aktivieren.
+5. Updates: neue Version im Repository → im Add-on-Store erscheint „Aktualisieren“.
 
 Die Web-App für Browser-TVs liegt fertig in `app/www`. Nach Änderungen an `web/`
 mit `npm run build:addon` neu erzeugen.
