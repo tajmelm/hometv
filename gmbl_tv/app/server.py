@@ -45,7 +45,7 @@ from android import Android
 from vidaa import Vidaa
 from transcode import Transcoder
 
-VERSION = "0.10.0"
+VERSION = "0.10.1"
 SYNC_KINDS = ("favorites", "watchlist", "progress")
 DAY_MS = 24 * 3600 * 1000
 TOMBSTONE_TTL_MS = 30 * DAY_MS  # "removed from favourites" markers
@@ -1089,7 +1089,28 @@ class AdminHandler(BaseHandler):
 # --------------------------------------------------------------------------- main
 
 
+def export_for_rename():
+    """One-time hand-over to the renamed add-on: copy everything it needs to /share."""
+    target = "/share/hometv-migration"
+    if not os.path.isdir("/share"):
+        return
+    try:
+        if os.path.isdir(target):
+            shutil.rmtree(target)
+        os.makedirs(target)
+        if os.path.isfile(DB_FILE):
+            shutil.copy2(DB_FILE, os.path.join(target, "store.json"))
+        for sub_dir in ("vidaa", "android"):
+            src = os.path.join(DATA_DIR, sub_dir)
+            if os.path.isdir(src):
+                shutil.copytree(src, os.path.join(target, sub_dir))
+        log("Daten für HomeTV nach %s exportiert" % target)
+    except OSError as e:
+        log("WARN: Export für HomeTV fehlgeschlagen: %s" % e)
+
+
 def main():
+    export_for_rename()
     global STORE
     global VIDAA
     STORE = Store(DB_FILE)
