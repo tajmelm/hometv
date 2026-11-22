@@ -1,5 +1,8 @@
 # Änderungen
 
+## 1.1.0
+- Serien-Autoplay: Kurz vor Ende einer Folge erscheint „Nächste Folge in … s“ – OK startet sofort, Zurück bricht ab, sonst läuft die nächste Folge von selbst an. Klappt jetzt auch, wenn die Folge über „Weiterschauen“ gestartet wurde. Abschaltbar unter Einstellungen → Serien.
+
 ## 1.0.2
 - Hisense: Die App-Kachel bekommt das HomeTV-Icon unter neuer Adresse, weil der TV das alte Bild zwischengespeichert hatte. Im Panel einmal „HomeTV installieren“.
 

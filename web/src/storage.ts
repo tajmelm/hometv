@@ -10,6 +10,8 @@ export interface Persisted {
   uiScale?: number;
   /** Live TV groups hidden on this TV. */
   hiddenGroups?: string[];
+  /** Series: start the next episode automatically (default on). */
+  autoplay?: boolean;
   /** Before 0.3 favourites were local only; moved into SyncStore on first start. */
   favorites?: Record<string, number>;
   /** Last configuration from the add-on – films/series work from it even before it answers. */

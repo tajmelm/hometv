@@ -1262,7 +1262,10 @@ export function startApp(root: HTMLElement): void {
     if (login) {
       options.push({
         label: '▶ Fortsetzen' + (pr && pr.pos ? ' ab ' + fmtTime(pr.pos) : ''),
-        act: () => startVod(item.key, m, episodeUrl(login, m.id, m.ext || 'mp4'), (pr && pr.pos) || 0),
+        act: () => {
+          startVod(item.key, m, episodeUrl(login, m.id, m.ext || 'mp4'), (pr && pr.pos) || 0);
+          loadFollowingEpisodes(item.key, m);
+        },
       });
     }
     options.push({ label: 'Zur Serie', act: () => openItem(seriesItem) });
@@ -1324,6 +1327,7 @@ export function startApp(root: HTMLElement): void {
   }
 
   function stopVod(): void {
+    autoplay.until = 0;
     saveVodProgress(true);
     clearInterval(progressTimer);
     player.stop();
@@ -1336,20 +1340,83 @@ export function startApp(root: HTMLElement): void {
     if (s.section !== 'live' && isVirtual(s.v.selected)) showVirtual(s.v.selected);
   }
 
+  /** Episode started without its series list (e.g. "Weiterschauen"): fetch what comes after it. */
+  function loadFollowingEpisodes(key: string, m: VodMeta): void {
+    if (m.type !== 'episode' || !m.seriesId) return;
+    client()
+      .seriesInfo(m.playlistId, m.seriesId)
+      .then((res) => {
+        const v = s.vod;
+        if (!v || v.key !== key) return;
+        const idx = res.episodes.findIndex((e) => e.id === m.id);
+        if (idx >= 0) v.episodes = res.episodes.slice(idx + 1);
+      })
+      .catch(() => {
+        /* no autoplay then */
+      });
+  }
+
+  // ---- autoplay: "Nächste Folge in 10 s" shortly before the end, then the next episode starts
+  const AUTOPLAY_BEFORE_END = 12; // seconds before the end the countdown appears
+  const autoplay = { key: '', until: 0, cancelled: '' };
+
+  function autoplayOn(): boolean {
+    return p.autoplay !== false;
+  }
+
+  function nextOf(v: VodPlayback): Episode | undefined {
+    return v.episodes && v.episodes[0];
+  }
+
+  function playNextEpisode(): void {
+    const v = s.vod;
+    const next = v && nextOf(v);
+    if (!v || !next) return;
+    autoplay.until = 0;
+    const dur = player.duration();
+    if (dur > 0) sync.setProgress(v.key, dur, dur, v.meta); // counts as watched
+    const meta: VodMeta = { ...v.meta, id: next.id, ext: next.ext, title: next.title, season: next.season, episode: next.episode };
+    toast('Nächste Folge: ' + epLabel(next.season, next.episode) + ' · ' + next.title);
+    startVod('ep:' + meta.playlistId + ':' + next.id, meta, episodeUrl(v.login, next.id, next.ext), 0, v.episodes!.slice(1));
+    syncNow(false);
+  }
+
+  function cancelAutoplay(): void {
+    if (s.vod) autoplay.cancelled = s.vod.key;
+    autoplay.until = 0;
+  }
+
+  /** Called every second while an episode plays. */
+  function autoplayTick(): void {
+    const v = s.vod;
+    if (!v || v.meta.type !== 'episode' || !autoplayOn() || !nextOf(v) || autoplay.cancelled === v.key) {
+      if (autoplay.until) {
+        autoplay.until = 0;
+        render();
+      }
+      return;
+    }
+    const dur = player.duration();
+    const pos = player.position();
+    if (!(dur > 60) || player.isPaused()) return;
+    if (!autoplay.until && dur - pos <= AUTOPLAY_BEFORE_END) {
+      autoplay.key = v.key;
+      autoplay.until = Date.now() + Math.max(3, dur - pos - 2) * 1000;
+    }
+    if (autoplay.until && autoplay.key === v.key) {
+      if (Date.now() >= autoplay.until) playNextEpisode();
+      render();
+    }
+  }
+  setInterval(autoplayTick, 1000);
+
   function onVodEnded(): void {
     const v = s.vod;
     if (!v) return;
     const dur = player.duration();
     sync.setProgress(v.key, dur, dur, v.meta); // counts as watched
-    const next = v.episodes && v.episodes[0];
-    if (next) {
-      const meta: VodMeta = { ...v.meta, id: next.id, ext: next.ext, title: next.title, season: next.season, episode: next.episode };
-      toast('Nächste Folge: ' + epLabel(next.season, next.episode) + ' · ' + next.title);
-      startVod('ep:' + meta.playlistId + ':' + next.id, meta, episodeUrl(v.login, next.id, next.ext), 0, v.episodes!.slice(1));
-      syncNow(false);
-    } else {
-      stopVod();
-    }
+    if (nextOf(v) && autoplayOn() && autoplay.cancelled !== v.key) playNextEpisode();
+    else stopVod();
     render();
   }
 
@@ -1728,6 +1795,14 @@ export function startApp(root: HTMLElement): void {
           : [{ label: 'Mit Home Assistant verbinden', act: openConnect }],
       },
       {
+        title: 'Serien',
+        hint: 'nächste Folge automatisch starten',
+        items: [
+          { label: 'Autoplay an', active: autoplayOn(), act: () => { p.autoplay = true; persist(); } },
+          { label: 'Autoplay aus', active: !autoplayOn(), act: () => { p.autoplay = false; persist(); } },
+        ],
+      },
+      {
         title: 'Software',
         hint: 'HomeTV ' + APP_VERSION + (androidAppVersion() ? ' · App ' + androidAppVersion() : ''),
         items: [{ label: updateBusy ? 'Prüfe …' : 'Nach Update suchen', act: checkForUpdate }],
@@ -1899,9 +1974,17 @@ export function startApp(root: HTMLElement): void {
         { label: '■ Stopp', cls: '' },
         { label: '30 s ▶▶', cls: '' },
       ];
+      const nextUp = autoplay.until && autoplay.key === v.key ? nextOf(v) : undefined;
+      const nextUpHtml = nextUp
+        ? `<div class="next-up"><div class="muted">Nächste Folge in ${Math.max(0, Math.ceil((autoplay.until - Date.now()) / 1000))} s</div>` +
+          `<div class="next-title">${epLabel(nextUp.season, nextUp.episode)} · ${esc(nextUp.title)}</div>` +
+          `<div class="next-btns"><span class="cbtn ctrl-main focused" data-next="play">▶ Jetzt abspielen</span>` +
+          `<span class="cbtn" data-next="cancel">Abbrechen</span></div><div class="muted small">OK: jetzt · Zurück: abbrechen</div></div>`
+        : '';
       overlayEl.className =
-        'overlay vod-overlay' + (s.fullscreen && (s.overlay || paused || s.ctrl.bar || seek.active) ? ' show' : '');
+        'overlay vod-overlay' + (s.fullscreen && (s.overlay || paused || s.ctrl.bar || seek.active || nextUp) ? ' show' : '');
       overlayEl.innerHTML =
+        nextUpHtml +
         `<div class="vod-title">${paused ? '<span class="paused">Pause</span>' : ''}${title}</div>` +
         `<div class="vod-bar${s.ctrl.bar ? '' : ' focus'}"><div style="width:${dur ? (shown / dur) * 100 : 0}%"></div>` +
         `<span class="knob" style="left:${dur ? (shown / dur) * 100 : 0}%"></span></div>` +
@@ -2335,6 +2418,10 @@ export function startApp(root: HTMLElement): void {
   }
 
   function handleVodPlayer(a: Action, repeat: boolean): void {
+    if (autoplay.until && s.vod && autoplay.key === s.vod.key) {
+      if (a === 'ok') return playNextEpisode();
+      if (a === 'back') return cancelAutoplay();
+    }
     const visible = s.overlay || player.isPaused() || s.ctrl.bar || seek.active;
     if (!visible && (a === 'ok' || a === 'up' || a === 'down')) {
       // like other apps: the first press only brings up the timeline
@@ -2852,6 +2939,14 @@ export function startApp(root: HTMLElement): void {
   });
   // click on the timeline jumps there
   overlayEl.addEventListener('click', (e) => {
+    const nextBtn = (e.target as HTMLElement).closest('[data-next]') as HTMLElement | null;
+    if (nextBtn && s.vod) {
+      e.stopPropagation();
+      if (nextBtn.dataset.next === 'play') playNextEpisode();
+      else cancelAutoplay();
+      render();
+      return;
+    }
     if ((e.target as HTMLElement).closest('[data-fsfav]') && !s.vod) {
       e.stopPropagation();
       toggleFavorite(currentPlaying());

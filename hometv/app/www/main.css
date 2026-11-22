@@ -1384,3 +1384,33 @@ img.brand-mark {
   border-color: transparent;
   box-shadow: 0 0.3rem 1.2rem rgba(var(--accent-rgb), 0.45);
 }
+
+/* autoplay: next episode card in the full screen player */
+.next-up {
+  position: absolute;
+  right: 3rem;
+  bottom: 9rem;
+  max-width: 32rem;
+  padding: 1.2rem 1.4rem;
+  border-radius: 1rem;
+  background: rgba(8, 10, 20, 0.88);
+  border: 0.1rem solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 1rem 3rem rgba(0, 0, 0, 0.5);
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  pointer-events: auto;
+}
+.next-up .next-title {
+  color: #fff;
+  font-size: 1.2rem;
+  font-weight: 600;
+}
+.next-up .next-btns {
+  display: flex;
+  gap: 0.6rem;
+  margin-top: 0.3rem;
+}
+.next-up .small {
+  font-size: 0.75rem;
+}
