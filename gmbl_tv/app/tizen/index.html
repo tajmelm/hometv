@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="de" data-mode="glass" data-accent="gmbl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GMBL TV</title>
+<script src="$WEBAPIS/webapis/webapis.js"></script>
+<style>
+  html, body { margin: 0; background: #06080f; color: #fff; font-family: sans-serif; }
+  #boot { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; font-size: 28px; text-align: center; padding: 40px; }
+  #boot img { width: 140px; height: 140px; border-radius: 28px; }
+  #boot .sub { font-size: 20px; color: #9aa3b2; max-width: 900px; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<div id="boot"><img src="icon.png" alt=""><div>GMBL TV</div><div class="sub" id="boot-msg">Verbinde mit Home Assistant …</div></div>
+<script>
+/*
+ * GMBL TV for Samsung Tizen: this package only holds a small loader. The interface itself
+ * (main.js / main.css) comes from the GMBL TV add-on in Home Assistant, so it is always the
+ * version of the installed add-on – updates need no new installation on the TV.
+ */
+(function () {
+  var SERVERS = ['__GMBL_SERVER__', 'http://homeassistant.local:8765/'].filter(function (s) { return s.indexOf('__') !== 0; });
+  try {
+    var saved = JSON.parse(localStorage.getItem('gmbl-tv:loader') || 'null');
+    if (saved && saved.base) SERVERS.unshift(saved.base);
+  } catch (e) { /* first start */ }
+
+  try {
+    ['ColorF0Red', 'MediaPlayPause', 'MediaPlay', 'MediaPause', 'MediaStop', 'MediaFastForward', 'MediaRewind', 'ChannelUp', 'ChannelDown']
+      .forEach(function (k) { try { tizen.tvinputdevice.registerKey(k); } catch (e) { /* key not on this remote */ } });
+  } catch (e) { /* not on a TV */ }
+
+  function msg(t) { document.getElementById('boot-msg').textContent = t; }
+
+  function load(src, css) {
+    return new Promise(function (resolve, reject) {
+      var el = document.createElement(css ? 'link' : 'script');
+      if (css) { el.rel = 'stylesheet'; el.href = src; } else { el.src = src; }
+      el.onload = resolve;
+      el.onerror = reject;
+      document.head.appendChild(el);
+    });
+  }
+
+  function tryServer(i) {
+    if (i >= SERVERS.length) {
+      msg('Home Assistant nicht erreichbar. Läuft das Add-on „GMBL TV“? Neuer Versuch in 10 Sekunden …');
+      setTimeout(function () { tryServer(0); }, 10000);
+      return;
+    }
+    var base = SERVERS[i].replace(/\/?$/, '/');
+    var v = '?t=' + Date.now();
+    load(base + 'main.css' + v, true)
+      .then(function () { return load('https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js').catch(function () {}); })
+      .then(function () { return load(base + 'main.js' + v, false); })
+      .then(function () {
+        try { localStorage.setItem('gmbl-tv:loader', JSON.stringify({ base: base })); } catch (e) { /* ignore */ }
+        var boot = document.getElementById('boot');
+        if (boot) boot.parentNode.removeChild(boot);
+      })
+      .catch(function () { tryServer(i + 1); });
+  }
+  tryServer(0);
+})();
+</script>
+</body>
+</html>

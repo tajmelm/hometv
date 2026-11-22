@@ -45,7 +45,7 @@ from android import Android
 from vidaa import Vidaa
 from transcode import Transcoder
 
-VERSION = "0.9.1"
+VERSION = "0.9.2"
 SYNC_KINDS = ("favorites", "watchlist", "progress")
 DAY_MS = 24 * 3600 * 1000
 TOMBSTONE_TTL_MS = 30 * DAY_MS  # "removed from favourites" markers
@@ -62,6 +62,7 @@ APP_DIR = os.path.dirname(os.path.abspath(__file__))
 WWW_DIR = os.path.join(APP_DIR, "www")
 PANEL_FILE = os.path.join(APP_DIR, "panel.html")
 APK_DIR = os.path.join(APP_DIR, "apk")
+TIZEN_DIR = os.path.join(APP_DIR, "tizen")
 DATA_DIR = os.environ.get("GMBL_DATA", "/data")
 DB_FILE = os.path.join(DATA_DIR, "gmbl.json")
 CACHE_DIR = os.path.join(DATA_DIR, "cache")
@@ -674,6 +675,16 @@ class BaseHandler(BaseHTTPRequestHandler):
     def send_error_json(self, status, msg):
         self.send_json(status, {"error": msg})
 
+    def send_wgt(self):
+        body = build_wgt()
+        self.send_response(200)
+        self._headers_common()
+        self.send_header("Content-Type", "application/widget")
+        self.send_header("Content-Disposition", 'attachment; filename="GMBL-TV.wgt"')
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
     def send_file(self, path):
         try:
             with open(path, "rb") as f:
@@ -728,6 +739,22 @@ class BaseHandler(BaseHTTPRequestHandler):
 
 
 # --------------------------------------------------------------------------- TV interface
+
+
+def build_wgt():
+    """Zip the Tizen loader with this add-on's URL. The TV loads the interface from here."""
+    import io
+    import zipfile
+    url = ("http://%s:%d/" % (ha_ip(), TV_PORT)) if ha_ip() else ""
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        for name in ("config.xml", "index.html", "icon.png"):
+            with open(os.path.join(TIZEN_DIR, name), "rb") as f:
+                data = f.read()
+            if name == "index.html" and url:
+                data = data.replace(b"__GMBL_SERVER__", url.encode())
+            z.writestr(name, data)
+    return buf.getvalue()
 
 
 class TvHandler(BaseHandler):
@@ -856,6 +883,11 @@ class TvHandler(BaseHandler):
         url = urllib.parse.urlparse(self.path)
         path = url.path
 
+        if path == "/gmbltv.wgt" and method == "GET":
+            # Samsung Tizen package (unsigned – the installer tool signs it for the TV),
+            # with this add-on's address filled in.
+            return self.send_wgt()
+
         if path == "/gmbltv.apk" and method == "GET":
             # Sideload by hand (e.g. app "Downloader" on Fire TV): http://<HA-IP>:8765/gmbltv.apk
             return self.send_file(os.path.join(APK_DIR, "gmbltv.apk"))
@@ -982,6 +1014,8 @@ class AdminHandler(BaseHandler):
             return self.send_file(PANEL_FILE)
         if method == "GET" and path == "/logo.png":
             return self.send_file(os.path.join(WWW_DIR, "icon-192.png"))
+        if method == "GET" and path == "/gmbltv.wgt":
+            return self.send_wgt()
         if path == "/api/android":
             if method == "POST":
                 body = self.read_json()

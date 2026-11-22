@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.9.2
+- Samsung TV (Tizen): Panel → „Samsung TV (Tizen)“ → GMBL-TV.wgt herunterladen und einmalig mit Apps2Samsung vom PC installieren. Die App lädt ihre Oberfläche vom Add-on und folgt damit jedem Update ohne Neuinstallation.
+
 ## 0.9.1
 - Live TV im Vollbild: Sender als Favorit setzen oder entfernen – → und OK auf „☆ Favorit“ in der Infoleiste, OK lang halten, Rot bzw. ☰ am Fire TV, oder am iPad den Knopf antippen.
 

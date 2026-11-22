@@ -66,6 +66,21 @@ Updates: Bringt ein Add-on-Update eine neue App-Version mit, zeigt das Panel **A
 Ohne ADB geht es auch von Hand: am Gerät `http://<HA-IP>:8765/gmbltv.apk` laden
 (z. B. mit der App „Downloader“) und installieren.
 
+## Samsung TV (Tizen)
+
+Samsung lässt nur signierte Apps zu; das Signieren übernimmt das kostenlose PC-Programm
+**Apps2Samsung** (früher Jellyfin2Samsung, auf GitHub).
+
+1. Panel → **Samsung TV (Tizen)** → **GMBL-TV.wgt herunterladen** (die Adresse dieses Add-ons ist darin
+   schon eingetragen). Im Heimnetz geht auch direkt `http://<HA-IP>:8765/gmbltv.wgt`.
+2. Am TV: Apps öffnen, **1 2 3 4 5** auf der Fernbedienung → Entwicklermodus **Ein**, Host-IP = IP des PCs,
+   TV neu starten.
+3. Apps2Samsung starten, TV wählen, **eigene .wgt-Datei** → GMBL-TV.wgt, installieren (beim ersten Mal
+   mit dem Samsung-Konto anmelden, für das Zertifikat).
+4. GMBL TV starten und im Panel koppeln.
+
+Das Paket enthält nur einen kleinen Lader; die Oberfläche kommt immer vom Add-on.
+
 ## iPad, iPhone, Browser
 
 Safari (oder jeder Browser) im Heimnetz: `http://<HA-IP>:8765` öffnen, mit Code koppeln wie ein TV.

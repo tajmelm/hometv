@@ -2914,8 +2914,10 @@ export function startApp(root: HTMLElement): void {
   // Apps that load this page from the add-on (Hisense, Android, Fire TV) stay open for days:
   // after an add-on update, reload once the user is not watching full screen.
   function reloadIfUpdated(): void {
-    if (!servedByAddon || s.fullscreen || s.vod) return;
-    serverVersion(location.origin).then((v) => {
+    // The Samsung (Tizen) package loads main.js from the add-on too, so it follows updates the same way.
+    const base = servedByAddon ? location.origin : platform === 'tizen' && p.server ? p.server : '';
+    if (!base || s.fullscreen || s.vod) return;
+    serverVersion(base).then((v) => {
       if (!v || v === APP_VERSION || s.fullscreen || s.vod) return;
       // At most one reload per add-on version, so a version mismatch can never loop.
       try {

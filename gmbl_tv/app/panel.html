@@ -210,6 +210,22 @@
     <div class="sub">Der TV muss eingeschaltet sein. Beim Verbinden zeigt er eine 4-stellige PIN, die du hier einträgst. Danach installiert ein Klick GMBL TV ins Home-Menü – ohne PC, ohne fremde Server.</div>
   </section>
 
+  <section class="card" aria-labelledby="tz-title">
+    <div class="item-head">
+      <div style="flex:1">
+        <h2 id="tz-title">Samsung TV (Tizen)</h2>
+        <div class="sub">Einmalige Installation vom PC aus – danach kommt die Oberfläche (und jedes Update) von diesem Add-on.</div>
+      </div>
+    </div>
+    <div class="row"><a class="primary" href="gmbltv.wgt" download="GMBL-TV.wgt" style="text-decoration:none;padding:10px 18px;border-radius:10px;background:var(--accent-fill);color:#fff;font-weight:600">GMBL-TV.wgt herunterladen</a></div>
+    <ol class="sub" style="margin:0;padding-left:18px;line-height:1.6">
+      <li>Am TV: Apps öffnen, auf der Fernbedienung <b>1 2 3 4 5</b> drücken → Entwicklermodus <b>Ein</b>, als Host-IP die IP des PCs eintragen, TV neu starten.</li>
+      <li>Am PC das kostenlose Programm <b>Apps2Samsung</b> (früher Jellyfin2Samsung) von GitHub laden und starten.</li>
+      <li>TV auswählen, als App <b>eigene .wgt-Datei</b> wählen, GMBL-TV.wgt auswählen, installieren. Beim ersten Mal mit dem Samsung-Konto anmelden (für das Zertifikat).</li>
+      <li>GMBL TV am TV starten und den Code oben unter „TV koppeln“ bestätigen.</li>
+    </ol>
+  </section>
+
   <section class="card" aria-labelledby="and-title">
     <div class="item-head">
       <div style="flex:1">
@@ -602,7 +618,7 @@
   var FOLD_KEY = 'gmbl.panel.folded';
   var folded = {};
   try { folded = JSON.parse(localStorage.getItem(FOLD_KEY) || '{}') || {}; } catch (e) { folded = {}; }
-  var FOLD_DEFAULT = { 'inst-title': true, 'and-title': true };
+  var FOLD_DEFAULT = { 'inst-title': true, 'and-title': true, 'tz-title': true };
   function setFold(card, id, on) {
     card.classList.toggle('collapsed', on);
     folded[id] = on;
