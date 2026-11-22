@@ -159,6 +159,8 @@ export function startApp(root: HTMLElement): void {
     rowAction: false,
     /** Favourites: the focused channel is being moved with ▲▼. */
     moving: false,
+    /** Full screen live TV: the favourite button in the info bar has the focus. */
+    fsFav: false,
     selectedGroup: ALL,
     channels: [] as Channel[],
     groups: [] as Group[],
@@ -778,6 +780,7 @@ export function startApp(root: HTMLElement): void {
     clearTimeout(overlayTimer);
     overlayTimer = window.setTimeout(() => {
       s.overlay = false;
+      s.fsFav = false;
       render();
     }, 4000);
   }
@@ -1921,7 +1924,9 @@ export function startApp(root: HTMLElement): void {
              <div class="info-name"><span class="num">${c.number}</span>${esc(c.name)}${isFav(c) ? `<span class="fav">${ICONS.star}</span>` : ''}</div>
              <div class="muted">${esc(c.group)} · Programminfos folgen mit EPG</div>
            </div>
-           <div class="overlay-side"><div class="clock">${clock()}</div><div class="muted">▲▼ Kanal · OK Info · Zurück</div></div>
+           <div class="overlay-side"><div class="clock">${clock()}</div>
+             <span class="row-btn fs-fav${s.fsFav ? ' focused' : ''}" data-fsfav="1">${isFav(c) ? '★ Favorit' : '☆ Favorit'}</span>
+             <div class="muted">▲▼ Kanal · → OK / OK lang: Favorit · Zurück</div></div>
          </div>`
       : '';
   }
@@ -2251,12 +2256,25 @@ export function startApp(root: HTMLElement): void {
     if (a === 'up' || a === 'chUp') zap(-1);
     else if (a === 'down' || a === 'chDown') zap(1);
     else if (a === 'ok') {
-      if (s.overlay) {
+      if (s.overlay && s.fsFav) {
+        toggleFavorite(currentPlaying());
+        showOverlay();
+      } else if (s.overlay) {
         s.overlay = false;
+        s.fsFav = false;
         clearTimeout(overlayTimer);
       } else showOverlay();
-    } else if (a === 'left' || a === 'right') showOverlay();
-    else if (a === 'red') toggleFavorite(currentPlaying());
+    } else if (a === 'right') {
+      // → in the info bar: favourite button (works on remotes without a red key)
+      if (s.overlay) s.fsFav = true;
+      showOverlay();
+    } else if (a === 'left') {
+      s.fsFav = false;
+      showOverlay();
+    } else if (a === 'red') {
+      toggleFavorite(currentPlaying());
+      showOverlay();
+    }
     else if (a === 'ff' && player.toggleTranscode) {
       // Manual fallback when the TV does not report missing sound by itself.
       if (!paired()) toast('Ton-Umwandlung braucht die Verbindung zu Home Assistant');
@@ -2595,7 +2613,16 @@ export function startApp(root: HTMLElement): void {
 
   /** Long OK press = the red button: favourite / watched, depending on where the focus is. */
   function longPress(): void {
-    if (s.modal || s.screen !== 'main' || s.fullscreen) return;
+    if (s.modal || s.screen !== 'main') return;
+    if (s.fullscreen) {
+      // long OK while watching live TV: favourite on/off
+      if (!s.vod) {
+        toggleFavorite(currentPlaying());
+        showOverlay();
+        render();
+      }
+      return;
+    }
     if (s.section === 'live' && s.zone === 'channels') toggleFavorite(focusedChannel());
     else if (s.section === 'live' && s.zone === 'groups') {
       const g = s.groups[s.groupIndex];
@@ -2825,6 +2852,13 @@ export function startApp(root: HTMLElement): void {
   });
   // click on the timeline jumps there
   overlayEl.addEventListener('click', (e) => {
+    if ((e.target as HTMLElement).closest('[data-fsfav]') && !s.vod) {
+      e.stopPropagation();
+      toggleFavorite(currentPlaying());
+      showOverlay();
+      render();
+      return;
+    }
     const bar = (e.target as HTMLElement).closest('.vod-bar') as HTMLElement | null;
     if (!bar || !s.vod) return;
     e.stopPropagation();

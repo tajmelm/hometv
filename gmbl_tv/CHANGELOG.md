@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.9.1
+- Live TV im Vollbild: Sender als Favorit setzen oder entfernen – → und OK auf „☆ Favorit“ in der Infoleiste, OK lang halten, Rot bzw. ☰ am Fire TV, oder am iPad den Knopf antippen.
+
 ## 0.9.0
 - Favoriten sortieren: in der Gruppe „Favoriten“ auf einem Sender → und OK (oder ☰) → „Verschieben“, dann mit ▲▼ an die gewünschte Stelle, OK = fertig. Am iPad/Handy mit den Knöpfen ▲ ▼ ✓ in der Zeile. Die Reihenfolge gleicht sich über Home Assistant auf alle Geräte ab.
 
