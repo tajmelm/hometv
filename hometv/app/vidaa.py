@@ -195,7 +195,8 @@ class Vidaa:
         url = self.app_url()
         if not url:
             raise ValueError("IP-Adresse von Home Assistant unbekannt – in der Add-on-Konfiguration „ha_ip“ eintragen.")
-        icon = url.rstrip("/") + "/icon-300.png"
+        # Own file name: the TV caches tile icons by address, so a new icon needs a new address.
+        icon = url.rstrip("/") + "/hometv-icon-300.png"
         self._claim(ip)
         try:
             self._use(ip)

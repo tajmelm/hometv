@@ -1,5 +1,8 @@
 # Änderungen
 
+## 1.0.2
+- Hisense: Die App-Kachel bekommt das HomeTV-Icon unter neuer Adresse, weil der TV das alte Bild zwischengespeichert hatte. Im Panel einmal „HomeTV installieren“.
+
 ## 1.0.1
 - Konfiguration mit verständlichen Feldern (Deutsch/Englisch): „IP-Adresse von Home Assistant“ und „Name des Servers“.
 - Panel zeigt einen Hinweis, wenn die HA-IP nicht erkannt wurde, und die verwendete Adresse oben in der Statuszeile.
