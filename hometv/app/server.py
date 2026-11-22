@@ -45,7 +45,7 @@ from android import Android
 from vidaa import Vidaa
 from transcode import Transcoder
 
-VERSION = "0.10.1"
+VERSION = "1.0.0"
 SYNC_KINDS = ("favorites", "watchlist", "progress")
 DAY_MS = 24 * 3600 * 1000
 TOMBSTONE_TTL_MS = 30 * DAY_MS  # "removed from favourites" markers
@@ -63,14 +63,14 @@ WWW_DIR = os.path.join(APP_DIR, "www")
 PANEL_FILE = os.path.join(APP_DIR, "panel.html")
 APK_DIR = os.path.join(APP_DIR, "apk")
 TIZEN_DIR = os.path.join(APP_DIR, "tizen")
-DATA_DIR = os.environ.get("GMBL_DATA", "/data")
-DB_FILE = os.path.join(DATA_DIR, "gmbl.json")
+DATA_DIR = os.environ.get("HOMETV_DATA", "/data")
+DB_FILE = os.path.join(DATA_DIR, "hometv.json")
 CACHE_DIR = os.path.join(DATA_DIR, "cache")
 OPTIONS_FILE = os.path.join(DATA_DIR, "options.json")
-TV_PORT = int(os.environ.get("GMBL_TV_PORT", "8765"))
-ADMIN_PORT = int(os.environ.get("GMBL_ADMIN_PORT", "8099"))
+TV_PORT = int(os.environ.get("HOMETV_TV_PORT", "8765"))
+ADMIN_PORT = int(os.environ.get("HOMETV_ADMIN_PORT", "8099"))
 # Home Assistant's ingress proxy. Everything else is refused on the admin port.
-ADMIN_ALLOW = [a.strip() for a in os.environ.get("GMBL_ADMIN_ALLOW", "172.30.32.2").split(",") if a.strip()]
+ADMIN_ALLOW = [a.strip() for a in os.environ.get("HOMETV_ADMIN_ALLOW", "172.30.32.2").split(",") if a.strip()]
 PAIR_TTL = 15 * 60
 MAX_BODY = 256 * 1024
 
@@ -119,7 +119,7 @@ class Store:
         except FileNotFoundError:
             pass
         except ValueError:
-            log("WARN: gmbl.json unreadable – starting empty (old file kept as .broken)")
+            log("WARN: hometv.json unreadable – starting empty (old file kept as .broken)")
             os.replace(self.path, self.path + ".broken")
 
     def save(self):
@@ -322,7 +322,7 @@ class Store:
             return {k: dict(v) for k, v in self.data["sync"].items()}
 
     def _housekeeping(self):
-        """Keeps gmbl.json small: drop old removal markers, slim down finished items, forget stale ones."""
+        """Keeps hometv.json small: drop old removal markers, slim down finished items, forget stale ones."""
         now = now_ms()
         sync = self.data["sync"]
         for kind in ("favorites", "watchlist"):
@@ -648,7 +648,7 @@ TRANSCODER = None  # live sound conversion, set in main()
 
 
 class BaseHandler(BaseHTTPRequestHandler):
-    server_version = "GMBL-Sync/" + VERSION
+    server_version = "HomeTV-Sync/" + VERSION
     cors = False
 
     def log_message(self, fmt, *args):  # quieter than the default access log
@@ -752,7 +752,7 @@ def build_wgt():
             with open(os.path.join(TIZEN_DIR, name), "rb") as f:
                 data = f.read()
             if name == "index.html" and url:
-                data = data.replace(b"__GMBL_SERVER__", url.encode())
+                data = data.replace(b"__HOMETV_SERVER__", url.encode())
             z.writestr(name, data)
     return buf.getvalue()
 
@@ -883,17 +883,17 @@ class TvHandler(BaseHandler):
         url = urllib.parse.urlparse(self.path)
         path = url.path
 
-        if path == "/gmbltv.wgt" and method == "GET":
+        if path == "/hometv.wgt" and method == "GET":
             # Samsung Tizen package (unsigned – the installer tool signs it for the TV),
             # with this add-on's address filled in.
             return self.send_wgt()
 
-        if path == "/gmbltv.apk" and method == "GET":
-            # Sideload by hand (e.g. app "Downloader" on Fire TV): http://<HA-IP>:8765/gmbltv.apk
-            return self.send_file(os.path.join(APK_DIR, "gmbltv.apk"))
+        if path == "/hometv.apk" and method == "GET":
+            # Sideload by hand (e.g. app "Downloader" on Fire TV): http://<HA-IP>:8765/hometv.apk
+            return self.send_file(os.path.join(APK_DIR, "hometv.apk"))
 
         if path == "/api/v1/hello" and method == "GET":
-            return self.send_json(200, {"app": "gmbl-tv-sync", "version": VERSION, "name": server_name(),
+            return self.send_json(200, {"app": "hometv-sync", "version": VERSION, "name": server_name(),
                                         "apk": ANDROID.apk_version() if ANDROID else ""})
 
         if path == "/api/v1/android/update" and method == "POST":
@@ -1014,7 +1014,7 @@ class AdminHandler(BaseHandler):
             return self.send_file(PANEL_FILE)
         if method == "GET" and path == "/logo.png":
             return self.send_file(os.path.join(WWW_DIR, "icon-192.png"))
-        if method == "GET" and path == "/gmbltv.wgt":
+        if method == "GET" and path == "/hometv.wgt":
             return self.send_wgt()
         if path == "/api/android":
             if method == "POST":
@@ -1089,28 +1089,25 @@ class AdminHandler(BaseHandler):
 # --------------------------------------------------------------------------- main
 
 
-def export_for_rename():
-    """One-time hand-over to the renamed add-on: copy everything it needs to /share."""
-    target = "/share/hometv-migration"
-    if not os.path.isdir("/share"):
+def import_after_rename():
+    """First start after the rename: take over the data the old add-on left in /share."""
+    source = "/share/hometv-migration"
+    if os.path.exists(DB_FILE) or not os.path.isfile(os.path.join(source, "store.json")):
         return
     try:
-        if os.path.isdir(target):
-            shutil.rmtree(target)
-        os.makedirs(target)
-        if os.path.isfile(DB_FILE):
-            shutil.copy2(DB_FILE, os.path.join(target, "store.json"))
+        shutil.copy2(os.path.join(source, "store.json"), DB_FILE)
         for sub_dir in ("vidaa", "android"):
-            src = os.path.join(DATA_DIR, sub_dir)
-            if os.path.isdir(src):
-                shutil.copytree(src, os.path.join(target, sub_dir))
-        log("Daten für HomeTV nach %s exportiert" % target)
+            src = os.path.join(source, sub_dir)
+            if os.path.isdir(src) and not os.path.exists(os.path.join(DATA_DIR, sub_dir)):
+                shutil.copytree(src, os.path.join(DATA_DIR, sub_dir))
+        os.rename(source, source + "-done")
+        log("Playlists, Geräte und Sync aus der vorherigen Installation übernommen")
     except OSError as e:
-        log("WARN: Export für HomeTV fehlgeschlagen: %s" % e)
+        log("WARN: Übernahme der alten Daten fehlgeschlagen: %s" % e)
 
 
 def main():
-    export_for_rename()
+    import_after_rename()
     global STORE
     global VIDAA
     STORE = Store(DB_FILE)

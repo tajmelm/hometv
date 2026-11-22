@@ -61,7 +61,7 @@ function fetchWithTimeout(url: string, init: RequestInit, ms: number): Promise<R
 export function probe(base: string, ms = 1500): Promise<boolean> {
   return fetchWithTimeout(base + '/api/v1/hello', {}, ms)
     .then((r) => (r.ok ? r.json() : null))
-    .then((j) => !!j && j.app === 'gmbl-tv-sync')
+    .then((j) => !!j && j.app === 'hometv-sync')
     .catch(() => false);
 }
 
@@ -69,7 +69,7 @@ export function probe(base: string, ms = 1500): Promise<boolean> {
 export function serverHello(base: string, ms = 4000): Promise<{ version: string; apk: string } | null> {
   return fetchWithTimeout(base + '/api/v1/hello', {}, ms)
     .then((r) => (r.ok ? r.json() : null))
-    .then((j) => (j && j.app === 'gmbl-tv-sync' ? { version: String(j.version || ''), apk: String(j.apk || '') } : null))
+    .then((j) => (j && j.app === 'hometv-sync' ? { version: String(j.version || ''), apk: String(j.apk || '') } : null))
     .catch(() => null);
 }
 
@@ -77,7 +77,7 @@ export function serverHello(base: string, ms = 4000): Promise<{ version: string;
 export function serverVersion(base: string, ms = 3000): Promise<string> {
   return fetchWithTimeout(base + '/api/v1/hello', {}, ms)
     .then((r) => (r.ok ? r.json() : null))
-    .then((j) => (j && j.app === 'gmbl-tv-sync' ? String(j.version || '') : ''))
+    .then((j) => (j && j.app === 'hometv-sync' ? String(j.version || '') : ''))
     .catch(() => '');
 }
 

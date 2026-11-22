@@ -39,7 +39,7 @@ export interface SyncState {
 
 export type Kind = keyof SyncState;
 const KINDS: Kind[] = ['favorites', 'watchlist', 'progress'];
-const KEY = 'gmbl-tv:sync:v1';
+const KEY = 'hometv:sync:v1';
 /** From this share of the runtime on, an item counts as watched. */
 export const WATCHED_AT = 0.9;
 

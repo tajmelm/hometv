@@ -63,7 +63,7 @@ Die TV-Verbindung stammt aus dem Projekt Sidee (MIT-Lizenz, `app/sidee/LICENSE`)
 4. Die App startet sofort, zeigt einen Kopplungscode – wie gewohnt im Panel bestätigen.
 
 Updates: Bringt ein Add-on-Update eine neue App-Version mit, zeigt das Panel **Aktualisieren**.
-Ohne ADB geht es auch von Hand: am Gerät `http://<HA-IP>:8765/gmbltv.apk` laden
+Ohne ADB geht es auch von Hand: am Gerät `http://<HA-IP>:8765/hometv.apk` laden
 (z. B. mit der App „Downloader“) und installieren.
 
 ## Samsung TV (Tizen)
@@ -72,7 +72,7 @@ Samsung lässt nur signierte Apps zu; das Signieren übernimmt das kostenlose PC
 **Apps2Samsung** (früher Jellyfin2Samsung, auf GitHub).
 
 1. Panel → **Samsung TV (Tizen)** → **HomeTV.wgt herunterladen** (die Adresse dieses Add-ons ist darin
-   schon eingetragen). Im Heimnetz geht auch direkt `http://<HA-IP>:8765/gmbltv.wgt`.
+   schon eingetragen). Im Heimnetz geht auch direkt `http://<HA-IP>:8765/hometv.wgt`.
 2. Am TV: Apps öffnen, **1 2 3 4 5** auf der Fernbedienung → Entwicklermodus **Ein**, Host-IP = IP des PCs,
    TV neu starten.
 3. Apps2Samsung starten, TV wählen, **eigene .wgt-Datei** → HomeTV.wgt, installieren (beim ersten Mal
@@ -96,7 +96,7 @@ Das Panel zeigt oben, wie viel gerade gespeichert ist.
 
 ## Daten
 
-Alles liegt in `/data/gmbl.json` im Add-on und ist damit Teil der normalen HA-Backups.
+Alles liegt in `/data/hometv.json` im Add-on und ist damit Teil der normalen HA-Backups.
 Die Datei räumt sich selbst auf (fertig Gesehenes wird verkleinert, ein halbes Jahr unberührte
 angefangene Titel fallen aus „Weiterschauen“) und bleibt so auch nach Jahren klein.
 Passwörter der Playlists werden im Panel nie wieder angezeigt.

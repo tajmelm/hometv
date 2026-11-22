@@ -1,6 +1,6 @@
 name: HomeTV
-version: "0.10.1"
-slug: gmbl_tv
+version: "1.0.0"
+slug: hometv
 description: Playlists, Geräte und Sync für HomeTV – nur im Heimnetz
 arch:
   - amd64
@@ -20,7 +20,7 @@ ports_description:
   8765/tcp: Schnittstelle für die HomeTV-Apps
 # liest die eigene IP-Adresse (Adresse, die beim Hisense-TV hinterlegt wird)
 hassio_api: true
-# Übergabe der Daten an das umbenannte Add-on „hometv“
+# Übernahme der Daten aus der vorherigen Installation
 map:
   - type: share
     read_only: false

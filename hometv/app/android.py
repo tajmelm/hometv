@@ -13,7 +13,7 @@ import subprocess
 import threading
 import time
 
-PACKAGE = "at.gmbl.tv"
+PACKAGE = "at.hometv.app"
 ACTIVITY = PACKAGE + "/.MainActivity"
 ADB_PORT = 5555
 
@@ -35,7 +35,7 @@ class Android:
         self.root = os.path.join(data_dir, "android")
         os.makedirs(self.root, exist_ok=True)
         self.db = os.path.join(self.root, "devices.json")
-        self.apk = os.path.join(apk_dir, "gmbltv.apk")
+        self.apk = os.path.join(apk_dir, "hometv.apk")
         self.version_file = os.path.join(apk_dir, "version.txt")
         self.log = log
         self.app_url = app_url

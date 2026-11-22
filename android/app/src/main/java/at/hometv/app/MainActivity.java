@@ -1,4 +1,4 @@
-package at.gmbl.tv;
+package at.hometv.app;
 
 import android.app.Activity;
 import android.content.Intent;
@@ -43,10 +43,10 @@ import java.util.Collections;
  * The add-on hands over its address when it installs the app (intent extra "server");
  * otherwise a small setup screen asks for the Home Assistant IP.
  *
- * window.GmblAndroid gives the web app: getIp(), getModel(), getMac(), exit().
+ * window.HomeTVAndroid gives the web app: getIp(), getModel(), getMac(), exit().
  */
 public class MainActivity extends Activity {
-    private static final String PREFS = "gmbl";
+    private static final String PREFS = "hometv";
     private static final String KEY_SERVER = "server";
     private static final String DEFAULT_HOST = "10.0.11.253";
     private static final int PORT = 8765;
@@ -126,8 +126,8 @@ public class MainActivity extends Activity {
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
         s.setLoadWithOverviewMode(true);
         s.setUseWideViewPort(true);
-        s.setUserAgentString(s.getUserAgentString() + " GMBLAndroid/" + versionName());
-        web.addJavascriptInterface(new Bridge(), "GmblAndroid");
+        s.setUserAgentString(s.getUserAgentString() + " HomeTVAndroid/" + versionName());
+        web.addJavascriptInterface(new Bridge(), "HomeTVAndroid");
         web.setWebChromeClient(new WebChromeClient() {
             @Override
             public Bitmap getDefaultVideoPoster() {

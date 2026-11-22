@@ -15,7 +15,7 @@ import subprocess
 import threading
 import time
 
-ROOT = "/tmp/gmbl-tc"
+ROOT = "/tmp/hometv-tc"
 IDLE_SECONDS = 40  # no segment request for this long -> stop ffmpeg
 MAX_SESSIONS = 3  # e.g. one per TV; the oldest is stopped first
 READY_TIMEOUT = 20  # seconds until the first playlist must exist

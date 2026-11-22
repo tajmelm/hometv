@@ -217,7 +217,7 @@
         <div class="sub">Einmalige Installation vom PC aus – danach kommt die Oberfläche (und jedes Update) von diesem Add-on.</div>
       </div>
     </div>
-    <div class="row"><a class="primary" href="gmbltv.wgt" download="HomeTV.wgt" style="text-decoration:none;padding:10px 18px;border-radius:10px;background:var(--accent-fill);color:#fff;font-weight:600">HomeTV.wgt herunterladen</a></div>
+    <div class="row"><a class="primary" href="hometv.wgt" download="HomeTV.wgt" style="text-decoration:none;padding:10px 18px;border-radius:10px;background:var(--accent-fill);color:#fff;font-weight:600">HomeTV.wgt herunterladen</a></div>
     <ol class="sub" style="margin:0;padding-left:18px;line-height:1.6">
       <li>Am TV: Apps öffnen, auf der Fernbedienung <b>1 2 3 4 5</b> drücken → Entwicklermodus <b>Ein</b>, als Host-IP die IP des PCs eintragen, TV neu starten.</li>
       <li>Am PC das kostenlose Programm <b>Apps2Samsung</b> (früher Jellyfin2Samsung) von GitHub laden und starten.</li>
@@ -615,7 +615,7 @@
   loadVidaa();
 
   // ---- collapsible cards (remembered per browser); installers start closed
-  var FOLD_KEY = 'gmbl.panel.folded';
+  var FOLD_KEY = 'hometv.panel.folded';
   var folded = {};
   try { folded = JSON.parse(localStorage.getItem(FOLD_KEY) || '{}') || {}; } catch (e) { folded = {}; }
   var FOLD_DEFAULT = { 'inst-title': true, 'and-title': true, 'tz-title': true };
@@ -646,7 +646,7 @@
     if (!st) return;
     $('and-sub').textContent = st.apk ? 'Installiert und aktualisiert HomeTV ' + st.apk + ' über ADB – direkt aus Home Assistant.'
       : 'Die Android-App ist in dieser Add-on-Version noch nicht enthalten.';
-    $('and-apk-url').textContent = st.appUrl ? st.appUrl + 'gmbltv.apk' : '';
+    $('and-apk-url').textContent = st.appUrl ? st.appUrl + 'hometv.apk' : '';
     $('and-devs').innerHTML = st.devices.map(function (d) {
       var old = st.apk && d.version && d.version !== st.apk;
       return '<div class="item"><div class="item-head"><span class="badge">Android</span><span class="name">' + esc(d.model || d.ip) + '</span>' +

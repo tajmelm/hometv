@@ -1,5 +1,5 @@
 export type ThemeMode = 'light' | 'dark' | 'glass';
-export type Accent = 'gmbl' | 'blue' | 'red' | 'green' | 'yellow' | 'orange';
+export type Accent = 'hometv' | 'blue' | 'red' | 'green' | 'yellow' | 'orange';
 
 export const MODES: { id: ThemeMode; label: string }[] = [
   { id: 'light', label: 'Hell' },
@@ -24,7 +24,7 @@ export const LOGO_GRADIENT = 'linear-gradient(100deg, #12b8ff 0%, #3f6bff 45%, #
 
 export const ACCENTS: AccentDef[] = [
   {
-    id: 'gmbl',
+    id: 'hometv',
     label: 'HomeTV',
     color: '#5a6cff',
     onAccent: '#FFFFFF',

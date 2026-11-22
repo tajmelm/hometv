@@ -1,10 +1,14 @@
 # Änderungen
 
+## 1.0.0
+- Alles heißt jetzt HomeTV: Add-on (`hometv`), Android-/Fire-TV-App (`at.hometv.app`), Samsung- und Hisense-App. Beim ersten Start übernimmt das Add-on Playlists, Geräte, Favoriten, Fortschritt, Hisense-Kopplungen und die ADB-Freigaben der vorherigen Installation.
+- Die Apps auf den Geräten einmal neu installieren (Panel) und neu koppeln.
+
 ## 0.10.0
-- GMBL TV heißt jetzt **HomeTV** – neuer Name und neues App-Icon auf allen Geräten (TV-Oberfläche, Panel, Android/Fire TV, Samsung, Hisense). Die Hisense- und Android-App zeigen Name und Icon nach „Neu installieren“ im Panel.
+- Neuer Name und neues App-Icon auf allen Geräten (TV-Oberfläche, Panel, Android/Fire TV, Samsung, Hisense). Die Hisense- und Android-App zeigen Name und Icon nach „Neu installieren“ im Panel.
 
 ## 0.9.2
-- Samsung TV (Tizen): Panel → „Samsung TV (Tizen)“ → GMBL-TV.wgt herunterladen und einmalig mit Apps2Samsung vom PC installieren. Die App lädt ihre Oberfläche vom Add-on und folgt damit jedem Update ohne Neuinstallation.
+- Samsung TV (Tizen): Panel → „Samsung TV (Tizen)“ → HomeTV.wgt herunterladen und einmalig mit Apps2Samsung vom PC installieren. Die App lädt ihre Oberfläche vom Add-on und folgt damit jedem Update ohne Neuinstallation.
 
 ## 0.9.1
 - Live TV im Vollbild: Sender als Favorit setzen oder entfernen – → und OK auf „☆ Favorit“ in der Infoleiste, OK lang halten, Rot bzw. ☰ am Fire TV, oder am iPad den Knopf antippen.
@@ -24,7 +28,7 @@
 
 ## 0.8.6
 - Serien: OK auf einer Staffel öffnet ein Menü – ganze Staffel gesehen / ungesehen, „Staffel 1 bis X gesehen“. Bei einer Folge (→ dann OK, oder ☰/Rot): „Diese Folge gesehen“ oder „Bis hier alles gesehen“.
-- iPad/iPhone/Browser: GMBL TV läuft direkt unter http://<HA-IP>:8765 (Safari → Teilen → „Zum Home-Bildschirm“ für eine eigene App-Kachel). Live-Sender laufen dort jetzt auch (HLS statt MPEG-TS).
+- iPad/iPhone/Browser: HomeTV läuft direkt unter http://<HA-IP>:8765 (Safari → Teilen → „Zum Home-Bildschirm“ für eine eigene App-Kachel). Live-Sender laufen dort jetzt auch (HLS statt MPEG-TS).
 
 ## 0.8.5
 - Panel → Geräte: Playlist-Zuordnung ist gesperrt, bis man „Playlists bearbeiten“ tippt (kein versehentliches Umschalten mehr).
@@ -33,7 +37,7 @@
 - Android/Fire TV: Vorschaufenster zeigt jetzt das Bild (war schwarz mit Ton).
 
 ## 0.8.3
-- TVs, die GMBL TV vom Add-on laden (Hisense, Android, Fire TV), laden nach einem Add-on-Update von selbst neu – sobald gerade nichts im Vollbild läuft. Die Version unten in den Einstellungen entspricht jetzt der Add-on-Version.
+- TVs, die HomeTV vom Add-on laden (Hisense, Android, Fire TV), laden nach einem Add-on-Update von selbst neu – sobald gerade nichts im Vollbild läuft. Die Version unten in den Einstellungen entspricht jetzt der Add-on-Version.
 
 ## 0.8.2
 - Android/Fire TV: Live-Sender laufen als HLS (m3u8) statt MPEG-TS, das die Android-WebView nicht abspielen kann.
@@ -45,10 +49,10 @@
 ## 0.8.0
 - Android TV / Fire TV / Android: neue App (ab Fire OS 5), wird im Panel per IP über ADB installiert, aktualisiert und gestartet. Die App lädt ihre Oberfläche vom Add-on, kennt die HA-Adresse automatisch und koppelt sich wie gewohnt per Code.
 - Fire-TV-Fernbedienung: Zurück funktioniert, Menü-Taste (☰) = Favorit.
-- APK zum manuellen Laden: http://<HA-IP>:8765/gmbltv.apk (z. B. mit der App „Downloader“).
+- APK zum manuellen Laden: http://<HA-IP>:8765/hometv.apk (z. B. mit der App „Downloader“).
 
 ## 0.7.0
-- Hisense/VIDAA direkt aus Home Assistant: im Panel TV-IP eintragen, PIN vom TV bestätigen – das Add-on installiert GMBL TV ins Home-Menü. Kein PC, kein Sidee, kein DNS-Umstellen mehr. Kopplungen bleiben gespeichert, neu installieren mit einem Klick.
+- Hisense/VIDAA direkt aus Home Assistant: im Panel TV-IP eintragen, PIN vom TV bestätigen – das Add-on installiert HomeTV ins Home-Menü. Kein PC, kein Sidee, kein DNS-Umstellen mehr. Kopplungen bleiben gespeichert, neu installieren mit einem Klick.
 - Alter DNS-Installer (Ports 53/80/443, Option dns_upstream) entfernt.
 
 ## 0.6.0
@@ -85,7 +89,7 @@
 - Hisense-Installer funktioniert auch, wenn Port 443 belegt ist (z. B. Tailscale Funnel): Installationsseite auf einem anderen Port, das Panel zeigt die genaue Adresse.
 
 ## 0.5.0
-- Hisense-Installer im Add-on: GMBL TV als eigene App auf VIDAA installieren, ohne fremde Server (Installationsmodus im Panel, 30 Minuten).
+- Hisense-Installer im Add-on: HomeTV als eigene App auf VIDAA installieren, ohne fremde Server (Installationsmodus im Panel, 30 Minuten).
 
 ## 0.4.4
 - Tastentest in den Einstellungen der App.
@@ -103,4 +107,4 @@
 - Film-Player mit Zeitleiste und Buttons, Spulen 30 s (halten = schneller), globale Suche, Favorit- und Gesehen-Buttons.
 
 ## 0.3.x
-- Filme und Serien, Weiterschauen, Favoriten, Merkliste, Sync zwischen allen TVs, Logo und GMBL-Farben.
+- Filme und Serien, Weiterschauen, Favoriten, Merkliste, Sync zwischen allen TVs, Logo und HomeTV-Farben.

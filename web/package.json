@@ -1,5 +1,5 @@
 {
-  "name": "gmbl-tv-web",
+  "name": "hometv-web",
   "private": true,
   "version": "0.1.0",
   "type": "module",
@@ -7,7 +7,7 @@
     "dev": "vite --host",
     "build": "tsc --noEmit && vite build",
     "build:single": "tsc --noEmit && vite build --mode single",
-    "build:addon": "npm run build && node -e \"const fs=require('fs');const t='../gmbl_tv/app/www';fs.rmSync(t,{recursive:true,force:true});fs.cpSync('dist',t,{recursive:true});console.log('Web-App nach '+t+' kopiert')\"",
+    "build:addon": "npm run build && node -e \"const fs=require('fs');const t='../hometv/app/www';fs.rmSync(t,{recursive:true,force:true});fs.cpSync('dist',t,{recursive:true});console.log('Web-App nach '+t+' kopiert')\"",
     "test": "node --experimental-strip-types --no-warnings test/m3u.test.ts"
   },
   "dependencies": {

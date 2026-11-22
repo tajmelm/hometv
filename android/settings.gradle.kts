@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "GMBL TV"
+rootProject.name = "HomeTV"
 include(":app")

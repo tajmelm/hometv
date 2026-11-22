@@ -1597,7 +1597,7 @@ export function startApp(root: HTMLElement): void {
   // ---------- settings model ----------
   /** Version of the installed Android/Fire TV app (from its user agent), '' elsewhere. */
   function androidAppVersion(): string {
-    const m = /GMBLAndroid\/([\d.]+)/.exec(navigator.userAgent);
+    const m = /HomeTVAndroid\/([\d.]+)/.exec(navigator.userAgent);
     return m ? m[1] : '';
   }
 
@@ -2876,14 +2876,14 @@ export function startApp(root: HTMLElement): void {
   let lastBackKeyAt = 0;
   let leaving = false;
   try {
-    history.pushState({ gmbl: 1 }, '');
+    history.pushState({ hometv: 1 }, '');
   } catch (e) {
     /* not supported */
   }
   window.addEventListener('popstate', () => {
     if (leaving) return;
     try {
-      history.pushState({ gmbl: 1 }, '');
+      history.pushState({ hometv: 1 }, '');
     } catch (e) {
       /* ignore */
     }
@@ -2921,8 +2921,8 @@ export function startApp(root: HTMLElement): void {
       if (!v || v === APP_VERSION || s.fullscreen || s.vod) return;
       // At most one reload per add-on version, so a version mismatch can never loop.
       try {
-        if (localStorage.getItem('gmbl.reloadedFor') === v) return;
-        localStorage.setItem('gmbl.reloadedFor', v);
+        if (localStorage.getItem('hometv.reloadedFor') === v) return;
+        localStorage.setItem('hometv.reloadedFor', v);
       } catch (e) {
         return;
       }

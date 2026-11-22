@@ -2,7 +2,7 @@
 # Fallback build for the add-on web app without npm packages (no vite):
 # TypeScript (tsc) lowers the code to ES2015, bun bundles it into one file.
 # hls.js comes from the CDN in index.html (window.Hls), the logo is inlined.
-# Usage: ./build-addon.sh   -> writes ../gmbl_tv/app/www/main.js and main.css
+# Usage: ./build-addon.sh   -> writes ../hometv/app/www/main.js and main.css
 set -euo pipefail
 cd "$(dirname "$0")"
 TMP=$(mktemp -d)
@@ -34,6 +34,6 @@ cat > "$TMP/tsconfig.json" <<'EOF'
 }
 EOF
 (cd "$TMP" && tsc -p tsconfig.json)
-bun build "$TMP/js/main.js" --outfile ../gmbl_tv/app/www/main.js --minify --target browser --format iife >/dev/null
-cp src/styles.css ../gmbl_tv/app/www/main.css
-echo "Web-App nach ../gmbl_tv/app/www gebaut"
+bun build "$TMP/js/main.js" --outfile ../hometv/app/www/main.js --minify --target browser --format iife >/dev/null
+cp src/styles.css ../hometv/app/www/main.css
+echo "Web-App nach ../hometv/app/www gebaut"

@@ -18,7 +18,7 @@ import time
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "sidee"))
 
-APP_ID = "gmbltv"
+APP_ID = "hometv"
 APP_NAME = "HomeTV"
 
 
@@ -38,12 +38,12 @@ def _paho_v1_callbacks():
     except ImportError:
         return
     api = getattr(mqtt, "CallbackAPIVersion", None)
-    if api is None or getattr(mqtt.Client, "_gmbl_v1", False):
+    if api is None or getattr(mqtt.Client, "_hometv_v1", False):
         return
     base = mqtt.Client
 
     class Client(base):
-        _gmbl_v1 = True
+        _hometv_v1 = True
 
         def __init__(self, *args, **kwargs):
             if not args or not isinstance(args[0], api):

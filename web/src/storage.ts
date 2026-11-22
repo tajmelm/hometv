@@ -28,12 +28,12 @@ export interface Persisted {
   standalone?: boolean;
 }
 
-const KEY = 'gmbl-tv:v1';
-const CHANNELS_KEY = 'gmbl-tv:channels:v1';
+const KEY = 'hometv:v1';
+const CHANNELS_KEY = 'hometv:channels:v1';
 
 export const DEFAULTS: Persisted = {
   mode: 'glass',
-  accent: 'gmbl',
+  accent: 'hometv',
   uiScale: 1.15,
 };
 
@@ -58,7 +58,7 @@ export function save(p: Persisted): void {
  * Channel cache: IndexedDB holds far more than localStorage (~5 MB), so even big
  * playlists show up instantly on the next start. localStorage stays as fallback.
  */
-const DB_NAME = 'gmbl-tv';
+const DB_NAME = 'hometv';
 const STORE = 'cache';
 
 function openDb(): Promise<IDBDatabase> {

@@ -1,5 +1,5 @@
 # Builds the Android / Fire TV app and puts the APK into the Home Assistant add-on,
-# which installs it on the TVs over ADB (gmbl_tv/app/apk/gmbltv.apk).
+# which installs it on the TVs over ADB (hometv/app/apk/hometv.apk).
 name: Android APK
 
 on:
@@ -34,19 +34,19 @@ jobs:
 
       - name: Build APK
         env:
-          GMBL_VERSION_CODE: ${{ github.run_number }}
+          HOMETV_VERSION_CODE: ${{ github.run_number }}
         run: |
           set -o pipefail
           gradle -p android :app:assembleRelease --no-daemon --stacktrace 2>&1 | tee build.log
 
       - name: Put APK into the add-on
         run: |
-          mkdir -p gmbl_tv/app/apk
-          cp android/app/build/outputs/apk/release/app-release.apk gmbl_tv/app/apk/gmbltv.apk
-          echo "1.0.${{ github.run_number }}" > gmbl_tv/app/apk/version.txt
+          mkdir -p hometv/app/apk
+          cp android/app/build/outputs/apk/release/app-release.apk hometv/app/apk/hometv.apk
+          echo "1.0.${{ github.run_number }}" > hometv/app/apk/version.txt
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add gmbl_tv/app/apk
+          git add hometv/app/apk
           git commit -m "Android APK 1.0.${{ github.run_number }} [skip ci]" || exit 0
           for i in 1 2 3; do git pull --rebase origin main && git push origin HEAD:main && break; sleep 5; done
 

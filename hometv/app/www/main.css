@@ -1,4 +1,4 @@
-/* GMBL TV – all sizes in rem; 1rem = 16px on a 1920×1080 screen and scales with it. */
+/* HomeTV – all sizes in rem; 1rem = 16px on a 1920×1080 screen and scales with it. */
 * {
   box-sizing: border-box;
   margin: 0;
@@ -16,7 +16,7 @@ html {
 
 /* ---------- themes ---------- */
 :root {
-  /* defaults = GMBL logo theme, overwritten by applyTheme() */
+  /* defaults = HomeTV logo theme, overwritten by applyTheme() */
   --accent: #5a6cff;
   --accent-rgb: 90, 108, 255;
   --on-accent: #fff;
@@ -1114,23 +1114,23 @@ img.brand-mark {
   animation: spin 1s linear infinite;
 }
 
-/* ---------- GMBL logo theme extras ---------- */
-[data-accent='gmbl'] .pair-code {
+/* ---------- HomeTV logo theme extras ---------- */
+[data-accent='hometv'] .pair-code {
   background: var(--accent-fill);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
 }
-[data-accent='gmbl'] .row.focused,
-[data-accent='gmbl'] .cbtn.focused,
-[data-accent='gmbl'] .chip.focused,
-[data-accent='gmbl'] .nav-item.focused {
+[data-accent='hometv'] .row.focused,
+[data-accent='hometv'] .cbtn.focused,
+[data-accent='hometv'] .chip.focused,
+[data-accent='hometv'] .nav-item.focused {
   box-shadow: 0 0.35rem 1.4rem rgba(var(--glow1-rgb), 0.28), 0 0.35rem 1.4rem rgba(var(--glow2-rgb), 0.22);
 }
-[data-accent='gmbl'] .card.focused .poster {
+[data-accent='hometv'] .card.focused .poster {
   box-shadow: 0 0 0 0.22rem rgba(var(--glow1-rgb), 0.9), 0 0.8rem 2.2rem rgba(var(--glow2-rgb), 0.4);
 }
-[data-mode='glass'][data-accent='gmbl'] .panel {
+[data-mode='glass'][data-accent='hometv'] .panel {
   border-color: rgba(140, 150, 255, 0.18);
 }
 

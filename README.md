@@ -6,10 +6,10 @@ den großen TV-Playern kennt, eigenes Design, und dazu Sync im Heimnetz.
 ## Aufbau des Projekts
 
 ```
-gmbl-tv/
+hometv/
 ├── web/        Web-Kern (TypeScript): Oberfläche, Themes, Playlists, Player-Schnittstelle
 ├── android/    Android-TV-/Fire-TV-Hülle (folgt): WebView + nativer ExoPlayer
-└── gmbl_tv/    Home-Assistant-Add-on: Playlists, EPG, Geräte koppeln (Anleitung in gmbl_tv/DOCS.md)
+└── hometv/    Home-Assistant-Add-on: Playlists, EPG, Geräte koppeln (Anleitung in hometv/DOCS.md)
 ```
 
 Playlists werden nicht mehr am TV eingetippt: Du legst sie im Home Assistant im Panel
@@ -21,7 +21,7 @@ Ein Code-Kern für alle Geräte:
 |---|---|
 | Android TV, Fire TV (Fire OS) | APK per Sideload (z. B. App „Downloader“ oder `adb install`) |
 | Samsung (Tizen) | Entwicklermodus am TV, Installation mit Tizen CLI / Tizen Studio |
-| Hisense (VIDAA) | eigene App über Vidaa-Edge, Oberfläche kommt vom Add-on (siehe gmbl_tv/DOCS.md) |
+| Hisense (VIDAA) | eigene App über Vidaa-Edge, Oberfläche kommt vom Add-on (siehe hometv/DOCS.md) |
 | Titan OS | Browser-Lesezeichen auf das Add-on |
 | Fire TV mit Vega OS | später, eigener Port nötig (React Native) |
 

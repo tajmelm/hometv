@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="de" data-mode="glass" data-accent="gmbl">
+<html lang="de" data-mode="glass" data-accent="hometv">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -22,9 +22,9 @@
  * version of the installed add-on – updates need no new installation on the TV.
  */
 (function () {
-  var SERVERS = ['__GMBL_SERVER__', 'http://homeassistant.local:8765/'].filter(function (s) { return s.indexOf('__') !== 0; });
+  var SERVERS = ['__HOMETV_SERVER__', 'http://homeassistant.local:8765/'].filter(function (s) { return s.indexOf('__') !== 0; });
   try {
-    var saved = JSON.parse(localStorage.getItem('gmbl-tv:loader') || 'null');
+    var saved = JSON.parse(localStorage.getItem('hometv:loader') || 'null');
     if (saved && saved.base) SERVERS.unshift(saved.base);
   } catch (e) { /* first start */ }
 
@@ -57,7 +57,7 @@
       .then(function () { return load('https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js').catch(function () {}); })
       .then(function () { return load(base + 'main.js' + v, false); })
       .then(function () {
-        try { localStorage.setItem('gmbl-tv:loader', JSON.stringify({ base: base })); } catch (e) { /* ignore */ }
+        try { localStorage.setItem('hometv:loader', JSON.stringify({ base: base })); } catch (e) { /* ignore */ }
         var boot = document.getElementById('boot');
         if (boot) boot.parentNode.removeChild(boot);
       })

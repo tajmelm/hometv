@@ -7,7 +7,7 @@ declare const webapis: any;
 export function getLocalIp(p: Platform): string | null {
   try {
     if (p === 'tizen' && typeof webapis !== 'undefined') return webapis.network.getIp() || null;
-    if (p === 'android') return (window as any).GmblAndroid.getIp() || null;
+    if (p === 'android') return (window as any).HomeTVAndroid.getIp() || null;
   } catch (e) {
     /* not available */
   }
@@ -22,7 +22,7 @@ export function getDeviceInfo(p: Platform): { platform: string; model: string; m
       info.model = webapis.productinfo.getRealModel();
       info.mac = webapis.network.getMac();
     } else if (p === 'android') {
-      const bridge = (window as any).GmblAndroid;
+      const bridge = (window as any).HomeTVAndroid;
       info.model = bridge.getModel();
       info.mac = bridge.getMac();
     } else {
@@ -37,7 +37,7 @@ export function getDeviceInfo(p: Platform): { platform: string; model: string; m
 
 export function detectPlatform(): Platform {
   const ua = navigator.userAgent;
-  if ((window as any).GmblAndroid) return 'android';
+  if ((window as any).HomeTVAndroid) return 'android';
   if (/Tizen/i.test(ua)) return 'tizen';
   if (/VIDAA|Hisense/i.test(ua)) return 'vidaa';
   if (/Titan/i.test(ua)) return 'titan';
@@ -67,7 +67,7 @@ export function registerPlatformKeys(p: Platform): void {
 export function exitApp(p: Platform): void {
   try {
     if (p === 'tizen') tizen.application.getCurrentApplication().exit();
-    else if (p === 'android') (window as any).GmblAndroid.exit();
+    else if (p === 'android') (window as any).HomeTVAndroid.exit();
     else window.close();
   } catch (e) {
     /* ignore */
