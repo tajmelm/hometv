@@ -157,6 +157,8 @@ export function startApp(root: HTMLElement): void {
     channelOffset: 0,
     /** Focus is on the favourite button at the end of the channel row. */
     rowAction: false,
+    /** Favourites: the focused channel is being moved with ▲▼. */
+    moving: false,
     selectedGroup: ALL,
     channels: [] as Channel[],
     groups: [] as Group[],
@@ -382,12 +384,43 @@ export function startApp(root: HTMLElement): void {
     refilter();
   }
 
+  /** Live favourites in the user's order; ones without a place yet follow in playlist order. */
+  function favoritesInOrder(): Channel[] {
+    const ord = (c: Channel) => {
+      const e = sync.get('favorites', 'live:' + c.id);
+      return e && typeof e.ord === 'number' ? e.ord : Number.MAX_SAFE_INTEGER;
+    };
+    return s.channels
+      .filter(isFav)
+      .map((c, i) => ({ c, i, o: ord(c) }))
+      .sort((a, b) => a.o - b.o || a.i - b.i)
+      .map((x) => x.c);
+  }
+
+  function moveFavorite(dir: number): void {
+    const i = s.channelIndex;
+    const j = i + dir;
+    if (j < 0 || j >= s.visible.length) return;
+    const list = s.visible.slice();
+    [list[i], list[j]] = [list[j], list[i]];
+    s.visible = list;
+    s.channelIndex = j;
+    sync.setOrder(list.map((c) => 'live:' + c.id));
+    scheduleSync();
+  }
+
+  function startMoving(): void {
+    s.rowAction = false;
+    s.moving = true;
+    toast('▲▼ verschieben · OK oder Zurück: fertig');
+  }
+
   function refilter(): void {
     s.visible =
       s.selectedGroup === ALL
         ? shownChannels()
         : s.selectedGroup === FAV
-          ? s.channels.filter(isFav)
+          ? favoritesInOrder()
           : s.channels.filter((c) => c.group === s.selectedGroup);
     s.channelIndex = clamp(s.channelIndex, 0, Math.max(0, s.visible.length - 1));
   }
@@ -1805,7 +1838,10 @@ export function startApp(root: HTMLElement): void {
         const focused = s.zone === 'channels' && idx === s.channelIndex;
         const playing = c.id === s.playingId;
         const action = focused && s.rowAction;
-        const cls = 'row channel' + (focused ? ' focused' : '') + (action ? ' action' : '') + (playing ? ' playing' : '');
+        const moving = focused && s.moving;
+        const cls =
+          'row channel' + (focused ? ' focused' : '') + (action ? ' action' : '') + (playing ? ' playing' : '') +
+          (moving ? ' moving' : '');
         return (
           `<div class="${cls}" data-channel="${idx}">` +
           `<span class="num">${c.number}</span>${logoHtml(c)}` +
@@ -1813,9 +1849,14 @@ export function startApp(root: HTMLElement): void {
           `<span class="epg">Kein EPG</span>` +
           (isFav(c) && !focused ? `<span class="fav">${ICONS.star}</span>` : '') +
           (playing ? '<span class="live-dot"></span>' : '') +
-          (focused
-            ? `<span class="row-btn" data-rowbtn="1">${isFav(c) ? '★ Favorit' : '☆ Favorit'}</span>`
-            : '') +
+          (moving
+            ? '<span class="move-btns"><span class="row-btn" data-move="up">▲</span><span class="row-btn" data-move="down">▼</span>' +
+              '<span class="row-btn" data-move="done">✓ Fertig</span></span>'
+            : focused
+              ? `<span class="row-btn" data-rowbtn="1">${
+                  s.selectedGroup === FAV && isFav(c) ? '★ Favorit ⇅' : isFav(c) ? '★ Favorit' : '☆ Favorit'
+                }</span>`
+              : '') +
           '</div>'
         );
       })
@@ -2370,6 +2411,14 @@ export function startApp(root: HTMLElement): void {
   function handleChannels(a: Action): void {
     const page = rowsFit(channelsEl);
     const max = Math.max(0, s.visible.length - 1);
+    if (s.moving) {
+      if (a === 'up' || a === 'down') moveFavorite(a === 'up' ? -1 : 1);
+      else if (a === 'ok' || a === 'back' || a === 'left' || a === 'right') {
+        s.moving = false;
+        toast('Reihenfolge gespeichert');
+      }
+      return;
+    }
     if (a !== 'ok' && a !== 'right' && a !== 'red') {
       const wasAction = s.rowAction;
       s.rowAction = false;
@@ -2381,8 +2430,20 @@ export function startApp(root: HTMLElement): void {
     else if (a === 'chDown') s.channelIndex = clamp(s.channelIndex + page, 0, max);
     else if (a === 'right') {
       if (focusedChannel()) s.rowAction = true;
-    } else if (a === 'ok' && s.rowAction) toggleFavorite(focusedChannel());
-    else if (a === 'left') {
+    } else if (a === 'ok' && s.rowAction) {
+      const c = focusedChannel();
+      if (c && s.selectedGroup === FAV && s.visible.length > 1) {
+        s.modal = {
+          title: c.name,
+          sub: 'Favorit',
+          options: [
+            { label: '⇅ Verschieben', act: startMoving },
+            { label: '☆ Aus Favoriten entfernen', act: () => toggleFavorite(c) },
+          ],
+          index: 0,
+        };
+      } else toggleFavorite(c);
+    } else if (a === 'left') {
       s.zone = 'groups';
       const gi = s.groups.findIndex((g) => g.key === s.selectedGroup);
       s.groupIndex = gi >= 0 ? gi : 0;
@@ -2631,6 +2692,12 @@ export function startApp(root: HTMLElement): void {
     const el = (e.target as HTMLElement).closest(
       '[data-nav],[data-group],[data-channel],[data-setting],[data-connect],[data-vcat],[data-vitem],[data-dbtn],[data-season],[data-ep],[data-modal]',
     ) as HTMLElement | null;
+    const moveEl = (e.target as HTMLElement).closest('[data-move]') as HTMLElement | null;
+    if (moveEl && s.moving) {
+      const m = moveEl.dataset.move;
+      handle(m === 'up' ? 'up' : m === 'down' ? 'down' : 'ok');
+      return;
+    }
     const ctrlEl = (e.target as HTMLElement).closest('[data-ctrl]') as HTMLElement | null;
     if (ctrlEl && s.vod) {
       s.ctrl.bar = true;

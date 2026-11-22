@@ -45,7 +45,7 @@ from android import Android
 from vidaa import Vidaa
 from transcode import Transcoder
 
-VERSION = "0.8.9"
+VERSION = "0.9.0"
 SYNC_KINDS = ("favorites", "watchlist", "progress")
 DAY_MS = 24 * 3600 * 1000
 TOMBSTONE_TTL_MS = 30 * DAY_MS  # "removed from favourites" markers
@@ -428,6 +428,8 @@ def sanitize_entry(key, entry):
             clean[num] = round(float(entry[num]), 1)
     if "watched" in entry:
         clean["watched"] = bool(entry["watched"])
+    if isinstance(entry.get("ord"), int) and not isinstance(entry.get("ord"), bool) and 0 <= entry["ord"] < 100000:
+        clean["ord"] = entry["ord"]
     meta = entry.get("meta")
     if isinstance(meta, dict):
         m = {}

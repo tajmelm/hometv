@@ -26,6 +26,8 @@ export interface SyncEntry {
   pos?: number;
   dur?: number;
   watched?: boolean;
+  /** Position in the user's own order of live favourites (lower = higher up). */
+  ord?: number;
   meta?: VodMeta;
 }
 
@@ -93,8 +95,18 @@ export class SyncStore {
   /** Returns the new value. */
   toggle(kind: 'favorites' | 'watchlist', key: string, meta?: VodMeta): boolean {
     const on = !this.isOn(kind, key);
+    // A new favourite goes to the end of the user's order; removing it forgets the place.
     this.put(kind, key, { t: Date.now(), on, meta });
     return on;
+  }
+
+  /** Saves the user's order of favourites: keys from top to bottom. Only changed places sync. */
+  setOrder(keys: string[]): void {
+    const t = Date.now();
+    keys.forEach((key, i) => {
+      const e = this.state.favorites[key];
+      if (e && e.on && e.ord !== i) this.put('favorites', key, { ...e, t, ord: i });
+    });
   }
 
   setProgress(key: string, pos: number, dur: number, meta: VodMeta): void {

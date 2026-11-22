@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.9.0
+- Favoriten sortieren: in der Gruppe „Favoriten“ auf einem Sender → und OK (oder ☰) → „Verschieben“, dann mit ▲▼ an die gewünschte Stelle, OK = fertig. Am iPad/Handy mit den Knöpfen ▲ ▼ ✓ in der Zeile. Die Reihenfolge gleicht sich über Home Assistant auf alle Geräte ab.
+
 ## 0.8.9
 - Live TV startet in den Favoriten, sobald es welche gibt (sonst „Alle Kanäle“). Beim Neuladen der Playlists bleibt die gerade gewählte Gruppe.
 

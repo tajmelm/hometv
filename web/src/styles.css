@@ -1352,3 +1352,18 @@ img.brand-mark {
 .pointer .overlay {
   pointer-events: auto;
 }
+
+/* moving a favourite: ▲▼ on the remote or the buttons on touch screens */
+.row.focused.moving {
+  outline: 0.15rem dashed rgba(255, 255, 255, 0.85);
+  outline-offset: -0.15rem;
+}
+.move-btns {
+  display: flex;
+  gap: 0.4rem;
+  flex: none;
+}
+.move-btns .row-btn {
+  min-width: 2.2rem;
+  text-align: center;
+}
