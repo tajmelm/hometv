@@ -393,14 +393,20 @@ export function startApp(root: HTMLElement): void {
   }
 
   function setChannels(list: Channel[]): void {
+    const firstLoad = !s.channels.length;
+    const prev = s.selectedGroup;
     s.channels = list;
-    s.selectedGroup = ALL;
     rebuildGroups();
+    // App start: open the favourites when there are any. A later playlist reload keeps the
+    // group the user is in (if it still exists).
+    const hasFav = list.some(isFav);
+    if (firstLoad) s.selectedGroup = hasFav ? FAV : ALL;
+    else s.selectedGroup = s.groups.some((g) => g.key === prev) && (prev !== FAV || hasFav) ? prev : ALL;
     refilter();
     const last = p.lastChannelId ? s.visible.findIndex((c) => c.id === p.lastChannelId) : -1;
     s.channelIndex = last >= 0 ? last : 0;
     s.channelOffset = 0;
-    s.groupIndex = 0;
+    s.groupIndex = Math.max(0, s.groups.findIndex((g) => g.key === s.selectedGroup));
     s.groupOffset = 0;
   }
 

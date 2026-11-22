@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.8.9
+- Live TV startet in den Favoriten, sobald es welche gibt (sonst „Alle Kanäle“). Beim Neuladen der Playlists bleibt die gerade gewählte Gruppe.
+
 ## 0.8.8
 - Einstellungen → Software → „Nach Update suchen“: lädt eine neue Version vom Add-on; auf Android/Fire TV wird eine neue App-Version auf Wunsch direkt über Home Assistant installiert.
 - Seitenleiste: „App beenden“ über dem Zahnrad (nicht im Browser/iPad, dort kann sich eine Seite nicht selbst schließen).
