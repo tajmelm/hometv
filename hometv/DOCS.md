@@ -15,7 +15,7 @@ Nichts davon geht ins Internet: Die TVs holen sich ihre Einstellungen direkt von
 ## Installation
 
 1. Home Assistant: **Einstellungen → Add-ons → Add-on Store → ⋮ → Repositories**,
-   `https://github.com/tajmelm/gmbliptv` hinzufügen.
+   `https://github.com/tajmelm/hometv` hinzufügen.
 2. „HomeTV“ installieren, starten, „In Seitenleiste anzeigen“ aktivieren.
 3. Updates: neue Version im Repository → im Add-on-Store erscheint „Aktualisieren“.
 
