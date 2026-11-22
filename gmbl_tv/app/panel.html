@@ -31,6 +31,13 @@
   .mark { width: 44px; height: 44px; border-radius: 11px; object-fit: cover; flex: none; }
   h1 { font-size: 22px; margin: 0; }
   h2 { font-size: 16px; margin: 0 0 4px; }
+  /* Collapsible cards: tap the title. The first child is the head, the rest is hidden. */
+  .card > :first-child h2, .card > h2:first-child { cursor: pointer; user-select: none; display: flex; align-items: center; gap: 8px; }
+  .card > :first-child h2::before, .card > h2:first-child::before { content: '▾'; display: inline-block; width: 14px; color: var(--text-2); transition: transform .15s; }
+  .card.collapsed > :first-child h2::before, .card.collapsed > h2:first-child::before { transform: rotate(-90deg); }
+  .card.collapsed > :not(:first-child) { display: none !important; }
+  .card.collapsed { gap: 0; }
+  h2 .count { font-weight: 500; font-size: 13px; color: var(--text-2); }
   .sub { color: var(--text-2); font-size: 13px; }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 20px; display: grid; gap: 14px; }
   .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
@@ -109,13 +116,13 @@
   </section>
 
   <section class="card" aria-labelledby="dev-title">
-    <h2 id="dev-title">Geräte</h2>
+    <h2 id="dev-title">Geräte <span class="count" id="dev-count"></span></h2>
     <div class="list" id="devices"></div>
   </section>
 
   <section class="card" aria-labelledby="pl-title">
     <div class="item-head">
-      <h2 id="pl-title" style="flex:1">Playlists</h2>
+      <h2 id="pl-title" style="flex:1">Playlists <span class="count" id="pl-count"></span></h2>
       <button class="small" id="pl-new" type="button">Neue Playlist</button>
     </div>
     <div class="list" id="playlists"></div>
@@ -299,6 +306,8 @@
     var sel =Object.keys(pairSelection).filter(function (k) { return pairSelection[k]; });
     $('pair-playlists').innerHTML = chipsHtml(sel, 'data-pair');
 
+    $('dev-count').textContent = state.devices.length ? '(' + state.devices.length + ')' : '';
+    $('pl-count').textContent = state.playlists.length ? '(' + state.playlists.length + ')' : '';
     $('devices').innerHTML = state.devices.length ? state.devices.map(function (d) {
       var online = d.lastSeen && Date.now() - d.lastSeen < 10 * 60 * 1000;
       var meta = [d.platform, d.model, d.mac ? 'MAC ' + d.mac : ''].filter(Boolean).join(' · ');
@@ -588,6 +597,33 @@
     if (f) armThen(t, 'Kopplung löschen?', function () { api('POST', 'api/vidaa', { action: 'forget', ip: f }).then(renderVidaa); });
   });
   loadVidaa();
+
+  // ---- collapsible cards (remembered per browser); installers start closed
+  var FOLD_KEY = 'gmbl.panel.folded';
+  var folded = {};
+  try { folded = JSON.parse(localStorage.getItem(FOLD_KEY) || '{}') || {}; } catch (e) { folded = {}; }
+  var FOLD_DEFAULT = { 'inst-title': true, 'and-title': true };
+  function setFold(card, id, on) {
+    card.classList.toggle('collapsed', on);
+    folded[id] = on;
+    try { localStorage.setItem(FOLD_KEY, JSON.stringify(folded)); } catch (e) { /* private mode */ }
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('section.card[aria-labelledby]'), function (card) {
+    var id = card.getAttribute('aria-labelledby');
+    var h = document.getElementById(id);
+    if (!h) return;
+    card.classList.toggle('collapsed', id in folded ? !!folded[id] : !!FOLD_DEFAULT[id]);
+    h.setAttribute('role', 'button');
+    h.setAttribute('tabindex', '0');
+    function toggle() { setFold(card, id, !card.classList.contains('collapsed')); }
+    h.addEventListener('click', toggle);
+    h.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
+  });
+  // "Neue Playlist" in a closed card opens it first
+  $('pl-new').addEventListener('click', function () {
+    var card = $('pl-title').closest('section');
+    if (card.classList.contains('collapsed')) setFold(card, 'pl-title', false);
+  });
 
   // ---- Android / Fire TV over ADB
   function renderAndroid(st) {

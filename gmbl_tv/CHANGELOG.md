@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.8.7
+- Panel: alle Bereiche lassen sich über ihren Titel auf- und zuklappen (merkt sich der Browser). Die Installer für Hisense und Android starten zugeklappt; Geräte und Playlists zeigen ihre Anzahl.
+
 ## 0.8.6
 - Serien: OK auf einer Staffel öffnet ein Menü – ganze Staffel gesehen / ungesehen, „Staffel 1 bis X gesehen“. Bei einer Folge (→ dann OK, oder ☰/Rot): „Diese Folge gesehen“ oder „Bis hier alles gesehen“.
 - iPad/iPhone/Browser: GMBL TV läuft direkt unter http://<HA-IP>:8765 (Safari → Teilen → „Zum Home-Bildschirm“ für eine eigene App-Kachel). Live-Sender laufen dort jetzt auch (HLS statt MPEG-TS).
