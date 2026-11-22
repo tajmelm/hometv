@@ -1,6 +1,6 @@
 import logo from './assets/logo-96.png';
 
-/** The GMBL TV logo (app icon, menu, pairing screen). */
+/** The HomeTV logo (app icon, menu, pairing screen). */
 export const LOGO: string = logo;
 
 const svg = (path: string) =>

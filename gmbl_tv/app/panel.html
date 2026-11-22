@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>GMBL TV</title>
+<title>HomeTV</title>
 <link rel="icon" href="logo.png">
 <style>
   /* Layout: one column of cards – pair a TV, devices, playlists. Same accent as the TV app. */
@@ -88,7 +88,7 @@
   <header>
     <img class="mark" src="logo.png" alt="">
     <div>
-      <h1>GMBL TV</h1>
+      <h1>HomeTV</h1>
       <div class="sub" id="server-info">Verbinde …</div>
     </div>
   </header>
@@ -96,7 +96,7 @@
   <section class="card" aria-labelledby="pair-title">
     <div>
       <h2 id="pair-title">TV koppeln</h2>
-      <div class="sub">GMBL TV am Fernseher starten. Der TV zeigt einen 6-stelligen Code – den hier eintragen.</div>
+      <div class="sub">HomeTV am Fernseher starten. Der TV zeigt einen 6-stelligen Code – den hier eintragen.</div>
     </div>
     <div class="waiting" id="waiting"></div>
     <form id="pair-form" class="row">
@@ -193,7 +193,7 @@
     <div class="item-head">
       <div style="flex:1">
         <h2 id="inst-title">Hisense-App installieren (VIDAA)</h2>
-        <div class="sub">Installiert GMBL TV als eigene App auf Hisense-Fernsehern – alles bleibt in deinem Netz.</div>
+        <div class="sub">Installiert HomeTV als eigene App auf Hisense-Fernsehern – alles bleibt in deinem Netz.</div>
       </div>
     </div>
     <div class="list" id="vd-tvs"></div>
@@ -207,7 +207,7 @@
       <button type="button" id="vd-pin-cancel">Abbrechen</button>
     </form>
     <div class="msg" id="vd-msg"></div>
-    <div class="sub">Der TV muss eingeschaltet sein. Beim Verbinden zeigt er eine 4-stellige PIN, die du hier einträgst. Danach installiert ein Klick GMBL TV ins Home-Menü – ohne PC, ohne fremde Server.</div>
+    <div class="sub">Der TV muss eingeschaltet sein. Beim Verbinden zeigt er eine 4-stellige PIN, die du hier einträgst. Danach installiert ein Klick HomeTV ins Home-Menü – ohne PC, ohne fremde Server.</div>
   </section>
 
   <section class="card" aria-labelledby="tz-title">
@@ -217,12 +217,12 @@
         <div class="sub">Einmalige Installation vom PC aus – danach kommt die Oberfläche (und jedes Update) von diesem Add-on.</div>
       </div>
     </div>
-    <div class="row"><a class="primary" href="gmbltv.wgt" download="GMBL-TV.wgt" style="text-decoration:none;padding:10px 18px;border-radius:10px;background:var(--accent-fill);color:#fff;font-weight:600">GMBL-TV.wgt herunterladen</a></div>
+    <div class="row"><a class="primary" href="gmbltv.wgt" download="HomeTV.wgt" style="text-decoration:none;padding:10px 18px;border-radius:10px;background:var(--accent-fill);color:#fff;font-weight:600">HomeTV.wgt herunterladen</a></div>
     <ol class="sub" style="margin:0;padding-left:18px;line-height:1.6">
       <li>Am TV: Apps öffnen, auf der Fernbedienung <b>1 2 3 4 5</b> drücken → Entwicklermodus <b>Ein</b>, als Host-IP die IP des PCs eintragen, TV neu starten.</li>
       <li>Am PC das kostenlose Programm <b>Apps2Samsung</b> (früher Jellyfin2Samsung) von GitHub laden und starten.</li>
-      <li>TV auswählen, als App <b>eigene .wgt-Datei</b> wählen, GMBL-TV.wgt auswählen, installieren. Beim ersten Mal mit dem Samsung-Konto anmelden (für das Zertifikat).</li>
-      <li>GMBL TV am TV starten und den Code oben unter „TV koppeln“ bestätigen.</li>
+      <li>TV auswählen, als App <b>eigene .wgt-Datei</b> wählen, HomeTV.wgt auswählen, installieren. Beim ersten Mal mit dem Samsung-Konto anmelden (für das Zertifikat).</li>
+      <li>HomeTV am TV starten und den Code oben unter „TV koppeln“ bestätigen.</li>
     </ol>
   </section>
 
@@ -230,7 +230,7 @@
     <div class="item-head">
       <div style="flex:1">
         <h2 id="and-title">Android TV / Fire TV</h2>
-        <div class="sub" id="and-sub">Installiert und aktualisiert GMBL TV über ADB – direkt aus Home Assistant.</div>
+        <div class="sub" id="and-sub">Installiert und aktualisiert HomeTV über ADB – direkt aus Home Assistant.</div>
       </div>
     </div>
     <div class="list" id="and-devs"></div>
@@ -563,7 +563,7 @@
     if (!st) return;
     $('vd-tvs').innerHTML = st.tvs.length ? st.tvs.map(function (t) {
       return '<div class="item"><div class="item-head"><span class="badge">Hisense</span><span class="name">' + esc(t.ip) + '</span>' +
-        '<button type="button" class="small primary" data-vd-install="' + esc(t.ip) + '">GMBL TV installieren</button>' +
+        '<button type="button" class="small primary" data-vd-install="' + esc(t.ip) + '">HomeTV installieren</button>' +
         '<button type="button" class="small" data-vd-pair="' + esc(t.ip) + '">Neu koppeln</button>' +
         '<button type="button" class="small danger" data-vd-forget="' + esc(t.ip) + '">Entfernen</button></div>' +
         '<div class="meta">' + (t.msg ? '<span class="dot' + (t.ok ? ' on' : '') + '"></span>' + esc(t.msg) : 'gekoppelt') + '</div></div>';
@@ -586,9 +586,9 @@
   }
   function vdInstall(ip, btn) {
     if (btn) btn.disabled = true;
-    setMsg($('vd-msg'), 'Installiere GMBL TV auf ' + ip + ' …');
+    setMsg($('vd-msg'), 'Installiere HomeTV auf ' + ip + ' …');
     api('POST', 'api/vidaa', { action: 'install', ip: ip }).then(function (r) {
-      setMsg($('vd-msg'), r.ok ? 'GMBL TV ist auf ' + ip + ' installiert – im Home-Menü des TVs zu finden.'
+      setMsg($('vd-msg'), r.ok ? 'HomeTV ist auf ' + ip + ' installiert – im Home-Menü des TVs zu finden.'
         : 'Gesendet, aber der TV hat die App nicht bestätigt – bitte im Home-Menü nachsehen.', r.ok ? 'ok' : '');
     }).catch(function (e) { setMsg($('vd-msg'), e.message, 'err'); })
       .then(function () { if (btn) btn.disabled = false; loadVidaa(); });
@@ -644,7 +644,7 @@
   // ---- Android / Fire TV over ADB
   function renderAndroid(st) {
     if (!st) return;
-    $('and-sub').textContent = st.apk ? 'Installiert und aktualisiert GMBL TV ' + st.apk + ' über ADB – direkt aus Home Assistant.'
+    $('and-sub').textContent = st.apk ? 'Installiert und aktualisiert HomeTV ' + st.apk + ' über ADB – direkt aus Home Assistant.'
       : 'Die Android-App ist in dieser Add-on-Version noch nicht enthalten.';
     $('and-apk-url').textContent = st.appUrl ? st.appUrl + 'gmbltv.apk' : '';
     $('and-devs').innerHTML = st.devices.map(function (d) {
@@ -662,9 +662,9 @@
   }
   function andRun(action, ip, btn) {
     if (btn) btn.disabled = true;
-    setMsg($('and-msg'), action === 'install' ? 'Verbinde mit ' + ip + ' und installiere … (bis zu 2 Minuten, ggf. am TV „Zulassen“ bestätigen)' : 'Starte GMBL TV auf ' + ip + ' …');
+    setMsg($('and-msg'), action === 'install' ? 'Verbinde mit ' + ip + ' und installiere … (bis zu 2 Minuten, ggf. am TV „Zulassen“ bestätigen)' : 'Starte HomeTV auf ' + ip + ' …');
     api('POST', 'api/android', { action: action, ip: ip }).then(function (r) {
-      setMsg($('and-msg'), action === 'install' ? 'GMBL TV ist auf ' + (r.model || ip) + ' installiert und läuft.' : 'Gestartet.', 'ok');
+      setMsg($('and-msg'), action === 'install' ? 'HomeTV ist auf ' + (r.model || ip) + ' installiert und läuft.' : 'Gestartet.', 'ok');
     }).catch(function (e) { setMsg($('and-msg'), e.message, 'err'); })
       .then(function () { if (btn) btn.disabled = false; loadAndroid(); });
   }

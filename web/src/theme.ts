@@ -19,13 +19,13 @@ interface AccentDef {
   glow?: [string, string];
 }
 
-/** Colours taken from the GMBL TV logo: neon cyan → electric blue → violet magenta. */
+/** Colours taken from the HomeTV logo: neon cyan → electric blue → violet magenta. */
 export const LOGO_GRADIENT = 'linear-gradient(100deg, #12b8ff 0%, #3f6bff 45%, #8a3dff 75%, #d43cff 100%)';
 
 export const ACCENTS: AccentDef[] = [
   {
     id: 'gmbl',
-    label: 'GMBL',
+    label: 'HomeTV',
     color: '#5a6cff',
     onAccent: '#FFFFFF',
     fill: LOGO_GRADIENT,

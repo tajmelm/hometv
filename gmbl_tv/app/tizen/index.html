@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>GMBL TV</title>
+<title>HomeTV</title>
 <script src="$WEBAPIS/webapis/webapis.js"></script>
 <style>
   html, body { margin: 0; background: #06080f; color: #fff; font-family: sans-serif; }
@@ -14,11 +14,11 @@
 </head>
 <body>
 <div id="root"></div>
-<div id="boot"><img src="icon.png" alt=""><div>GMBL TV</div><div class="sub" id="boot-msg">Verbinde mit Home Assistant …</div></div>
+<div id="boot"><img src="icon.png" alt=""><div>HomeTV</div><div class="sub" id="boot-msg">Verbinde mit Home Assistant …</div></div>
 <script>
 /*
- * GMBL TV for Samsung Tizen: this package only holds a small loader. The interface itself
- * (main.js / main.css) comes from the GMBL TV add-on in Home Assistant, so it is always the
+ * HomeTV for Samsung Tizen: this package only holds a small loader. The interface itself
+ * (main.js / main.css) comes from the HomeTV add-on in Home Assistant, so it is always the
  * version of the installed add-on – updates need no new installation on the TV.
  */
 (function () {
@@ -47,7 +47,7 @@
 
   function tryServer(i) {
     if (i >= SERVERS.length) {
-      msg('Home Assistant nicht erreichbar. Läuft das Add-on „GMBL TV“? Neuer Versuch in 10 Sekunden …');
+      msg('Home Assistant nicht erreichbar. Läuft das Add-on „HomeTV“? Neuer Versuch in 10 Sekunden …');
       setTimeout(function () { tryServer(0); }, 10000);
       return;
     }

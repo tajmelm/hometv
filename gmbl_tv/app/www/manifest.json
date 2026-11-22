@@ -1,6 +1,6 @@
 {
-  "name": "GMBL TV",
-  "short_name": "GMBL TV",
+  "name": "HomeTV",
+  "short_name": "HomeTV",
   "description": "IPTV im Heimnetz – Playlists und Sync über Home Assistant",
   "start_url": "./",
   "scope": "./",

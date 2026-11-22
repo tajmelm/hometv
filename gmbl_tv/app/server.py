@@ -1,4 +1,4 @@
-"""GMBL TV – Home Assistant add-on server.
+"""HomeTV – Home Assistant add-on server.
 
 Two HTTP servers in one process, standard library only:
 
@@ -45,7 +45,7 @@ from android import Android
 from vidaa import Vidaa
 from transcode import Transcoder
 
-VERSION = "0.9.2"
+VERSION = "0.10.0"
 SYNC_KINDS = ("favorites", "watchlist", "progress")
 DAY_MS = 24 * 3600 * 1000
 TOMBSTONE_TTL_MS = 30 * DAY_MS  # "removed from favourites" markers
@@ -55,7 +55,7 @@ HIDDEN_KINDS = ("live", "movies", "series")
 # Xtream actions whose answers are filtered by hidden film / series categories
 XTREAM_FILTER = {"get_vod_categories": "movies", "get_vod_streams": "movies",
                  "get_series_categories": "series", "get_series": "series"}
-DEFAULT_UA = "GMBL-TV/" + VERSION
+DEFAULT_UA = "HomeTV/" + VERSION
 PLAYLIST_MAX_AGE = 6 * 3600  # seconds – refreshed in the background after that
 VOD_URL = re.compile(r"/(movie|series)/", re.I)
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -92,7 +92,7 @@ def option(name):
 
 
 def server_name():
-    return option("server_name") or "GMBL Sync"
+    return option("server_name") or "HomeTV Sync"
 
 
 # --------------------------------------------------------------------------- store
@@ -680,7 +680,7 @@ class BaseHandler(BaseHTTPRequestHandler):
         self.send_response(200)
         self._headers_common()
         self.send_header("Content-Type", "application/widget")
-        self.send_header("Content-Disposition", 'attachment; filename="GMBL-TV.wgt"')
+        self.send_header("Content-Disposition", 'attachment; filename="HomeTV.wgt"')
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
@@ -987,7 +987,7 @@ class TvHandler(BaseHandler):
         if path.startswith("/api/"):
             return self.send_error_json(404, "Unbekannte Adresse")
 
-        # Static web app (for TVs that open GMBL TV in their browser).
+        # Static web app (for TVs that open HomeTV in their browser).
         if method == "GET" and os.path.isdir(WWW_DIR):
             rel = path.lstrip("/") or "index.html"
             full = os.path.realpath(os.path.join(WWW_DIR, rel))
@@ -1102,7 +1102,7 @@ def main():
     tv = ThreadingHTTPServer(("0.0.0.0", TV_PORT), TvHandler)
     admin = ThreadingHTTPServer(("0.0.0.0", ADMIN_PORT), AdminHandler)
     threading.Thread(target=admin.serve_forever, daemon=True).start()
-    log("GMBL TV %s – TV-Schnittstelle auf Port %d, Verwaltung auf Port %d" % (VERSION, TV_PORT, ADMIN_PORT))
+    log("HomeTV %s – TV-Schnittstelle auf Port %d, Verwaltung auf Port %d" % (VERSION, TV_PORT, ADMIN_PORT))
     tv.serve_forever()
 
 

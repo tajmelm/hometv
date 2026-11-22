@@ -1,6 +1,6 @@
 import { SERVER_HINTS, SERVER_PORT } from './config';
 
-/** Client for the GMBL TV add-on in Home Assistant. */
+/** Client for the HomeTV add-on in Home Assistant. */
 
 export interface ServerPlaylist {
   id: string;
@@ -57,7 +57,7 @@ function fetchWithTimeout(url: string, init: RequestInit, ms: number): Promise<R
   });
 }
 
-/** True when a GMBL TV add-on answers at this base URL. */
+/** True when a HomeTV add-on answers at this base URL. */
 export function probe(base: string, ms = 1500): Promise<boolean> {
   return fetchWithTimeout(base + '/api/v1/hello', {}, ms)
     .then((r) => (r.ok ? r.json() : null))

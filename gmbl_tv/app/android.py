@@ -1,4 +1,4 @@
-"""Install GMBL TV on Android TV / Fire TV / Android devices straight from Home Assistant.
+"""Install HomeTV on Android TV / Fire TV / Android devices straight from Home Assistant.
 
 Uses ADB over the network (port 5555). On the device once: developer options → ADB debugging
 on (Fire TV: Settings → My Fire TV → Developer options). The first connection shows
@@ -166,7 +166,7 @@ class Android:
                 if "Success" not in out:
                     raise ValueError("Installation abgelehnt: %s" % out[-300:])
             self._adb("-s", serial, "shell", "am", "start", "-n", ACTIVITY, "--es", "server", url, timeout=20)
-            self._note(serial, True, "GMBL TV %s installiert und gestartet" % self.apk_version(),
+            self._note(serial, True, "HomeTV %s installiert und gestartet" % self.apk_version(),
                        model=model, version=self.apk_version())
             return {"ok": True, "model": model}
         except ValueError as e:

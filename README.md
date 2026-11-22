@@ -1,4 +1,4 @@
-# GMBL TV
+# HomeTV
 
 Eigener IPTV-Player für den privaten Gebrauch. Bedienung und Aufbau wie man es von
 den großen TV-Playern kennt, eigenes Design, und dazu Sync im Heimnetz.
@@ -13,7 +13,7 @@ gmbl-tv/
 ```
 
 Playlists werden nicht mehr am TV eingetippt: Du legst sie im Home Assistant im Panel
-„GMBL TV“ an, koppelst den TV über einen 6-stelligen Code und weist ihm seine Playlists zu.
+„HomeTV“ an, koppelst den TV über einen 6-stelligen Code und weist ihm seine Playlists zu.
 
 Ein Code-Kern für alle Geräte:
 

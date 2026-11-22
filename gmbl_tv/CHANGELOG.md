@@ -1,5 +1,8 @@
 # Änderungen
 
+## 0.10.0
+- GMBL TV heißt jetzt **HomeTV** – neuer Name und neues App-Icon auf allen Geräten (TV-Oberfläche, Panel, Android/Fire TV, Samsung, Hisense). Die Hisense- und Android-App zeigen Name und Icon nach „Neu installieren“ im Panel.
+
 ## 0.9.2
 - Samsung TV (Tizen): Panel → „Samsung TV (Tizen)“ → GMBL-TV.wgt herunterladen und einmalig mit Apps2Samsung vom PC installieren. Die App lädt ihre Oberfläche vom Add-on und folgt damit jedem Update ohne Neuinstallation.
 

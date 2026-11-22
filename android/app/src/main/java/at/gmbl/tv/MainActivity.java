@@ -36,7 +36,7 @@ import java.net.NetworkInterface;
 import java.util.Collections;
 
 /**
- * GMBL TV for Android TV / Fire TV / phones.
+ * HomeTV for Android TV / Fire TV / phones.
  *
  * Loads the web app from the Home Assistant add-on (http://HA-IP:8765/), exactly like the
  * Hisense app does, so the interface is always the one of the installed add-on.
@@ -168,7 +168,7 @@ public class MainActivity extends Activity {
             @Override
             public void run() {
                 showSetup("Home Assistant nicht erreichbar (" + why + ").\n"
-                        + "Ist das GMBL-TV-Add-on gestartet und die Adresse richtig?");
+                        + "Ist das HomeTV-Add-on gestartet und die Adresse richtig?");
             }
         });
     }
@@ -188,7 +188,7 @@ public class MainActivity extends Activity {
         box.setPadding(pad, pad, pad, pad);
 
         TextView title = new TextView(this);
-        title.setText("GMBL TV");
+        title.setText("HomeTV");
         title.setTextColor(Color.WHITE);
         title.setTextSize(34);
         title.setGravity(Gravity.CENTER);
@@ -196,7 +196,7 @@ public class MainActivity extends Activity {
 
         TextView info = new TextView(this);
         info.setText(message != null ? message
-                : "IP-Adresse von Home Assistant eingeben (Add-on „GMBL TV“).");
+                : "IP-Adresse von Home Assistant eingeben (Add-on „HomeTV“).");
         info.setTextColor(message != null ? Color.rgb(255, 170, 160) : Color.rgb(200, 200, 200));
         info.setTextSize(18);
         info.setGravity(Gravity.CENTER);

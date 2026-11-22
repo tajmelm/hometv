@@ -1,22 +1,22 @@
-# GMBL TV – Home-Assistant-Add-on
+# HomeTV – Home-Assistant-Add-on
 
-Verwaltet Playlists, EPG und Zugangsdaten zentral für alle GMBL-TV-Geräte im Heimnetz.
+Verwaltet Playlists, EPG und Zugangsdaten zentral für alle HomeTV-Geräte im Heimnetz.
 Nichts davon geht ins Internet: Die TVs holen sich ihre Einstellungen direkt von hier.
 
 ## Was das Add-on macht
 
-- **Panel „GMBL TV“ in der Seitenleiste** (nur mit HA-Anmeldung erreichbar):
+- **Panel „HomeTV“ in der Seitenleiste** (nur mit HA-Anmeldung erreichbar):
   Playlists anlegen (M3U-Link oder Xtream-Login, EPG-Adresse), TVs koppeln,
   jedem TV seine Playlists zuweisen.
 - **Port 8765 im Heimnetz:** Schnittstelle für die TV-Apps. Die TVs bekommen
   Zugangsdaten erst, nachdem sie im Panel gekoppelt wurden.
-- Optional liefert Port 8765 auch die App selbst aus (für TVs, die GMBL TV im Browser öffnen).
+- Optional liefert Port 8765 auch die App selbst aus (für TVs, die HomeTV im Browser öffnen).
 
 ## Installation
 
 1. Home Assistant: **Einstellungen → Add-ons → Add-on Store → ⋮ → Repositories**,
    `https://github.com/tajmelm/gmbliptv` hinzufügen.
-2. „GMBL TV“ installieren, starten, „In Seitenleiste anzeigen“ aktivieren.
+2. „HomeTV“ installieren, starten, „In Seitenleiste anzeigen“ aktivieren.
 3. Updates: neue Version im Repository → im Add-on-Store erscheint „Aktualisieren“.
 
 Die Web-App für Browser-TVs liegt fertig in `app/www`. Nach Änderungen an `web/`
@@ -24,7 +24,7 @@ mit `npm run build:addon` neu erzeugen.
 
 ## Koppeln
 
-1. GMBL TV am Fernseher starten – die App sucht das Add-on und zeigt einen 6-stelligen Code.
+1. HomeTV am Fernseher starten – die App sucht das Add-on und zeigt einen 6-stelligen Code.
 2. Im Panel unter „TV koppeln“ den Code eintragen (wartende Codes kann man auch anklicken),
    Namen vergeben, Playlists auswählen, **Koppeln**.
 3. Der TV lädt die Playlists sofort. Spätere Änderungen im Panel übernimmt er beim nächsten Start
@@ -32,7 +32,7 @@ mit `npm run build:addon` neu erzeugen.
 
 Findet ein TV das Add-on nicht: in der App **Manuell verbinden** und die HA-IP eingeben (Port 8765 ist vorgegeben).
 
-## Hisense (VIDAA): GMBL TV als eigene App
+## Hisense (VIDAA): HomeTV als eigene App
 
 Die App wird direkt aus dem Panel auf den Fernseher geschickt – kein PC, kein DNS-Umstellen,
 keine fremden Server. Das Add-on spricht dafür mit der Fernbedien-Schnittstelle des TVs
@@ -41,7 +41,7 @@ keine fremden Server. Das Add-on spricht dafür mit der Fernbedien-Schnittstelle
 1. TV einschalten. Im Panel unter **Hisense-App installieren** die IP des TVs eintragen,
    **Mit TV verbinden**.
 2. Der TV zeigt eine 4-stellige PIN – im Panel eintragen, **Bestätigen**.
-3. Das Add-on koppelt sich und installiert GMBL TV sofort. Die App liegt danach im Home-Menü
+3. Das Add-on koppelt sich und installiert HomeTV sofort. Die App liegt danach im Home-Menü
    des TVs.
 
 Die Kopplung bleibt gespeichert (`/data/vidaa/`); erneut installieren oder aktualisieren geht
@@ -71,20 +71,20 @@ Ohne ADB geht es auch von Hand: am Gerät `http://<HA-IP>:8765/gmbltv.apk` laden
 Samsung lässt nur signierte Apps zu; das Signieren übernimmt das kostenlose PC-Programm
 **Apps2Samsung** (früher Jellyfin2Samsung, auf GitHub).
 
-1. Panel → **Samsung TV (Tizen)** → **GMBL-TV.wgt herunterladen** (die Adresse dieses Add-ons ist darin
+1. Panel → **Samsung TV (Tizen)** → **HomeTV.wgt herunterladen** (die Adresse dieses Add-ons ist darin
    schon eingetragen). Im Heimnetz geht auch direkt `http://<HA-IP>:8765/gmbltv.wgt`.
 2. Am TV: Apps öffnen, **1 2 3 4 5** auf der Fernbedienung → Entwicklermodus **Ein**, Host-IP = IP des PCs,
    TV neu starten.
-3. Apps2Samsung starten, TV wählen, **eigene .wgt-Datei** → GMBL-TV.wgt, installieren (beim ersten Mal
+3. Apps2Samsung starten, TV wählen, **eigene .wgt-Datei** → HomeTV.wgt, installieren (beim ersten Mal
    mit dem Samsung-Konto anmelden, für das Zertifikat).
-4. GMBL TV starten und im Panel koppeln.
+4. HomeTV starten und im Panel koppeln.
 
 Das Paket enthält nur einen kleinen Lader; die Oberfläche kommt immer vom Add-on.
 
 ## iPad, iPhone, Browser
 
 Safari (oder jeder Browser) im Heimnetz: `http://<HA-IP>:8765` öffnen, mit Code koppeln wie ein TV.
-In Safari über **Teilen → Zum Home-Bildschirm** bekommt GMBL TV eine eigene Kachel und startet
+In Safari über **Teilen → Zum Home-Bildschirm** bekommt HomeTV eine eigene Kachel und startet
 ohne Adressleiste. Favoriten und Fortschritt gleichen sich mit den TVs ab.
 
 ## Sync

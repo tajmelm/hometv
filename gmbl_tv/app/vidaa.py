@@ -1,4 +1,4 @@
-"""Install GMBL TV on Hisense / VIDAA TVs straight from Home Assistant.
+"""Install HomeTV on Hisense / VIDAA TVs straight from Home Assistant.
 
 Uses the TV's own remote-control interface (MQTT over TLS, port 36669) – the same way the
 official VIDAA phone app adds web apps to the launcher. The connection code comes from
@@ -19,7 +19,7 @@ import time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "sidee"))
 
 APP_ID = "gmbltv"
-APP_NAME = "GMBL TV"
+APP_NAME = "HomeTV"
 
 
 def _clean_ip(value):
@@ -55,7 +55,7 @@ def _paho_v1_callbacks():
 
 class Vidaa:
     def __init__(self, data_dir, log, app_url):
-        """app_url() -> URL of the GMBL TV web app as the TV must load it (http://<HA-IP>:8765/)."""
+        """app_url() -> URL of the HomeTV web app as the TV must load it (http://<HA-IP>:8765/)."""
         self.root = os.path.join(data_dir, "vidaa")
         os.makedirs(self.root, exist_ok=True)
         self.log = log
@@ -214,7 +214,7 @@ class Vidaa:
         finally:
             self._release()
         if ok:
-            self._note(ip, True, "GMBL TV installiert")
+            self._note(ip, True, "HomeTV installiert")
         else:
             self._note(ip, False, "gesendet, aber der TV hat die App (noch) nicht gemeldet – im Home-Menü nachsehen")
         return {"ok": ok, "url": url}

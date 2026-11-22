@@ -473,7 +473,7 @@ export function startApp(root: HTMLElement): void {
     if (!cfg.playlists.length) {
       setChannels([]);
       storage.saveChannels([]);
-      toast('Diesem TV ist noch keine Playlist zugewiesen – im Home Assistant unter GMBL TV auswählen');
+      toast('Diesem TV ist noch keine Playlist zugewiesen – im Home Assistant unter HomeTV auswählen');
       return Promise.resolve();
     }
     const multi = cfg.playlists.length > 1;
@@ -538,7 +538,7 @@ export function startApp(root: HTMLElement): void {
       })
       .catch((e: Error) => {
         if (e instanceof AuthError) forgetPairing();
-        else toast('GMBL Sync nicht erreichbar – zeige gespeicherte Kanäle');
+        else toast('HomeTV Sync nicht erreichbar – zeige gespeicherte Kanäle');
       })
       .then(() => {
         s.syncing = false;
@@ -682,7 +682,7 @@ export function startApp(root: HTMLElement): void {
     probe(base, 3000).then((ok) => {
       if (run !== connectRun) return;
       if (ok) beginPairing(base);
-      else setPhase('manual', 'Unter ' + hostOf(base) + ' antwortet kein GMBL Sync. Läuft das Add-on?');
+      else setPhase('manual', 'Unter ' + hostOf(base) + ' antwortet kein HomeTV Sync. Läuft das Add-on?');
     });
   }
 
@@ -1642,7 +1642,7 @@ export function startApp(root: HTMLElement): void {
           toast('Update auf ' + h.version + ' – wird geladen …');
           saveVodProgress(true);
           window.setTimeout(() => location.reload(), 800);
-        } else toast('GMBL TV ist aktuell (' + APP_VERSION + ')');
+        } else toast('HomeTV ist aktuell (' + APP_VERSION + ')');
         render();
       });
   }
@@ -1729,7 +1729,7 @@ export function startApp(root: HTMLElement): void {
       },
       {
         title: 'Software',
-        hint: 'GMBL TV ' + APP_VERSION + (androidAppVersion() ? ' · App ' + androidAppVersion() : ''),
+        hint: 'HomeTV ' + APP_VERSION + (androidAppVersion() ? ' · App ' + androidAppVersion() : ''),
         items: [{ label: updateBusy ? 'Prüfe …' : 'Nach Update suchen', act: checkForUpdate }],
       },
       {
@@ -1786,7 +1786,7 @@ export function startApp(root: HTMLElement): void {
   function drawNav(): void {
     const activeId = s.screen === 'settings' ? 'settings' : s.section;
     navEl.innerHTML =
-      `<div class="brand"><img class="brand-mark" src="${LOGO}" alt=""><span class="brand-text">GMBL TV</span></div>` +
+      `<div class="brand"><img class="brand-mark" src="${LOGO}" alt=""><span class="brand-text">HomeTV</span></div>` +
       nav.map((n, i) => {
         const focused = s.screen === 'main' && s.zone === 'nav' && i === s.navIndex;
         const cls =
@@ -1827,7 +1827,7 @@ export function startApp(root: HTMLElement): void {
         s.selectedGroup === FAV
           ? 'Noch keine Favoriten. OK lange drücken (oder Rot) auf einem Kanal.'
           : p.deviceToken
-            ? 'Keine Kanäle. Im Home Assistant unter GMBL TV eine Playlist für diesen TV auswählen.'
+            ? 'Keine Kanäle. Im Home Assistant unter HomeTV eine Playlist für diesen TV auswählen.'
             : 'Keine Kanäle. Einstellungen → Mit Home Assistant verbinden.'
       }</div>`;
       return;
@@ -1977,7 +1977,7 @@ export function startApp(root: HTMLElement): void {
       return;
     }
     if (!xtreamPlaylists().length && !isVirtual(s.v.selected)) {
-      vgridEl.innerHTML = '<div class="empty">Filme und Serien gibt es mit einem Xtream-Login – im Home Assistant unter GMBL TV bei der Playlist „Xtream-Login“ wählen.</div>';
+      vgridEl.innerHTML = '<div class="empty">Filme und Serien gibt es mit einem Xtream-Login – im Home Assistant unter HomeTV bei der Playlist „Xtream-Login“ wählen.</div>';
       return;
     }
     if (s.v.loading) {
@@ -2130,7 +2130,7 @@ export function startApp(root: HTMLElement): void {
          <div class="setting-title">${ICONS.sync}<span>Sync im Heimnetz</span></div>
          <div class="muted">Favoriten (Kanäle, Filme, Serien), Merkliste und Fortschritt gleichen sich über Home Assistant zwischen allen TVs ab – automatisch und mit „Jetzt synchronisieren“.</div>
        </div>
-       <div class="muted foot">GMBL TV ${APP_VERSION} · ${esc(PLATFORM_LABEL[platform])} · Zurück: schließen${
+       <div class="muted foot">HomeTV ${APP_VERSION} · ${esc(PLATFORM_LABEL[platform])} · Zurück: schließen${
          lastKeyInfo ? ' · Tastentest: ' + esc(lastKeyInfo) : ''
        }</div>`;
   }
@@ -2142,23 +2142,23 @@ export function startApp(root: HTMLElement): void {
     let body = '';
     switch (c.phase) {
       case 'search':
-        body = `<h2>Suche GMBL Sync im Heimnetz</h2>${spinner}<p class="muted">${esc(c.progress || 'Einen Moment …')}</p>`;
+        body = `<h2>Suche HomeTV Sync im Heimnetz</h2>${spinner}<p class="muted">${esc(c.progress || 'Einen Moment …')}</p>`;
         break;
       case 'loading':
         body = `<h2>${esc(c.message)}</h2>${spinner}`;
         break;
       case 'code':
         body =
-          `<p class="muted">Im Home Assistant unter <strong>GMBL TV → TV koppeln</strong> diesen Code eingeben:</p>` +
+          `<p class="muted">Im Home Assistant unter <strong>HomeTV → TV koppeln</strong> diesen Code eingeben:</p>` +
           `<div class="pair-code">${esc(c.code.slice(0, 3))}<span></span>${esc(c.code.slice(3))}</div>` +
           `<p class="muted">Server ${esc(hostOf(c.server))} · Code gilt 15 Minuten</p>` +
           `<p class="waiting">Warte auf Bestätigung …</p>`;
         break;
       case 'notfound':
         body =
-          `<h2>GMBL Sync nicht gefunden</h2>` +
+          `<h2>HomeTV Sync nicht gefunden</h2>` +
           `<p class="muted">${esc(
-            c.message || 'Läuft das GMBL-TV-Add-on im Home Assistant? Du kannst die Adresse auch selbst eingeben.',
+            c.message || 'Läuft das HomeTV-Add-on im Home Assistant? Du kannst die Adresse auch selbst eingeben.',
           )}</p>`;
         break;
       case 'manual':
@@ -2185,7 +2185,7 @@ export function startApp(root: HTMLElement): void {
         ? buttons((it) => it.cls === 'key', 'pad') + buttons((it) => it.cls !== 'key', 'connect-actions')
         : buttons(() => true, 'connect-actions');
     connectEl.innerHTML =
-      `<div class="connect-card panel"><div class="connect-brand"><img class="brand-mark" src="${LOGO}" alt=""><span>GMBL TV</span></div>` +
+      `<div class="connect-card panel"><div class="connect-brand"><img class="brand-mark" src="${LOGO}" alt=""><span>HomeTV</span></div>` +
       `<div class="connect-body">${body}</div>${actions}</div>`;
   }
 
