@@ -1836,10 +1836,6 @@ export function startApp(root: HTMLElement): void {
         hint: 'HomeTV ' + APP_VERSION + (androidAppVersion() ? ' · App ' + androidAppVersion() : ''),
         items: [{ label: updateBusy ? 'Prüfe …' : 'Nach Update suchen', act: checkForUpdate }],
       },
-      {
-        title: 'Ohne Server',
-        items: [{ label: 'Demo-Playlist laden', act: loadDemo }],
-      },
     ];
   }
 

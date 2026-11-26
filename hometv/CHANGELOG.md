@@ -1,5 +1,8 @@
 # Änderungen
 
+## 1.2.1
+- Einstellungen: Die Zeile „Ohne Server · Demo-Playlist laden“ ist entfernt.
+
 ## 1.2.0
 - Neue Einstellung „Merkliste · nach dem Anschauen“: „Manuell entfernen“ (wie bisher) oder „Automatisch entfernen“. Automatisch verschwindet ein Film von der Merkliste, sobald er fertig geschaut ist, eine Serie nach der letzten Folge. Die Einstellung gilt pro Gerät.
 
