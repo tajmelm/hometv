@@ -2718,12 +2718,26 @@ export function startApp(root: HTMLElement): void {
       else if ((p.deviceToken || p.standalone) && s.channels.length) {
         connectRun++;
         s.screen = p.deviceToken ? 'settings' : 'main';
-      } else backOrExit();
+      } else confirmExit();
     } else if (a === 'up' || a === 'down' || a === 'left' || a === 'right') moveConnectFocus(a);
   }
 
-  function backOrExit(): void {
-    if (Date.now() - s.lastBackAt < 2000) {
+  /** Back on the top level (the menu bar): ask before closing the app. */
+  function confirmExit(): void {
+    s.modal = {
+      title: 'App wirklich beenden?',
+      options: [
+        { label: '⏻ Beenden', act: quitApp },
+        { label: 'Abbrechen', act: () => undefined },
+      ],
+      index: 0,
+    };
+  }
+
+  function quitApp(): void {
+    saveVodProgress(true);
+    if (paired()) syncNow(false);
+    window.setTimeout(() => {
       if (platform === 'tizen' || platform === 'android') exitApp(platform);
       else {
         leaving = true;
@@ -2733,11 +2747,7 @@ export function startApp(root: HTMLElement): void {
           exitApp(platform);
         }
       }
-    }
-    else {
-      s.lastBackAt = Date.now();
-      toast('Nochmal Zurück zum Beenden');
-    }
+    }, 300);
   }
 
   function handleFullscreen(a: Action): void {
@@ -2880,7 +2890,8 @@ export function startApp(root: HTMLElement): void {
   function handleNav(a: Action): void {
     if (a === 'up') s.navIndex = clamp(s.navIndex - 1, 0, nav.length - 1);
     else if (a === 'down') s.navIndex = clamp(s.navIndex + 1, 0, nav.length - 1);
-    else if (a === 'right' || a === 'back') {
+    else if (a === 'back') confirmExit();
+    else if (a === 'right') {
       if (s.section === 'live') s.zone = 'groups';
       else if (s.section === 'search') s.zone = 'channels';
       else {
@@ -2896,11 +2907,7 @@ export function startApp(root: HTMLElement): void {
       else if (id === 'sync') syncNow(true);
       else if (id === 'settings') openSettings();
       else if (id === 'search') openSearch();
-      else if (id === 'exit') {
-        saveVodProgress(true);
-        if (paired()) syncNow(false);
-        window.setTimeout(() => exitApp(platform), 300);
-      }
+      else if (id === 'exit') quitApp();
     }
   }
 
@@ -2913,7 +2920,8 @@ export function startApp(root: HTMLElement): void {
     if (a === 'up') s.groupIndex = clamp(s.groupIndex - 1, 0, s.groups.length - 1);
     else if (a === 'down') s.groupIndex = clamp(s.groupIndex + 1, 0, s.groups.length - 1);
     else if (a === 'left') openNav();
-    else if (a === 'right' || a === 'back') s.zone = 'channels';
+    else if (a === 'right') s.zone = 'channels';
+    else if (a === 'back') openNav();
     else if (a === 'red') {
       const g = s.groups[s.groupIndex];
       if (g) hideGroup(g.key);
@@ -2974,7 +2982,12 @@ export function startApp(root: HTMLElement): void {
       s.groupIndex = gi >= 0 ? gi : 0;
     } else if (a === 'ok') playChannel(focusedChannel());
     else if (a === 'red') toggleFavorite(focusedChannel());
-    else if (a === 'back') backOrExit();
+    else if (a === 'back') {
+      s.zone = 'groups';
+      s.tlOffset = 0;
+      const gi = s.groups.findIndex((g) => g.key === s.selectedGroup);
+      s.groupIndex = gi >= 0 ? gi : 0;
+    }
   }
 
   function handleVod(a: Action): void {
@@ -2991,10 +3004,7 @@ export function startApp(root: HTMLElement): void {
           selectCat(cat);
           if (v.items.length || v.loading) v.zone = 'grid';
         }
-      } else if (a === 'back') {
-        s.section = 'live';
-        s.zone = 'channels';
-      }
+      } else if (a === 'back') openNav();
       return;
     }
     const { cols, rows } = gridGeometry();
@@ -3109,7 +3119,8 @@ export function startApp(root: HTMLElement): void {
       if (it) it.act();
     } else if (a === 'back') {
       s.screen = 'main';
-      s.zone = 'channels';
+      s.zone = 'nav';
+      s.navIndex = Math.max(0, nav.findIndex((n) => n.id === 'settings'));
     }
     if (s.screen === 'settings') {
       const now = settingRows();

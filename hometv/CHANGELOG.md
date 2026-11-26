@@ -1,5 +1,8 @@
 # Änderungen
 
+## 1.8.3
+- Zurück-Taste geht jetzt immer genau eine Ebene zurück: Kanalliste → Gruppen → Menüleiste (bei Filmen/Serien: Titel → Kategorien → Menüleiste, Einstellungen → Menüleiste). Erst in der Menüleiste fragt die App „App wirklich beenden?“ – das bisherige „Nochmal Zurück zum Beenden“ entfällt.
+
 ## 1.8.2
 - Flüssigere Übergänge: Die Gruppenliste gleitet beim Wechsel in die Kanalliste weich weg und kommt mit ← weich zurück. Live-TV, Filme, Serien, Suche und Einstellungen blenden beim Umschalten sanft ein, ebenso die Kanäle einer neu gewählten Gruppe (z. B. Favoriten).
 

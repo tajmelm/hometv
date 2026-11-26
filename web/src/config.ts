@@ -1,5 +1,5 @@
 /** Shown in the settings; the add-on serves this web app, so it matches the add-on version. */
-export const APP_VERSION = '1.8.2';
+export const APP_VERSION = '1.8.3';
 
 /** Port of the HomeTV add-on's TV interface. */
 export const SERVER_PORT = 8765;
