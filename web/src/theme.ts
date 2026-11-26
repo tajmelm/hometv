@@ -1,5 +1,5 @@
 export type ThemeMode = 'light' | 'dark' | 'glass';
-export type Accent = 'hometv' | 'blue' | 'red' | 'green' | 'yellow' | 'orange' | 'graphite' | 'mono';
+export type Accent = 'hometv' | 'blue' | 'red' | 'green' | 'yellow' | 'orange' | 'graphite';
 
 export const MODES: { id: ThemeMode; label: string }[] = [
   { id: 'light', label: 'Hell' },
@@ -43,14 +43,6 @@ export const ACCENTS: AccentDef[] = [
     onAccent: '#FFFFFF',
     fill: 'linear-gradient(100deg, #9a9aa1 0%, #3a3a3e 100%)',
     glow: ['150,150,158', '70,70,76'],
-  },
-  {
-    id: 'mono',
-    label: 'Schwarz-Weiß',
-    color: '#FFFFFF',
-    onAccent: '#000000',
-    fill: 'linear-gradient(100deg, #ffffff 0%, #7c7c7c 100%)',
-    glow: ['255,255,255', '40,40,40'],
   },
 ];
 

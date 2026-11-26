@@ -1,5 +1,10 @@
 # Änderungen
 
+## 1.11.0
+- Feiertags-Designs mit Deko in den freien Flächen: Weihnachten mit Christbaumkugeln, Weihnachtsmann, Rentieren, Bäumen und Geschenken; Halloween mit Kürbissen, Geistern und Fledermäusen; Ostern mit bunten Eiern, Osterhasen und Gras. Die Deko sitzt neben der Uhr in der Info-Leiste, als Girlande über der Zeitleiste und – wenn Platz ist – unter dem letzten Sender.
+- Einstellungen → Feiertags-Designs: neben „Automatisch“ und „Aus“ lassen sich Halloween, Weihnachten und Ostern auch fest auswählen (zum Ansehen).
+- Die Akzentfarbe „Schwarz-Weiß“ ist wieder entfernt.
+
 ## 1.10.2
 - Weihnachts-Design schon ab 1. Dezember (bis 1. Jänner).
 

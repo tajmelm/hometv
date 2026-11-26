@@ -1,4 +1,5 @@
 import { parseM3u, type Channel } from './m3u';
+import { decoHtml } from './deco';
 import { accentSwatch, applyScale, applyTheme, ACCENTS, MODES, seasonOn, SEASONS, UI_SCALES } from './theme';
 import * as storage from './storage';
 import { Html5Player, HybridPlayer, nativeBridge, type PlayerAdapter } from './player';
@@ -234,6 +235,7 @@ export function startApp(root: HTMLElement): void {
           <div class="panel-title" id="channels-title"></div>
           <div class="tl-head" id="tlhead"></div>
           <div class="list" id="channels"></div>
+          <div id="chdeco"></div>
         </section>
       </section>
       <section class="vod" id="vod">
@@ -269,6 +271,8 @@ export function startApp(root: HTMLElement): void {
   const channelsEl = $('channels');
   const channelsTitleEl = $('channels-title');
   const tlHeadEl = $('tlhead');
+  const chDecoEl = $('chdeco');
+  let decoShown = '';
   const infoEl = $('info');
   const previewEl = $('preview');
   const previewEmptyEl = $('preview-empty');
@@ -1960,8 +1964,15 @@ export function startApp(root: HTMLElement): void {
   }
 
   /** Theme from the settings – or the holiday design of the day, if switched on. */
+  /** The holiday design shown right now (null = none or switched off). */
+  const seasonChoice = () => p.season || (p.seasonal === false ? 'off' : 'auto');
+  const activeSeason = () => {
+    const c = seasonChoice();
+    return c === 'off' ? null : c === 'auto' ? seasonOn() : c;
+  };
+
   function applyLook(): void {
-    applyTheme(p.mode, p.accent, p.seasonal === false ? null : seasonOn());
+    applyTheme(p.mode, p.accent, activeSeason());
   }
 
   function settingRows(): SettingRow[] {
@@ -2002,13 +2013,22 @@ export function startApp(root: HTMLElement): void {
           const list = (Object.keys(SEASONS) as (keyof typeof SEASONS)[])
             .map((k) => SEASONS[k].label + ' ' + SEASONS[k].when)
             .join(' · ');
-          return (now && p.seasonal !== false ? 'gerade aktiv: ' + SEASONS[now].label + ' (ersetzt Modus und Akzentfarbe) · ' : '') + list;
+          return (now && seasonChoice() === 'auto' ? 'gerade aktiv: ' + SEASONS[now].label + ' · ' : '') + 'Automatisch: ' + list;
         })(),
-        items: [true, false].map((on) => ({
-          label: on ? 'Automatisch' : 'Aus',
-          active: (p.seasonal !== false) === on,
+        items: (
+          [
+            ['auto', 'Automatisch'],
+            ['halloween', SEASONS.halloween.label],
+            ['christmas', SEASONS.christmas.label],
+            ['easter', SEASONS.easter.label],
+            ['off', 'Aus'],
+          ] as [NonNullable<typeof p.season>, string][]
+        ).map(([id, label]) => ({
+          label,
+          active: seasonChoice() === id,
           act: () => {
-            p.seasonal = on;
+            p.season = id;
+            p.seasonal = undefined;
             persist();
             applyLook();
           },
@@ -2218,6 +2238,11 @@ export function startApp(root: HTMLElement): void {
   let shownGroup = '';
   function drawChannels(): void {
     const group = s.groups.find((g) => g.key === s.selectedGroup);
+    const season = activeSeason();
+    if ((season || '') !== decoShown) {
+      decoShown = season || '';
+      chDecoEl.innerHTML = decoHtml(season, 'title') + decoHtml(season, 'bottom');
+    }
     if (s.selectedGroup !== shownGroup) {
       // another group: let its channels fade in instead of popping up
       shownGroup = s.selectedGroup;
@@ -2318,6 +2343,15 @@ export function startApp(root: HTMLElement): void {
         );
       })
       .join('');
+    // holiday decoration below the last channel – only where the list leaves room for it
+    if (decoShown) {
+      const rem = remFs();
+      const shown = Math.min(count, s.visible.length - s.channelOffset);
+      const free = channelsEl.clientHeight - shown * ROW_REM * rem;
+      const panel = channelsEl.parentElement as HTMLElement;
+      panel.classList.toggle('deco-room', free >= 3.6 * rem);
+      panel.style.setProperty('--deco-free', Math.min(free / rem - 0.4, 4.6) + 'rem');
+    }
   }
 
   function drawInfo(): void {
@@ -2351,7 +2385,8 @@ export function startApp(root: HTMLElement): void {
                ? 'OK: abspielen · OK lang: Optionen · ◀▶: Programm blättern · ←: Gruppen'
                : 'OK: abspielen · OK nochmal: Vollbild · →: Favorit-Button · ←: Gruppen'
            }</div>`
-        : '<div class="info-epg">Keine Kanäle geladen</div>');
+        : '<div class="info-epg">Keine Kanäle geladen</div>') +
+      decoHtml(activeSeason(), 'info');
   }
 
   function drawPreview(): void {

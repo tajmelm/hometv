@@ -1721,18 +1721,6 @@ html.native-video .app.is-fullscreen .preview-empty {
   }
 }
 
-/* Schwarz-Weiß accent: the focused row is (nearly) white, so its programme blocks turn dark */
-[data-accent='mono'] .row.focused .pb {
-  background-color: rgba(0, 0, 0, 0.08);
-}
-[data-accent='mono'] .row.focused .pb.cur {
-  background-color: rgba(0, 0, 0, 0.16);
-}
-[data-accent='mono'] .row.focused .pb.sel {
-  background-color: #000;
-  color: #fff;
-}
-
 /* ---------- holiday designs (glass look in seasonal colours) ---------- */
 [data-season='halloween'] {
   --bg: radial-gradient(70rem 45rem at 10% -10%, rgba(255, 110, 20, 0.45), transparent 60%),
@@ -1753,4 +1741,51 @@ html.native-video .app.is-fullscreen .preview-empty {
     radial-gradient(60rem 40rem at 105% 110%, rgba(244, 154, 193, 0.38), transparent 60%),
     radial-gradient(50rem 30rem at 60% 40%, rgba(122, 211, 240, 0.16), transparent 60%),
     linear-gradient(160deg, #0c1210, #07060b);
+}
+
+/* decorations of the holiday designs: in empty spots, never in the way */
+.info,
+.channels {
+  position: relative;
+}
+.deco {
+  position: absolute;
+  pointer-events: none;
+  z-index: 0;
+}
+.deco svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.deco-info {
+  top: 0.6rem;
+  right: 6.5rem;
+  width: 17rem;
+  height: 6rem;
+}
+.deco-title {
+  top: 0.4rem;
+  left: 22%;
+  right: 22%;
+  height: 2.6rem;
+}
+.deco-bottom {
+  display: none;
+  left: 1rem;
+  right: 1rem;
+  bottom: 0.3rem;
+  height: var(--deco-free, 4rem);
+  opacity: 0.9;
+}
+.channels.deco-room .deco-bottom {
+  display: block;
+}
+#chdeco {
+  display: contents;
+}
+.info > :not(.deco),
+.channels > :not(.deco):not(#chdeco) {
+  position: relative;
+  z-index: 1;
 }
