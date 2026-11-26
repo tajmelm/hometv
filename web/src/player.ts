@@ -120,7 +120,10 @@ export class Html5Player implements PlayerAdapter {
     v.muted = false;
     if (this.vod) {
       // Films/episodes come as MP4 with the picture untouched: the TV's own player decodes it
-      // exactly as before (HEVC too), only the sound is new.
+      // exactly as before (HEVC too), only the sound is new. The element is emptied first –
+      // swapping the source of a running video left the sound slightly behind after seeking.
+      v.removeAttribute('src');
+      v.load();
       v.src = url;
       v.play().catch(() => {});
       return true;

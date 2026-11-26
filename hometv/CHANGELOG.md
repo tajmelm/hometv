@@ -1,5 +1,8 @@
 # Änderungen
 
+## 1.5.4
+- Filme und Serien mit umgewandeltem Ton: Nach dem Spulen lief der Ton weiterhin knapp hinter dem Bild. Der Player wird beim Spulen jetzt komplett neu gestartet statt nur die Quelle zu tauschen.
+
 ## 1.5.3
 - Filme und Serien mit umgewandeltem Ton: Nach dem Vor- oder Zurückspulen lief der Ton dem Bild hinterher. Jedes Spulen startet die Umwandlung jetzt an der neuen Stelle neu (kurze Ladepause), dadurch bleiben Bild und Ton synchron.
 
