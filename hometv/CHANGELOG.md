@@ -1,5 +1,8 @@
 # Änderungen
 
+## 1.8.8
+- EPG-Zeitleiste: zeigt immer mindestens die letzten 15 Minuten (z. B. um 22:32 ab 22:00), die laufende Sendung wird also nicht mehr am linken Rand abgeschnitten. Sehr kurze Sendungen erscheinen als schmaler Block ohne abgeschnittene Buchstaben.
+
 ## 1.8.7
 - Live-TV: Der Abstand zwischen Menüleiste und Gruppenliste ist jetzt genauso groß wie zwischen den anderen Bereichen.
 

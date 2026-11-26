@@ -419,12 +419,13 @@ export function startApp(root: HTMLElement): void {
 
   /** Start of the guide window next to the channel list. */
   function tlStart(): number {
-    return Math.floor(Date.now() / 1800000) * 1800 + s.tlOffset * 1800;
+    // always keep at least the last 15 minutes in view, like TiviMate
+    return Math.floor((Date.now() / 1000 - 900) / 1800) * 1800 + s.tlOffset * 1800;
   }
 
   /** The time the focused programme is picked at: now, or the left edge when scrolled ahead. */
   function tlPick(): number | undefined {
-    return s.tlOffset > 0 ? tlStart() + 300 : undefined;
+    return s.tlOffset > 0 ? Math.max(Date.now() / 1000, tlStart() + 300) : undefined;
   }
 
   const gridMode = () => paired() && epg.available;
@@ -2267,7 +2268,10 @@ export function startApp(root: HTMLElement): void {
                 .map((x) => {
                   const cur = x[0] <= nowS && x[1] > nowS;
                   const sel = focused && x[0] <= pick && x[1] > pick;
-                  return `<span class="pb${cur ? ' cur' : ''}${sel ? ' sel' : ''}" style="left:${pct(x[0])}%;width:${pct(x[1]) - pct(x[0])}%"><span>${esc(x[2])}</span></span>`;
+                  const w = pct(x[1]) - pct(x[0]);
+                  // too narrow for a readable title: just the block
+                  const label = w >= 3 ? `<span>${esc(x[2])}</span>` : '';
+                  return `<span class="pb${cur ? ' cur' : ''}${sel ? ' sel' : ''}" style="left:${pct(x[0])}%;width:${w}%">${label}</span>`;
                 })
                 .join('')
             : `<span class="pb none" style="left:0;width:100%"><span>${epg.loading ? 'Wird geladen …' : 'Keine Information'}</span></span>`;
