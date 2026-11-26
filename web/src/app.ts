@@ -341,6 +341,88 @@ export function startApp(root: HTMLElement): void {
       : `<span class="logo logo-fallback">${esc(initials(c.name))}</span>`;
   }
 
+  // ---------- programme guide (EPG) from the add-on ----------
+  /** [start, stop (unix seconds), title, description] */
+  type Prog = [number, number, string, string];
+  const EPG_TTL_MS = 30 * 60 * 1000;
+  const epg = {
+    data: new Map<string, { at: number; items: Prog[] }>(),
+    pending: new Set<string>(),
+    timer: 0,
+    loading: false,
+    available: true,
+  };
+
+  /** Programmes of a channel (fetched in the background on first use). */
+  function epgOf(c: Channel | undefined): Prog[] {
+    if (!c || !c.tvgId || !paired()) return [];
+    const e = epg.data.get(c.tvgId);
+    if (!e || Date.now() - e.at > EPG_TTL_MS) {
+      epg.pending.add(c.tvgId);
+      if (!epg.timer) epg.timer = window.setTimeout(fetchEpg, 120);
+    }
+    return e ? e.items : [];
+  }
+
+  function fetchEpg(): void {
+    epg.timer = 0;
+    const ids = Array.from(epg.pending).slice(0, 400);
+    ids.forEach((id) => {
+      epg.pending.delete(id);
+      // mark as asked, so drawing does not ask again while the request runs
+      const old = epg.data.get(id);
+      epg.data.set(id, { at: Date.now(), items: old ? old.items : [] });
+    });
+    if (!ids.length) return;
+    const now = Date.now() / 1000;
+    fetch((p.server as string).replace(/\/+$/, '') + '/api/v1/epg', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + p.deviceToken, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ids, from: now - 3600, to: now + 12 * 3600 }),
+    })
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status))))
+      .then((j: { items?: Record<string, Prog[]>; loading?: boolean; available?: boolean }) => {
+        const items = j.items || {};
+        epg.loading = !!j.loading;
+        epg.available = !!j.available || !!j.loading;
+        // still loading on the add-on: ask again in 20 s
+        const at = j.loading ? Date.now() - EPG_TTL_MS + 20000 : Date.now();
+        ids.forEach((id) => epg.data.set(id, { at, items: items[id] || [] }));
+        render();
+      })
+      .catch(() => {
+        ids.forEach((id) => {
+          const old = epg.data.get(id);
+          epg.data.set(id, { at: Date.now() - EPG_TTL_MS + 60000, items: old ? old.items : [] });
+        });
+      });
+  }
+
+  /** Current and next programme. */
+  function nowNext(c: Channel | undefined): { cur?: Prog; next?: Prog } {
+    const items = epgOf(c);
+    const now = Date.now() / 1000;
+    const i = items.findIndex((x) => x[0] <= now && x[1] > now);
+    if (i >= 0) return { cur: items[i], next: items[i + 1] };
+    return { next: items.find((x) => x[0] > now) };
+  }
+
+  function hm(t: number): string {
+    const d = new Date(t * 1000);
+    return pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+  }
+
+  function progPct(x: Prog): number {
+    return Math.max(0, Math.min(100, ((Date.now() / 1000 - x[0]) / (x[1] - x[0])) * 100));
+  }
+
+  function epgMissing(c: Channel | undefined): string {
+    if (!paired()) return 'Programminfos gibt es mit Home Assistant';
+    if (epg.loading) return 'Programm wird geladen …';
+    if (!c || !c.tvgId) return 'Kein Programm für diesen Sender';
+    return epg.available ? 'Kein Programm für diesen Sender' : 'Kein EPG hinterlegt';
+  }
+
   function clock(): string {
     const d = new Date();
     return pad2(d.getHours()) + ':' + pad2(d.getMinutes());
@@ -2093,7 +2175,12 @@ export function startApp(root: HTMLElement): void {
           `<div class="${cls}" data-channel="${idx}">` +
           `<span class="num">${c.number}</span>${logoHtml(c)}` +
           `<span class="name">${esc(c.name)}</span>` +
-          `<span class="epg">Kein EPG</span>` +
+          (() => {
+            const cur = nowNext(c).cur;
+            return cur
+              ? `<span class="epg"><span class="epg-t">${esc(cur[2])}</span><span class="epg-bar"><span style="width:${progPct(cur)}%"></span></span></span>`
+              : '<span class="epg"></span>';
+          })() +
           (isFav(c) && !focused ? `<span class="fav">${ICONS.star}</span>` : '') +
           (playing ? '<span class="live-dot"></span>' : '') +
           (moving
@@ -2120,7 +2207,20 @@ export function startApp(root: HTMLElement): void {
              <div class="info-name"><span class="num">${c.number}</span>${esc(c.name)}${isFav(c) ? `<span class="fav">${ICONS.star}</span>` : ''}</div>
              <div class="muted">${esc(c.group)}</div>
            </div></div>
-           <div class="info-epg">Programminfos (EPG) kommen im nächsten Schritt</div>
+           ${(() => {
+             const nn = nowNext(c);
+             if (!nn.cur && !nn.next) return `<div class="info-epg">${esc(epgMissing(c))}</div>`;
+             return (
+               '<div class="info-epg">' +
+               (nn.cur
+                 ? `<div class="epg-now"><span class="epg-time">${hm(nn.cur[0])}–${hm(nn.cur[1])}</span>${esc(nn.cur[2])}</div>` +
+                   `<div class="epg-bar big"><span style="width:${progPct(nn.cur)}%"></span></div>` +
+                   (nn.cur[3] ? `<div class="epg-desc">${esc(nn.cur[3])}</div>` : '')
+                 : '') +
+               (nn.next ? `<div class="epg-next"><span class="epg-time">Danach ${hm(nn.next[0])}</span>${esc(nn.next[2])}</div>` : '') +
+               '</div>'
+             );
+           })()}
            <div class="info-hints">OK: abspielen · OK nochmal: Vollbild · →: Favorit-Button · ←: Gruppen</div>`
         : '<div class="info-epg">Keine Kanäle geladen</div>');
   }
@@ -2174,7 +2274,17 @@ export function startApp(root: HTMLElement): void {
       ? `<div class="overlay-bar">${logoHtml(c)}
            <div class="overlay-main">
              <div class="info-name"><span class="num">${c.number}</span>${esc(c.name)}${isFav(c) ? `<span class="fav">${ICONS.star}</span>` : ''}</div>
-             <div class="muted">${esc(c.group)} · Programminfos folgen mit EPG</div>
+             ${(() => {
+               const nn = nowNext(c);
+               if (!nn.cur && !nn.next) return `<div class="muted">${esc(c.group)}</div>`;
+               return (
+                 (nn.cur
+                   ? `<div class="epg-now"><span class="epg-time">${hm(nn.cur[0])}–${hm(nn.cur[1])}</span>${esc(nn.cur[2])}</div>` +
+                     `<div class="epg-bar big"><span style="width:${progPct(nn.cur)}%"></span></div>`
+                   : '') +
+                 (nn.next ? `<div class="epg-next"><span class="epg-time">Danach ${hm(nn.next[0])}</span>${esc(nn.next[2])}</div>` : '')
+               );
+             })()}
            </div>
            <div class="overlay-side"><div class="clock">${clock()}</div>
              <span class="row-btn fs-fav${s.fsFav ? ' focused' : ''}" data-fsfav="1">${isFav(c) ? '★ Favorit' : '☆ Favorit'}</span>

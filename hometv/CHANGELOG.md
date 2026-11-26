@@ -1,5 +1,9 @@
 # Änderungen
 
+## 1.7.0
+- Programminfos (EPG): Die Kanalliste zeigt die laufende Sendung mit Fortschrittsbalken, die Info-Leiste die Sendung mit Uhrzeit, Beschreibung und was danach kommt, ebenso die Einblendung im Vollbild.
+- Das Add-on lädt das EPG (bei Xtream automatisch vom Anbieter, sonst die eingetragene XMLTV-Adresse) alle 6 Stunden, behält nur die nächsten 36 Stunden und schickt den TVs nur die Sender, die gerade angezeigt werden. Beim allerersten Laden steht kurz „Programm wird geladen …“.
+
 ## 1.6.0
 - Android/Fire TV: Filme und Serien laufen jetzt im eingebauten Player der App (ExoPlayer, wie bei TiviMate). Dolby-Ton (AC3/EAC3) und HEVC spielt der Fire TV damit direkt ab – ohne Umwandlung in Home Assistant, Bild und Ton bleiben auch beim Spulen synchron. Kann der TV einen Titel trotzdem nicht abspielen, springt die App automatisch auf den bisherigen Weg mit Ton-Umwandlung zurück.
 - Dafür ist die neue Android-App 1.0.7 nötig: im HomeTV-Panel bei „Android / Fire TV“ neu installieren. Ältere App-Versionen spielen weiter wie bisher.

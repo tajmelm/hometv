@@ -11,6 +11,7 @@ Two HTTP servers in one process, standard library only:
     GET  /api/v1/playlist/<id>         M3U download through the add-on (no CORS problems)
     GET  /api/v1/xtream/<id>?action=…  Xtream API through the add-on (films, series)
     GET  /api/v1/news/<id>             new series / series with new episodes (tracked here)
+    POST /api/v1/epg                   programme guide for channel ids {ids, from?, to?}
     GET  /api/v1/tc/start?t=…&u=…      live stream with sound converted to AAC (ffmpeg, HLS)
     GET  /api/v1/tc/vod?t=…&u=…&ss=…   film/episode from a position on: picture untouched, sound
                                        AAC, streamed as fragmented MP4 for the TV's own player
@@ -47,8 +48,9 @@ mimetypes.add_type("application/vnd.android.package-archive", ".apk")
 from android import Android
 from vidaa import Vidaa
 from transcode import Transcoder, start_vod_stream, stop_vod_stream
+from epg import EpgStore
 
-VERSION = "1.6.0"
+VERSION = "1.7.0"
 SYNC_KINDS = ("favorites", "watchlist", "progress")
 DAY_MS = 24 * 3600 * 1000
 TOMBSTONE_TTL_MS = 30 * DAY_MS  # "removed from favourites" markers
@@ -728,6 +730,7 @@ STORE = None  # set in main()
 VIDAA = None  # Hisense VIDAA installer, set in main()
 ANDROID = None  # Android / Fire TV installer over ADB, set in main()
 TRANSCODER = None  # live sound conversion, set in main()
+EPG = None  # programme guide, set in main()
 
 
 # --------------------------------------------------------------------------- http helpers
@@ -1071,6 +1074,39 @@ class TvHandler(BaseHandler):
             STORE.touch(device)
             return self.send_json(200, {"state": state, "serverTime": now_ms()})
 
+        if path == "/api/v1/epg" and method == "POST":
+            device = self._device()
+            if not device:
+                return self.send_error_json(401, "Gerät nicht gekoppelt")
+            try:
+                body = self.read_json()
+            except ValueError as e:
+                return self.send_error_json(400, str(e))
+            ids = [str(x) for x in (body.get("ids") or []) if x][:800]
+            now = time.time()
+            try:
+                frm = float(body.get("from") or now - 1800)
+                to = float(body.get("to") or now + 6 * 3600)
+            except (TypeError, ValueError):
+                return self.send_error_json(400, "Ungültiger Zeitraum")
+            guides, loading = [], False
+            for pid in device.get("playlistIds", []):
+                p = STORE.playlist(pid)
+                if not p:
+                    continue
+                url = resolve_playlist(p).get("epgUrl")
+                if not url:
+                    continue
+                g = EPG.guide(p["id"], url, p.get("userAgent") or DEFAULT_UA)
+                if g is None:
+                    loading = True
+                else:
+                    guides.append(g)
+                loading = loading or EPG.is_loading(p["id"]) and g is None
+            STORE.touch(device)
+            return self.send_json(200, {"items": EPG.lookup(guides, ids, frm, to), "loading": loading,
+                                        "available": bool(guides)})
+
         m = re.fullmatch(r"/api/v1/news/([\w-]+)", path)
         if m and method == "GET":
             device = self._device()
@@ -1271,6 +1307,8 @@ def main():
     ANDROID = Android(DATA_DIR, APK_DIR, log, app_url)
     global TRANSCODER
     TRANSCODER = Transcoder(log)
+    global EPG
+    EPG = EpgStore(DATA_DIR, log)
     tv = ThreadingHTTPServer(("0.0.0.0", TV_PORT), TvHandler)
     admin = ThreadingHTTPServer(("0.0.0.0", ADMIN_PORT), AdminHandler)
     threading.Thread(target=admin.serve_forever, daemon=True).start()

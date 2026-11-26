@@ -284,6 +284,67 @@ img.brand-mark {
 .info-epg {
   color: var(--text-2);
   font-size: 1.05rem;
+  min-width: 0;
+}
+/* programme guide */
+.epg-now {
+  color: var(--text);
+  font-size: 1.15rem;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.epg-time {
+  color: var(--accent);
+  font-weight: 600;
+  margin-right: 0.6rem;
+}
+.epg-next {
+  margin-top: 0.5rem;
+  color: var(--text-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.epg-next .epg-time {
+  color: var(--text-3);
+}
+.epg-desc {
+  margin-top: 0.5rem;
+  color: var(--text-2);
+  font-size: 0.95rem;
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.epg-bar {
+  display: block;
+  height: 0.2rem;
+  margin-top: 0.3rem;
+  border-radius: 0.2rem;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+.epg-bar.big {
+  height: 0.3rem;
+  margin-top: 0.5rem;
+}
+.epg-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--accent-fill);
+}
+.row.focused .epg-bar > span {
+  background: currentColor;
+}
+.epg-t {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .info-hints {
   margin-top: auto !important;
