@@ -1,5 +1,10 @@
 # Änderungen
 
+## 1.12.0
+- Neues Feiertags-Design „Nikolaus & Krampus“ am 6. Dezember: Nikolaus mit Mitra und Stab, Krampus mit Hörnern, Kette und Rute, goldene Glocken.
+- Kleine Szene im aufgeklappten Menü (zwischen „Synchronisieren“ und den unteren Einträgen): Weihnachtsmann im Schlitten mit Rentieren, Vogelscheuche mit Krähe und Geist zu Halloween, Osterhase mit Eier-Rucksack, Nikolaus und Krampus.
+- Einstellungen → Feiertags-Designs: auch „Nikolaus“ fest wählbar.
+
 ## 1.11.0
 - Feiertags-Designs mit Deko in den freien Flächen: Weihnachten mit Christbaumkugeln, Weihnachtsmann, Rentieren, Bäumen und Geschenken; Halloween mit Kürbissen, Geistern und Fledermäusen; Ostern mit bunten Eiern, Osterhasen und Gras. Die Deko sitzt neben der Uhr in der Info-Leiste, als Girlande über der Zeitleiste und – wenn Platz ist – unter dem letzten Sender.
 - Einstellungen → Feiertags-Designs: neben „Automatisch“ und „Aus“ lassen sich Halloween, Weihnachten und Ostern auch fest auswählen (zum Ansehen).

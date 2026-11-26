@@ -83,7 +83,7 @@ export function applyScale(scale: number | undefined): void {
 }
 
 // ---------- holiday designs (optional, on by default) ----------
-export type Season = 'halloween' | 'christmas' | 'easter';
+export type Season = 'halloween' | 'nikolaus' | 'christmas' | 'easter';
 
 export const SEASONS: Record<Season, { label: string; when: string; def: AccentDef }> = {
   halloween: {
@@ -96,6 +96,18 @@ export const SEASONS: Record<Season, { label: string; when: string; def: AccentD
       onAccent: '#FFFFFF',
       fill: 'linear-gradient(100deg, #ffb01f 0%, #ff6a1a 45%, #c0392b 70%, #8e3dff 100%)',
       glow: ['255,110,20', '140,40,220'],
+    },
+  },
+  nikolaus: {
+    label: 'Nikolaus & Krampus',
+    when: '6.12.',
+    def: {
+      id: 'red',
+      label: 'Nikolaus & Krampus',
+      color: '#E8B33A',
+      onAccent: '#1A0D05',
+      fill: 'linear-gradient(100deg, #f2c94c 0%, #e8913a 40%, #c0262f 75%, #7a1420 100%)',
+      glow: ['192,38,47', '90,40,20'],
     },
   },
   christmas: {
@@ -148,6 +160,7 @@ export function seasonOn(date: Date = new Date()): Season | null {
   const m = date.getMonth() + 1;
   const d = date.getDate();
   if ((m === 10 && d >= 28) || (m === 11 && d === 1)) return 'halloween';
+  if (m === 12 && d === 6) return 'nikolaus';
   if (m === 12 || (m === 1 && d === 1)) return 'christmas';
   const easter = easterSunday(date.getFullYear());
   const day = new Date(date.getFullYear(), date.getMonth(), d).getTime();

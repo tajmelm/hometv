@@ -1728,6 +1728,12 @@ html.native-video .app.is-fullscreen .preview-empty {
     radial-gradient(circle, rgba(255, 170, 60, 0.22) 0.07rem, transparent 0.1rem) 1rem 2rem / 13rem 11rem,
     linear-gradient(160deg, #140904, #060208);
 }
+[data-season='nikolaus'] {
+  --bg: radial-gradient(70rem 45rem at 10% -10%, rgba(192, 38, 47, 0.4), transparent 60%),
+    radial-gradient(60rem 40rem at 105% 110%, rgba(232, 179, 58, 0.22), transparent 60%),
+    radial-gradient(circle, rgba(255, 255, 255, 0.35) 0.07rem, transparent 0.11rem) 0 0 / 8rem 8rem,
+    linear-gradient(160deg, #140608, #060304);
+}
 [data-season='christmas'] {
   /* a little snow on a dark green/red night */
   --bg: radial-gradient(70rem 45rem at 10% -10%, rgba(200, 30, 45, 0.42), transparent 60%),
@@ -1788,4 +1794,25 @@ html.native-video .app.is-fullscreen .preview-empty {
 .channels > :not(.deco):not(#chdeco) {
   position: relative;
   z-index: 1;
+}
+
+/* holiday scene in the open menu bar */
+.deco-nav-slot {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+.deco-nav-slot + .nav-item {
+  margin-top: 0;
+}
+.deco-nav {
+  left: 0.5rem;
+  right: 0.5rem;
+  top: 0.5rem;
+  bottom: 0.5rem;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+.app.nav-open .deco-nav {
+  opacity: 1;
 }

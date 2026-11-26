@@ -2019,6 +2019,7 @@ export function startApp(root: HTMLElement): void {
           [
             ['auto', 'Automatisch'],
             ['halloween', SEASONS.halloween.label],
+            ['nikolaus', 'Nikolaus'],
             ['christmas', SEASONS.christmas.label],
             ['easter', SEASONS.easter.label],
             ['off', 'Aus'],
@@ -2216,7 +2217,12 @@ export function startApp(root: HTMLElement): void {
           (n.id === activeId ? ' active' : '') +
           (n.id === 'sync' && s.syncing ? ' spinning' : '') +
           (n.id === 'exit' ? ' exit' : '');
-        return `<div class="${cls}" data-nav="${i}">${n.icon}<span>${n.label}</span></div>`;
+        // holiday scene in the free space of the open menu, above the bottom entries
+        const slot =
+          (n.id === 'exit' || (n.id === 'settings' && !nav.some((m) => m.id === 'exit'))) && activeSeason()
+            ? `<div class="deco-nav-slot">${decoHtml(activeSeason(), 'nav')}</div>`
+            : '';
+        return `${slot}<div class="${cls}" data-nav="${i}">${n.icon}<span>${n.label}</span></div>`;
       }).join('');
   }
 
