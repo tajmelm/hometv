@@ -1,5 +1,9 @@
 # Änderungen
 
+## 1.8.4
+- Übergänge ruckeln nicht mehr: Beim Ein- und Ausklappen der Gruppen ändert sich das Layout nur einmal, gleiten tun die Bereiche danach per Grafikchip (statt die ganze Liste in jedem Bild neu zu berechnen).
+- Die Beenden-Abfrage hat zusätzlich „Neu starten“: lädt HomeTV frisch vom Add-on (praktisch nach einem Update).
+
 ## 1.8.3
 - Zurück-Taste geht jetzt immer genau eine Ebene zurück: Kanalliste → Gruppen → Menüleiste (bei Filmen/Serien: Titel → Kategorien → Menüleiste, Einstellungen → Menüleiste). Erst in der Menüleiste fragt die App „App wirklich beenden?“ – das bisherige „Nochmal Zurück zum Beenden“ entfällt.
 

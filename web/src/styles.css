@@ -1507,20 +1507,44 @@ html.native-video .app.is-fullscreen .preview-empty {
 }
 
 /* ---------- programme guide next to the channel list (like TiviMate) ---------- */
-/* the live groups slide away while the channel list has the focus, and come back on ← */
-.app > .groups {
-  transition: width 0.24s ease, margin-left 0.24s ease, opacity 0.2s ease, border-color 0.24s ease,
-    box-shadow 0.24s ease;
-}
-.app > .groups > * {
-  min-width: 17rem; /* clip instead of re-wrapping while the width changes */
-}
+/* the live groups make room while the channel list has the focus, and come back on ← */
 .app.groups-collapsed > .groups {
-  width: 0;
-  margin-left: -1rem;
-  opacity: 0;
-  border-color: transparent;
-  box-shadow: none;
+  display: none;
+}
+@keyframes main-from-right {
+  from {
+    transform: translate3d(18rem, 0, 0);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes main-from-left {
+  from {
+    transform: translate3d(-18rem, 0, 0);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes groups-in {
+  from {
+    opacity: 0;
+    transform: translate3d(-6rem, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.app.anim-collapse > .main {
+  animation: main-from-right 0.22s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.app.anim-expand > .main {
+  animation: main-from-left 0.22s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.app.anim-expand > .groups {
+  animation: groups-in 0.22s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 .tl-head {
   padding: 0 0.5rem;
@@ -1647,7 +1671,7 @@ html.native-video .app.is-fullscreen .preview-empty {
 @keyframes view-in {
   from {
     opacity: 0;
-    transform: translateY(0.6rem);
+    transform: translate3d(0, 0.6rem, 0);
   }
   to {
     opacity: 1;
@@ -1669,10 +1693,6 @@ html.native-video .app.is-fullscreen .preview-empty {
   animation: view-in 0.26s ease both;
 }
 /* .main holds the fullscreen video: fade only – a transform would trap the fixed player */
-.app > .main,
-.app > .groups {
-  animation: fade-in 0.26s ease; /* no fill: the collapsed groups keep their own opacity */
-}
 .list-in {
   animation: view-in 0.24s ease both;
 }

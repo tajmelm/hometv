@@ -2105,8 +2105,24 @@ export function startApp(root: HTMLElement): void {
     render();
   }
 
+  // Groups in/out: the layout switches at once and the panels slide with transform/opacity
+  // only – animating the width re-lays out the whole list every frame (stutters on Fire TV).
+  let wasCollapsed: boolean | null = null;
+  let groupsAnim = '';
+  let groupsAnimTimer = 0;
+
   function draw(): void {
     trackLive();
+    const collapsed = s.zone === 'channels' && s.screen === 'main' && s.section === 'live' && !pointerMode;
+    if (wasCollapsed !== null && collapsed !== wasCollapsed && s.screen === 'main' && s.section === 'live') {
+      groupsAnim = collapsed ? ' anim-collapse' : ' anim-expand';
+      clearTimeout(groupsAnimTimer);
+      groupsAnimTimer = window.setTimeout(() => {
+        groupsAnim = '';
+        appEl.classList.remove('anim-collapse', 'anim-expand');
+      }, 260);
+    }
+    wasCollapsed = collapsed;
     // In the TV browser the remote may only move a mouse pointer – then a visible back button helps.
     const canGoBack =
       !!s.modal || s.fullscreen || !!s.detail || s.screen === 'settings' || (s.screen === 'main' && s.section !== 'live');
@@ -2119,7 +2135,8 @@ export function startApp(root: HTMLElement): void {
       (s.screen === 'main' && s.section === 'search' ? ' is-search' : '') +
       (s.zone === 'nav' && s.screen === 'main' ? ' nav-open' : '') +
       // like TiviMate: in the channel list the groups make room for the programme guide
-      (s.zone === 'channels' && s.screen === 'main' && s.section === 'live' && !pointerMode ? ' groups-collapsed' : '') +
+      (collapsed ? ' groups-collapsed' : '') +
+      groupsAnim +
       (s.fullscreen ? ' is-fullscreen' : '');
     drawModal();
     if (s.screen === 'connect') {
@@ -2728,10 +2745,23 @@ export function startApp(root: HTMLElement): void {
       title: 'App wirklich beenden?',
       options: [
         { label: '⏻ Beenden', act: quitApp },
+        { label: '↻ Neu starten', act: restartApp },
         { label: 'Abbrechen', act: () => undefined },
       ],
       index: 0,
     };
+  }
+
+  /** Loads the app fresh from the add-on (e.g. after an update). */
+  function restartApp(): void {
+    saveVodProgress(true);
+    if (paired()) syncNow(false);
+    toast('HomeTV startet neu …');
+    window.setTimeout(() => {
+      leaving = true;
+      player.stop();
+      location.reload();
+    }, 400);
   }
 
   function quitApp(): void {
