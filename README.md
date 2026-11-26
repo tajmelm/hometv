@@ -3,6 +3,12 @@
 Eigener IPTV-Player für den privaten Gebrauch. Bedienung und Aufbau wie man es von
 den großen TV-Playern kennt, eigenes Design, und dazu Sync im Heimnetz.
 
+## Neueste Änderungen
+
+Alle Änderungen stehen in [hometv/CHANGELOG.md](hometv/CHANGELOG.md), jede Version
+auch unter [Releases](../../releases). In Home Assistant zeigt die App (Add-on) den
+Changelog beim Update an.
+
 ## Aufbau des Projekts
 
 ```
