@@ -160,7 +160,7 @@
         </label>
       </div>
       <div class="row">
-        <label>EPG-Adresse (XMLTV) <span id="epg-auto" hidden>– leer lassen = vom Xtream-Server</span><input id="pl-epg" type="url" placeholder="http://…/epg.xml.gz"></label>
+        <label>EPG-Adresse (XMLTV) <span id="epg-auto" hidden>– leer lassen = vom Xtream-Server</span><span id="epg-opt">(optional)</span><input id="pl-epg" type="url" placeholder="http://…/epg.xml.gz"></label>
       </div>
       <div class="row">
         <label>User-Agent (optional)<input id="pl-ua" placeholder="nur wenn der Anbieter einen bestimmten verlangt"></label>
@@ -522,6 +522,7 @@
     Array.prototype.forEach.call(document.querySelectorAll('.seg button'), function (b) { b.classList.toggle('on', b.getAttribute('data-type') === t); });
     Array.prototype.forEach.call(document.querySelectorAll('[data-for]'), function (r) { r.hidden = r.getAttribute('data-for') !== t; });
     $('epg-auto').hidden = t !== 'xtream';
+    $('epg-opt').hidden = t === 'xtream';
   }
   document.querySelector('.seg').addEventListener('click', function (e) {
     var b = e.target.closest('[data-type]');
