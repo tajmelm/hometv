@@ -2120,7 +2120,7 @@ export function startApp(root: HTMLElement): void {
       groupsAnimTimer = window.setTimeout(() => {
         groupsAnim = '';
         appEl.classList.remove('anim-collapse', 'anim-expand');
-      }, 260);
+      }, 450);
     }
     wasCollapsed = collapsed;
     // In the TV browser the remote may only move a mouse pointer – then a visible back button helps.

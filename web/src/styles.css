@@ -1550,10 +1550,10 @@ html.native-video .app.is-fullscreen .preview-empty {
   animation: main-from-right 0.22s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 .app.anim-expand > .main {
-  animation: main-from-left 0.22s cubic-bezier(0.2, 0.7, 0.2, 1);
+  animation: main-from-left 0.38s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 .app.anim-expand > .groups {
-  animation: groups-in 0.22s cubic-bezier(0.2, 0.7, 0.2, 1);
+  animation: groups-in 0.38s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 .tl-head {
   padding: 0 0.5rem;

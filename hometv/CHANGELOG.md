@@ -1,5 +1,8 @@
 # Änderungen
 
+## 1.8.6
+- Das Zurückgleiten von der Kanalliste zu den Gruppen läuft etwas langsamer und dadurch ruhiger.
+
 ## 1.8.5
 - Abfragen und Menüs (z. B. „App wirklich beenden?“) sind jetzt zentriert und symmetrisch; das Ein/Aus-Zeichen, das manche TVs nicht darstellen konnten, ist entfernt.
 
