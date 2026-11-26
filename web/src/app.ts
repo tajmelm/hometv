@@ -2744,8 +2744,8 @@ export function startApp(root: HTMLElement): void {
     s.modal = {
       title: 'App wirklich beenden?',
       options: [
-        { label: '⏻ Beenden', act: quitApp },
-        { label: '↻ Neu starten', act: restartApp },
+        { label: 'Beenden', act: quitApp },
+        { label: 'Neu starten', act: restartApp },
         { label: 'Abbrechen', act: () => undefined },
       ],
       index: 0,

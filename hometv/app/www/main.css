@@ -1129,9 +1129,18 @@ img.brand-mark {
   display: flex;
 }
 .modal-card {
-  width: 40rem;
-  padding: 2rem 2.25rem;
+  min-width: 32rem;
+  max-width: 52rem;
+  padding: 2rem 2.5rem;
   background: var(--panel);
+  text-align: center;
+}
+.modal-card .detail-buttons {
+  justify-content: center;
+  margin-top: 0.5rem;
+}
+.modal-card .detail-buttons .cbtn {
+  margin: 0.4rem 0.4rem 0;
 }
 [data-mode='glass'] .modal-card {
   background: rgba(18, 20, 30, 0.92);

@@ -1,5 +1,8 @@
 # Änderungen
 
+## 1.8.5
+- Abfragen und Menüs (z. B. „App wirklich beenden?“) sind jetzt zentriert und symmetrisch; das Ein/Aus-Zeichen, das manche TVs nicht darstellen konnten, ist entfernt.
+
 ## 1.8.4
 - Übergänge ruckeln nicht mehr: Beim Ein- und Ausklappen der Gruppen ändert sich das Layout nur einmal, gleiten tun die Bereiche danach per Grafikchip (statt die ganze Liste in jedem Bild neu zu berechnen).
 - Die Beenden-Abfrage hat zusätzlich „Neu starten“: lädt HomeTV frisch vom Add-on (praktisch nach einem Update).
