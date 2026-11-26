@@ -2765,10 +2765,11 @@ export function startApp(root: HTMLElement): void {
     }
   }
 
-  // ---- seeking: one press = 30 s, holding the key speeds up, the jump happens on release
-  const seek = { active: false, target: 0, dir: 1, startedAt: 0, lastStep: 0, timer: 0 };
+  // ---- seeking with ◀ ▶: taps jump 5, 10, then 15 s; holding the key speeds up to 1 min
+  // steps. The on-screen buttons keep 30 s. The jump itself happens once the presses stop.
+  const seek = { active: false, target: 0, dir: 1, startedAt: 0, lastStep: 0, timer: 0, taps: 0, holdFrom: 0 };
 
-  function seekStep(dir: number, repeat: boolean): void {
+  function seekStep(dir: number, repeat: boolean, fixed?: number): void {
     const now = Date.now();
     if (!seek.active || seek.dir !== dir) {
       seek.active = true;
@@ -2776,10 +2777,19 @@ export function startApp(root: HTMLElement): void {
       seek.startedAt = now;
       seek.target = player.position();
       seek.lastStep = 0;
+      seek.taps = 0;
     }
     if (repeat && now - seek.lastStep < 250) return; // TV remotes repeat very fast
-    const held = now - seek.startedAt;
-    const step = held < 1500 ? 30 : held < 4000 ? 60 : held < 8000 ? 180 : 600;
+    if (!repeat) {
+      seek.taps++;
+      seek.holdFrom = now;
+    }
+    const held = repeat ? now - seek.holdFrom : 0;
+    const step = fixed
+      ? fixed
+      : repeat
+        ? held < 1500 ? 15 : held < 3500 ? 30 : 60
+        : seek.taps === 1 ? 5 : seek.taps === 2 ? 10 : 15;
     const dur = player.duration();
     seek.target = Math.max(0, seek.target + dir * step);
     if (dur > 0) seek.target = Math.min(seek.target, dur - 2);
@@ -2805,12 +2815,12 @@ export function startApp(root: HTMLElement): void {
   }
 
   function controlAction(index: number): void {
-    if (index === 0) seekStep(-1, false);
+    if (index === 0) seekStep(-1, false, 30);
     else if (index === 1) togglePlay();
     else if (index === 2) {
       stopVod();
       return;
-    } else if (index === 3) seekStep(1, false);
+    } else if (index === 3) seekStep(1, false, 30);
     if (index === 0 || index === 3) commitSeek();
   }
 
