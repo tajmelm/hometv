@@ -1323,9 +1323,27 @@ export function startApp(root: HTMLElement): void {
     const dur = player.duration();
     if (dur > 0 && pos > 5) {
       sync.setProgress(v.key, pos, dur, v.meta);
+      pruneWatchlist(v);
       if (pushNow) syncNow(false);
       else scheduleSync();
     }
+  }
+
+  /** Setting "Merkliste: automatisch entfernen": a watched film, or a series whose last
+   *  episode was watched, leaves the watchlist. */
+  function pruneWatchlist(v: VodPlayback): void {
+    if (!p.watchlistAuto) return;
+    const pr = progressOf(v.key);
+    if (!pr || !pr.watched) return;
+    let key = v.key;
+    if (v.meta.type === 'episode') {
+      if ((v.episodes && v.episodes.length) || !v.meta.seriesId) return;
+      key = 'series:' + v.meta.playlistId + ':' + v.meta.seriesId;
+    }
+    if (!sync.isOn('watchlist', key)) return;
+    sync.toggle('watchlist', key);
+    scheduleSync();
+    toast('Von der Merkliste entfernt');
   }
 
   function stopVod(): void {
@@ -1417,6 +1435,7 @@ export function startApp(root: HTMLElement): void {
     if (!v) return;
     const dur = player.duration();
     sync.setProgress(v.key, dur, dur, v.meta); // counts as watched
+    pruneWatchlist(v);
     if (nextOf(v) && autoplayOn() && autoplay.cancelled !== v.key) playNextEpisode();
     else stopVod();
     render();
@@ -1802,6 +1821,14 @@ export function startApp(root: HTMLElement): void {
         items: [
           { label: 'Autoplay an', active: autoplayOn(), act: () => { p.autoplay = true; persist(); } },
           { label: 'Autoplay aus', active: !autoplayOn(), act: () => { p.autoplay = false; persist(); } },
+        ],
+      },
+      {
+        title: 'Merkliste',
+        hint: 'nach dem Anschauen',
+        items: [
+          { label: 'Manuell entfernen', active: !p.watchlistAuto, act: () => { p.watchlistAuto = false; persist(); } },
+          { label: 'Automatisch entfernen', active: !!p.watchlistAuto, act: () => { p.watchlistAuto = true; persist(); } },
         ],
       },
       {

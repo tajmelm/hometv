@@ -1,5 +1,8 @@
 # Änderungen
 
+## 1.2.0
+- Neue Einstellung „Merkliste · nach dem Anschauen“: „Manuell entfernen“ (wie bisher) oder „Automatisch entfernen“. Automatisch verschwindet ein Film von der Merkliste, sobald er fertig geschaut ist, eine Serie nach der letzten Folge. Die Einstellung gilt pro Gerät.
+
 ## 1.1.1
 - Serien: Die Folgenliste misst jetzt, wie viele Folgen wirklich auf den Bildschirm passen. Die letzte Folge einer Staffel wird nicht mehr abgeschnitten, auch bei größerer Schrift.
 - Einstellungen: Bei großer Schrift lässt sich die Seite jetzt scrollen; die gewählte Zeile bleibt beim Navigieren immer sichtbar.
