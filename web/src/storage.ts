@@ -6,6 +6,8 @@ import type { DeviceConfig } from './sync';
 export interface Persisted {
   mode: ThemeMode;
   accent: Accent;
+  /** Holiday designs (Halloween, Christmas, Easter) switch on by themselves (default on). */
+  seasonal?: boolean;
   /** UI size: 1 = normal, 1.15 = large, 1.3 = extra large. */
   uiScale?: number;
   /** Live TV groups hidden on this TV. */

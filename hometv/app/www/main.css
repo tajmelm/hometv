@@ -1761,3 +1761,25 @@ html.native-video .app.is-fullscreen .preview-empty {
   background-color: #000;
   color: #fff;
 }
+
+/* ---------- holiday designs (glass look in seasonal colours) ---------- */
+[data-season='halloween'] {
+  --bg: radial-gradient(70rem 45rem at 10% -10%, rgba(255, 110, 20, 0.45), transparent 60%),
+    radial-gradient(60rem 40rem at 105% 110%, rgba(140, 40, 220, 0.42), transparent 60%),
+    radial-gradient(circle, rgba(255, 170, 60, 0.22) 0.07rem, transparent 0.1rem) 1rem 2rem / 13rem 11rem,
+    linear-gradient(160deg, #140904, #060208);
+}
+[data-season='christmas'] {
+  /* a little snow on a dark green/red night */
+  --bg: radial-gradient(70rem 45rem at 10% -10%, rgba(200, 30, 45, 0.42), transparent 60%),
+    radial-gradient(60rem 40rem at 105% 110%, rgba(20, 140, 80, 0.4), transparent 60%),
+    radial-gradient(circle, rgba(255, 255, 255, 0.45) 0.07rem, transparent 0.11rem) 0 0 / 7rem 7rem,
+    radial-gradient(circle, rgba(255, 255, 255, 0.28) 0.06rem, transparent 0.09rem) 3.5rem 2.3rem / 11rem 9rem,
+    linear-gradient(160deg, #06140d, #08040a);
+}
+[data-season='easter'] {
+  --bg: radial-gradient(70rem 45rem at 10% -10%, rgba(255, 209, 102, 0.38), transparent 60%),
+    radial-gradient(60rem 40rem at 105% 110%, rgba(244, 154, 193, 0.38), transparent 60%),
+    radial-gradient(50rem 30rem at 60% 40%, rgba(122, 211, 240, 0.16), transparent 60%),
+    linear-gradient(160deg, #0c1210, #07060b);
+}

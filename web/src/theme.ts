@@ -45,11 +45,15 @@ export function accentSwatch(a: AccentDef): string {
   return a.fill || a.color;
 }
 
-export function applyTheme(mode: ThemeMode, accent: Accent): void {
-  const a = ACCENTS.find((x) => x.id === accent) || ACCENTS[0];
+export function applyTheme(mode: ThemeMode, accent: Accent, season?: Season | null): void {
   const root = document.documentElement;
+  // a holiday design takes over: glass look in its own colours
+  if (season) mode = 'glass';
+  if (season) root.setAttribute('data-season', season);
+  else root.removeAttribute('data-season');
+  const a = season ? SEASONS[season].def : ACCENTS.find((x) => x.id === accent) || ACCENTS[0];
   root.setAttribute('data-mode', mode);
-  root.setAttribute('data-accent', a.id);
+  root.setAttribute('data-accent', season ? 'season' : a.id);
   const hex = a.color.replace('#', '');
   const rgb = parseInt(hex.slice(0, 2), 16) + ',' + parseInt(hex.slice(2, 4), 16) + ',' + parseInt(hex.slice(4, 6), 16);
   root.style.setProperty('--accent', a.color);
@@ -77,4 +81,79 @@ export const UI_SCALES: { value: number; label: string }[] = [
 /** Everything is sized in rem, so one factor on the root scales text and layout together. */
 export function applyScale(scale: number | undefined): void {
   document.documentElement.style.setProperty('--ui-scale', String(scale || 1));
+}
+
+// ---------- holiday designs (optional, on by default) ----------
+export type Season = 'halloween' | 'christmas' | 'easter';
+
+export const SEASONS: Record<Season, { label: string; when: string; def: AccentDef }> = {
+  halloween: {
+    label: 'Halloween',
+    when: '28.10.–1.11.',
+    def: {
+      id: 'orange',
+      label: 'Halloween',
+      color: '#FF7A18',
+      onAccent: '#FFFFFF',
+      fill: 'linear-gradient(100deg, #ffb01f 0%, #ff6a1a 45%, #c0392b 70%, #8e3dff 100%)',
+      glow: ['255,110,20', '140,40,220'],
+    },
+  },
+  christmas: {
+    label: 'Weihnachten',
+    when: '23.12.–1.1.',
+    def: {
+      id: 'red',
+      label: 'Weihnachten',
+      color: '#E0303A',
+      onAccent: '#FFFFFF',
+      fill: 'linear-gradient(100deg, #b3121f 0%, #e0303a 45%, #e8613c 70%, #d9a530 100%)',
+      glow: ['200,30,45', '20,140,80'],
+    },
+  },
+  easter: {
+    label: 'Ostern',
+    when: 'Karwoche bis Ostermontag',
+    def: {
+      id: 'green',
+      label: 'Ostern',
+      color: '#8AC926',
+      onAccent: '#1A1A1A',
+      fill: 'linear-gradient(100deg, #ffd166 0%, #a8e05f 40%, #7ad3f0 70%, #f49ac1 100%)',
+      glow: ['255,209,102', '244,154,193'],
+    },
+  },
+};
+
+/** Easter Sunday (Gregorian calendar, anonymous algorithm). */
+export function easterSunday(year: number): Date {
+  const a = year % 19;
+  const b = Math.floor(year / 100);
+  const c = year % 100;
+  const d = Math.floor(b / 4);
+  const e = b % 4;
+  const f = Math.floor((b + 8) / 25);
+  const g = Math.floor((b - f + 1) / 3);
+  const h = (19 * a + b - d - g + 15) % 30;
+  const i = Math.floor(c / 4);
+  const k = c % 4;
+  const l = (32 + 2 * e + 2 * i - h - k) % 7;
+  const m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const month = Math.floor((h + l - 7 * m + 114) / 31);
+  const day = ((h + l - 7 * m + 114) % 31) + 1;
+  return new Date(year, month - 1, day);
+}
+
+/** The holiday design for a day: Halloween 28.10.–1.11., Christmas 23.12.–1.1., Easter Monday of Holy Week to Easter Monday. */
+export function seasonOn(date: Date = new Date()): Season | null {
+  const m = date.getMonth() + 1;
+  const d = date.getDate();
+  if ((m === 10 && d >= 28) || (m === 11 && d === 1)) return 'halloween';
+  if ((m === 12 && d >= 23) || (m === 1 && d === 1)) return 'christmas';
+  const easter = easterSunday(date.getFullYear());
+  const day = new Date(date.getFullYear(), date.getMonth(), d).getTime();
+  const from = new Date(easter.getFullYear(), easter.getMonth(), easter.getDate() - 6).getTime();
+  const to = new Date(easter.getFullYear(), easter.getMonth(), easter.getDate() + 1).getTime();
+  if (day >= from && day <= to) return 'easter';
+  return null;
 }

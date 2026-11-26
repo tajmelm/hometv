@@ -1,5 +1,9 @@
 # Änderungen
 
+## 1.10.0
+- Feiertags-Designs: HomeTV stellt sich zu Halloween (28.10.–1.11., Orange/Lila), Weihnachten (23.12.–1.1., Rot/Grün mit etwas Schnee) und Ostern (Karwoche bis Ostermontag, Pastell) von selbst auf ein passendes Design um – danach wieder auf dein eigenes.
+- In den Einstellungen unter „Feiertags-Designs“ abschaltbar (Standard: Automatisch).
+
 ## 1.9.0
 - Zwei neue Designs in den Einstellungen: „Grau“ (neutrales Grau/Schwarz ohne Farbstich) und „Schwarz-Weiß“ (reines Schwarz, Auswahl in Weiß mit schwarzer Schrift – die Akzentfarbe wird dabei nicht verwendet).
 - Neue Schriftgröße „Riesig“ (eine Stufe über „Sehr groß“).

@@ -1,5 +1,5 @@
 import { parseM3u, type Channel } from './m3u';
-import { accentSwatch, applyScale, applyTheme, ACCENTS, MODES, UI_SCALES } from './theme';
+import { accentSwatch, applyScale, applyTheme, ACCENTS, MODES, seasonOn, SEASONS, UI_SCALES } from './theme';
 import * as storage from './storage';
 import { Html5Player, HybridPlayer, nativeBridge, type PlayerAdapter } from './player';
 import { toAction, type Action } from './keys';
@@ -1959,6 +1959,11 @@ export function startApp(root: HTMLElement): void {
       .catch(() => toast('Home Assistant nicht erreichbar'));
   }
 
+  /** Theme from the settings – or the holiday design of the day, if switched on. */
+  function applyLook(): void {
+    applyTheme(p.mode, p.accent, p.seasonal === false ? null : seasonOn());
+  }
+
   function settingRows(): SettingRow[] {
     const last = sync.lastSync ? new Date(sync.lastSync) : null;
     const syncHint =
@@ -1973,7 +1978,7 @@ export function startApp(root: HTMLElement): void {
           act: () => {
             p.mode = m.id;
             persist();
-            applyTheme(p.mode, p.accent);
+            applyLook();
           },
         })),
       },
@@ -1986,7 +1991,26 @@ export function startApp(root: HTMLElement): void {
           act: () => {
             p.accent = a.id;
             persist();
-            applyTheme(p.mode, p.accent);
+            applyLook();
+          },
+        })),
+      },
+      {
+        title: 'Feiertags-Designs',
+        hint: (() => {
+          const now = seasonOn();
+          const list = (Object.keys(SEASONS) as (keyof typeof SEASONS)[])
+            .map((k) => SEASONS[k].label + ' ' + SEASONS[k].when)
+            .join(' · ');
+          return (now && p.seasonal !== false ? 'gerade aktiv: ' + SEASONS[now].label + ' (ersetzt Modus und Akzentfarbe) · ' : '') + list;
+        })(),
+        items: [true, false].map((on) => ({
+          label: on ? 'Automatisch' : 'Aus',
+          active: (p.seasonal !== false) === on,
+          act: () => {
+            p.seasonal = on;
+            persist();
+            applyLook();
           },
         })),
       },
@@ -3506,8 +3530,9 @@ export function startApp(root: HTMLElement): void {
   });
 
   // ---------- boot ----------
-  applyTheme(p.mode, p.accent);
+  applyLook();
   applyScale(p.uiScale);
+  setInterval(applyLook, 3600 * 1000);
   if (paired() || p.standalone) {
     s.screen = 'main';
     s.syncing = paired(); // shows "Synchronisiere …" until the cache is read
