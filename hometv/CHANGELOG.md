@@ -1,10 +1,13 @@
 # Änderungen
 
+## 1.10.2
+- Weihnachts-Design schon ab 1. Dezember (bis 1. Jänner).
+
 ## 1.10.1
 - „Grau“ und „Schwarz-Weiß“ sind jetzt Akzentfarben (Verlauf aus zwei Farben wie bei „HomeTV“) statt eigener Modi – kombinierbar mit Hell, Dunkel und Glas.
 
 ## 1.10.0
-- Feiertags-Designs: HomeTV stellt sich zu Halloween (28.10.–1.11., Orange/Lila), Weihnachten (23.12.–1.1., Rot/Grün mit etwas Schnee) und Ostern (Karwoche bis Ostermontag, Pastell) von selbst auf ein passendes Design um – danach wieder auf dein eigenes.
+- Feiertags-Designs: HomeTV stellt sich zu Halloween (28.10.–1.11., Orange/Lila), Weihnachten (1.12.–1.1., Rot/Grün mit etwas Schnee) und Ostern (Karwoche bis Ostermontag, Pastell) von selbst auf ein passendes Design um – danach wieder auf dein eigenes.
 - In den Einstellungen unter „Feiertags-Designs“ abschaltbar (Standard: Automatisch).
 
 ## 1.9.0

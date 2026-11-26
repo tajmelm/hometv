@@ -108,7 +108,7 @@ export const SEASONS: Record<Season, { label: string; when: string; def: AccentD
   },
   christmas: {
     label: 'Weihnachten',
-    when: '23.12.–1.1.',
+    when: '1.12.–1.1.',
     def: {
       id: 'red',
       label: 'Weihnachten',
@@ -151,12 +151,12 @@ export function easterSunday(year: number): Date {
   return new Date(year, month - 1, day);
 }
 
-/** The holiday design for a day: Halloween 28.10.–1.11., Christmas 23.12.–1.1., Easter Monday of Holy Week to Easter Monday. */
+/** The holiday design for a day: Halloween 28.10.–1.11., Christmas 1.12.–1.1., Easter Monday of Holy Week to Easter Monday. */
 export function seasonOn(date: Date = new Date()): Season | null {
   const m = date.getMonth() + 1;
   const d = date.getDate();
   if ((m === 10 && d >= 28) || (m === 11 && d === 1)) return 'halloween';
-  if ((m === 12 && d >= 23) || (m === 1 && d === 1)) return 'christmas';
+  if (m === 12 || (m === 1 && d === 1)) return 'christmas';
   const easter = easterSunday(date.getFullYear());
   const day = new Date(date.getFullYear(), date.getMonth(), d).getTime();
   const from = new Date(easter.getFullYear(), easter.getMonth(), easter.getDate() - 6).getTime();
