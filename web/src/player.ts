@@ -256,15 +256,8 @@ export class Html5Player implements PlayerAdapter {
     const d = this.duration();
     const t = Math.max(0, d > 0 ? Math.min(seconds, d - 1) : seconds);
     if (this.transcoding && this.vod) {
-      // inside what is already loaded: jump there; otherwise convert from the new position
-      const v = this.element;
-      const rel = t - this.offset;
-      for (let i = 0; i < v.buffered.length; i++) {
-        if (rel >= v.buffered.start(i) && rel <= v.buffered.end(i) - 1) {
-          v.currentTime = rel;
-          return;
-        }
-      }
+      // Always convert anew from the new position: jumping inside the streamed MP4 lets
+      // many TV players lose the sync between picture and sound.
       this.startTranscode(t);
       return;
     }

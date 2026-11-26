@@ -48,7 +48,7 @@ from android import Android
 from vidaa import Vidaa
 from transcode import Transcoder, start_vod_stream, stop_vod_stream
 
-VERSION = "1.5.2"
+VERSION = "1.5.3"
 SYNC_KINDS = ("favorites", "watchlist", "progress")
 DAY_MS = 24 * 3600 * 1000
 TOMBSTONE_TTL_MS = 30 * DAY_MS  # "removed from favourites" markers
