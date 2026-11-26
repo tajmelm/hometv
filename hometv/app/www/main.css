@@ -49,6 +49,35 @@ html {
   --shadow: 0 0.4rem 1.6rem rgba(20, 30, 50, 0.08);
   color-scheme: light;
 }
+[data-mode='graphite'] {
+  --bg: linear-gradient(180deg, #1c1c1f, #0b0b0c);
+  --panel: #232326;
+  --panel-2: #2f2f33;
+  --border: rgba(255, 255, 255, 0.06);
+  --text: #f2f2f2;
+  --text-2: #a6a6ab;
+  --text-3: #6e6e74;
+  --accent-soft: rgba(var(--accent-rgb), 0.18);
+  --shadow: 0 0.5rem 2rem rgba(0, 0, 0, 0.45);
+  color-scheme: dark;
+}
+[data-mode='mono'] {
+  --bg: #000;
+  --panel: #0b0b0b;
+  --panel-2: #1c1c1c;
+  --border: rgba(255, 255, 255, 0.28);
+  --text: #ffffff;
+  --text-2: #d0d0d0;
+  --text-3: #8c8c8c;
+  --accent-soft: rgba(255, 255, 255, 0.2);
+  --shadow: none;
+  color-scheme: dark;
+}
+[data-mode='mono'] .row.focused,
+[data-mode='mono'] .cbtn.focused,
+[data-mode='mono'] .chip.focused {
+  box-shadow: none;
+}
 [data-mode='glass'] {
   --bg: radial-gradient(70rem 45rem at 10% -10%, rgba(var(--glow1-rgb), 0.5), transparent 60%),
     radial-gradient(60rem 40rem at 105% 110%, rgba(var(--glow2-rgb), 0.38), transparent 60%),
@@ -1719,4 +1748,16 @@ html.native-video .app.is-fullscreen .preview-empty {
     animation: none;
     transition: none;
   }
+}
+
+/* black and white theme: the focused row is white, so its programme blocks turn dark */
+[data-mode='mono'] .row.focused .pb {
+  background-color: rgba(0, 0, 0, 0.08);
+}
+[data-mode='mono'] .row.focused .pb.cur {
+  background-color: rgba(0, 0, 0, 0.16);
+}
+[data-mode='mono'] .row.focused .pb.sel {
+  background-color: #000;
+  color: #fff;
 }

@@ -1,5 +1,9 @@
 # Änderungen
 
+## 1.9.0
+- Zwei neue Designs in den Einstellungen: „Grau“ (neutrales Grau/Schwarz ohne Farbstich) und „Schwarz-Weiß“ (reines Schwarz, Auswahl in Weiß mit schwarzer Schrift – die Akzentfarbe wird dabei nicht verwendet).
+- Neue Schriftgröße „Riesig“ (eine Stufe über „Sehr groß“).
+
 ## 1.8.8
 - EPG-Zeitleiste: zeigt immer mindestens die letzten 15 Minuten (z. B. um 22:32 ab 22:00), die laufende Sendung wird also nicht mehr am linken Rand abgeschnitten. Sehr kurze Sendungen erscheinen als schmaler Block ohne abgeschnittene Buchstaben.
 

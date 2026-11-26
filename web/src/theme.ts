@@ -1,10 +1,12 @@
-export type ThemeMode = 'light' | 'dark' | 'glass';
+export type ThemeMode = 'light' | 'dark' | 'glass' | 'graphite' | 'mono';
 export type Accent = 'hometv' | 'blue' | 'red' | 'green' | 'yellow' | 'orange';
 
 export const MODES: { id: ThemeMode; label: string }[] = [
   { id: 'light', label: 'Hell' },
   { id: 'dark', label: 'Dunkel' },
   { id: 'glass', label: 'Glas' },
+  { id: 'graphite', label: 'Grau' },
+  { id: 'mono', label: 'Schwarz-Weiß' },
 ];
 
 interface AccentDef {
@@ -56,12 +58,20 @@ export function applyTheme(mode: ThemeMode, accent: Accent): void {
   root.style.setProperty('--accent-fill', a.fill || a.color);
   root.style.setProperty('--glow1-rgb', a.glow ? a.glow[0] : rgb);
   root.style.setProperty('--glow2-rgb', a.glow ? a.glow[1] : rgb);
+  if (mode === 'mono') {
+    // black and white only: focus = white with black text, the colour choice is ignored
+    root.style.setProperty('--accent', '#ffffff');
+    root.style.setProperty('--accent-rgb', '255,255,255');
+    root.style.setProperty('--on-accent', '#000000');
+    root.style.setProperty('--accent-fill', '#ffffff');
+  }
 }
 
 export const UI_SCALES: { value: number; label: string }[] = [
   { value: 1, label: 'Normal' },
   { value: 1.15, label: 'Groß' },
   { value: 1.3, label: 'Sehr groß' },
+  { value: 1.45, label: 'Riesig' },
 ];
 
 /** Everything is sized in rem, so one factor on the root scales text and layout together. */
