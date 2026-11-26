@@ -17,18 +17,15 @@ import time
 
 ROOT = "/tmp/hometv-tc"
 IDLE_SECONDS = 40  # no segment request for this long -> stop ffmpeg
-VOD_IDLE_SECONDS = 15 * 60  # films/episodes: pauses are allowed
+MAX_VOD_STREAMS = 3
 MAX_SESSIONS = 3  # e.g. one per TV; the oldest is stopped first
 READY_TIMEOUT = 20  # seconds until the first playlist must exist
 
 
 class Session:
-    def __init__(self, sid, url, user_agent, log, start=None):
+    def __init__(self, sid, url, user_agent, log):
         self.id = sid
         self.url = url
-        # start is set for films/episodes: the whole file from there on, kept for seeking.
-        self.start = start
-        self.vod = start is not None
         self.dir = os.path.join(ROOT, sid)
         self.last_access = time.time()
         os.makedirs(self.dir, exist_ok=True)
@@ -37,22 +34,13 @@ class Session:
             "-user_agent", user_agent,
             "-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "5",
             "-fflags", "+genpts",
-        ]
-        if self.vod:
-            # films/episodes: a little faster than real time, so the disk does not fill up
-            cmd += ["-ss", "%.1f" % start, "-readrate", "3"]
-        cmd += [
             "-i", url,
             "-map", "0:v:0?", "-map", "0:a:0?",
             "-c:v", "copy",
             "-c:a", "aac", "-b:a", "192k", "-ac", "2",
             "-f", "hls",
-            "-hls_time", "4",
-        ]
-        cmd += (["-hls_list_size", "0", "-hls_playlist_type", "event", "-hls_flags", "independent_segments"]
-                if self.vod else
-                ["-hls_list_size", "8", "-hls_flags", "delete_segments+independent_segments+omit_endlist"])
-        cmd += [
+            "-hls_time", "4", "-hls_list_size", "8",
+            "-hls_flags", "delete_segments+independent_segments+omit_endlist",
             "-hls_segment_filename", os.path.join(self.dir, "s%05d.ts"),
             os.path.join(self.dir, "index.m3u8"),
         ]
@@ -102,24 +90,18 @@ class Transcoder:
     def available():
         return shutil.which("ffmpeg") is not None
 
-    def start(self, url, user_agent, start=None):
-        """Returns a ready session for this stream (reused if it already runs) or None.
-
-        start (seconds) = film/episode from that position on."""
+    def start(self, url, user_agent):
+        """Returns a ready session for this stream (reused if it already runs) or None."""
         with self.lock:
             for s in self.sessions.values():
-                if s.url == url and s.start == start and (s.alive() or s.vod):
+                if s.url == url and s.alive():
                     s.last_access = time.time()
                     return s
-            for s in [x for x in self.sessions.values() if x.url == url]:
-                # the same film from another position: the old conversion is no longer needed
-                del self.sessions[s.id]
-                s.stop()
             while len(self.sessions) >= MAX_SESSIONS:
                 oldest = min(self.sessions.values(), key=lambda x: x.last_access)
                 del self.sessions[oldest.id]
                 oldest.stop()
-            sess = Session(secrets.token_urlsafe(12), url, user_agent, self.log, start)
+            sess = Session(secrets.token_urlsafe(12), url, user_agent, self.log)
             self.sessions[sess.id] = sess
         self.log("Ton-Umwandlung gestartet (%d aktiv)" % len(self.sessions))
         if sess.wait_ready():
@@ -147,10 +129,56 @@ class Transcoder:
             time.sleep(5)
             now = time.time()
             with self.lock:
-                old = [s for s in self.sessions.values()
-                       if now - s.last_access > (VOD_IDLE_SECONDS if s.vod else IDLE_SECONDS) or (not s.alive() and not s.vod)]
+                old = [s for s in self.sessions.values() if now - s.last_access > IDLE_SECONDS or not s.alive()]
                 for s in old:
                     del self.sessions[s.id]
             for s in old:
                 s.stop()
 
+
+_vod_lock = threading.Lock()
+_vod_procs = []
+
+
+def start_vod_stream(url, user_agent, start):
+    """ffmpeg for a film/episode from start (seconds): picture copied, sound AAC, fragmented
+    MP4 on stdout. At most MAX_VOD_STREAMS at once – the oldest is stopped."""
+    cmd = [
+        "ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error",
+        "-user_agent", user_agent,
+        "-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "5",
+    ]
+    if start > 0:
+        cmd += ["-ss", "%.1f" % start]
+    cmd += [
+        "-i", url,
+        "-map", "0:v:0?", "-map", "0:a:0?",
+        "-c:v", "copy",
+        "-c:a", "aac", "-b:a", "192k", "-ac", "2",
+        "-f", "mp4", "-movflags", "frag_keyframe+empty_moov+default_base_moof",
+        "pipe:1",
+    ]
+    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    with _vod_lock:
+        _vod_procs.append(proc)
+        while len(_vod_procs) > MAX_VOD_STREAMS:
+            _kill(_vod_procs.pop(0))
+    return proc
+
+
+def stop_vod_stream(proc):
+    with _vod_lock:
+        if proc in _vod_procs:
+            _vod_procs.remove(proc)
+    _kill(proc)
+
+
+def _kill(proc):
+    if proc.poll() is None:
+        proc.kill()
+    try:
+        proc.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        pass
+    if proc.stdout:
+        proc.stdout.close()

@@ -12,7 +12,8 @@ Two HTTP servers in one process, standard library only:
     GET  /api/v1/xtream/<id>?action=…  Xtream API through the add-on (films, series)
     GET  /api/v1/news/<id>             new series / series with new episodes (tracked here)
     GET  /api/v1/tc/start?t=…&u=…      live stream with sound converted to AAC (ffmpeg, HLS)
-                                       (&ss=seconds: film/episode from that position on)
+    GET  /api/v1/tc/vod?t=…&u=…&ss=…   film/episode from a position on: picture untouched, sound
+                                       AAC, streamed as fragmented MP4 for the TV's own player
     GET  /api/v1/tc/<session>/<file>   playlist and segments of that conversion
     GET  /…                            optional: serves the web app from ./www
 
@@ -45,9 +46,9 @@ mimetypes.add_type("application/vnd.android.package-archive", ".apk")
 
 from android import Android
 from vidaa import Vidaa
-from transcode import Transcoder
+from transcode import Transcoder, start_vod_stream, stop_vod_stream
 
-VERSION = "1.5.0"
+VERSION = "1.5.1"
 SYNC_KINDS = ("favorites", "watchlist", "progress")
 DAY_MS = 24 * 3600 * 1000
 TOMBSTONE_TTL_MS = 30 * DAY_MS  # "removed from favourites" markers
@@ -910,15 +911,18 @@ class TvHandler(BaseHandler):
             reason = getattr(e, "reason", e)
             self.send_error_json(502, "Anbieter nicht erreichbar: %s" % reason)
 
-    def start_transcode(self, query):
-        """The <video> element cannot send headers, so the device token comes as ?t=."""
+    def tc_target(self, query):
+        """Checks ?t= and ?u= of a conversion request. Returns (device, playlist, stream) or
+        None after sending the error. The <video> element cannot send headers, hence ?t=."""
         device = STORE.device_by_token(query.get("t", [""])[0])
         if not device:
-            return self.send_error_json(401, "Gerät nicht gekoppelt")
+            self.send_error_json(401, "Gerät nicht gekoppelt")
+            return None
         stream = query.get("u", [""])[0]
         target = urllib.parse.urlparse(stream)
         if target.scheme not in ("http", "https") or not target.hostname:
-            return self.send_error_json(400, "Ungültige Stream-Adresse")
+            self.send_error_json(400, "Ungültige Stream-Adresse")
+            return None
         # Only streams of this device's own playlists – no open proxy.
         playlist = None
         for pid in device.get("playlistIds", []):
@@ -932,16 +936,19 @@ class TvHandler(BaseHandler):
             if p.get("type") != "xtream" and playlist is None:
                 playlist = p  # M3U lists may point to other hosts
         if not playlist:
-            return self.send_error_json(403, "Stream gehört zu keiner Playlist dieses Geräts")
+            self.send_error_json(403, "Stream gehört zu keiner Playlist dieses Geräts")
+            return None
         if not Transcoder.available():
-            return self.send_error_json(501, "ffmpeg fehlt im Add-on")
-        start = None
-        if "ss" in query:
-            try:
-                start = max(0.0, round(float(query["ss"][0]), 1))
-            except ValueError:
-                return self.send_error_json(400, "Ungültige Startposition")
-        sess = TRANSCODER.start(stream, playlist.get("userAgent") or DEFAULT_UA, start)
+            self.send_error_json(501, "ffmpeg fehlt im Add-on")
+            return None
+        return device, playlist, stream
+
+    def start_transcode(self, query):
+        target = self.tc_target(query)
+        if not target:
+            return
+        device, playlist, stream = target
+        sess = TRANSCODER.start(stream, playlist.get("userAgent") or DEFAULT_UA)
         if not sess:
             return self.send_error_json(502, "Stream ließ sich nicht umwandeln")
         STORE.touch(device)
@@ -950,6 +957,41 @@ class TvHandler(BaseHandler):
         self.send_header("Location", "/api/v1/tc/%s/index.m3u8" % sess.id)
         self.send_header("Content-Length", "0")
         self.end_headers()
+
+    def stream_vod(self, query):
+        """Film/episode with converted sound, piped straight from ffmpeg as fragmented MP4.
+
+        The picture is copied, so the TV decodes it exactly as before (HEVC included);
+        seeking = a new request with another ?ss=."""
+        target = self.tc_target(query)
+        if not target:
+            return
+        device, playlist, stream = target
+        try:
+            start = max(0.0, float(query.get("ss", ["0"])[0]))
+        except ValueError:
+            return self.send_error_json(400, "Ungültige Startposition")
+        proc = start_vod_stream(stream, playlist.get("userAgent") or DEFAULT_UA, start)
+        first = proc.stdout.read1(65536) if proc.stdout else b""
+        if not first:
+            stop_vod_stream(proc)
+            return self.send_error_json(502, "Film ließ sich nicht umwandeln")
+        STORE.touch(device)
+        self.close_connection = True
+        self.send_response(200)
+        self._headers_common()
+        self.send_header("Content-Type", "video/mp4")
+        self.send_header("Connection", "close")
+        self.end_headers()
+        try:
+            chunk = first
+            while chunk:
+                self.wfile.write(chunk)
+                chunk = proc.stdout.read1(65536)
+        except OSError:
+            pass  # TV closed the connection (stop, seek, next episode)
+        finally:
+            stop_vod_stream(proc)
 
     def xtream_filtered(self, p, target, params, hidden):
         """Like proxy(), but without the categories hidden in the panel."""
@@ -1068,6 +1110,9 @@ class TvHandler(BaseHandler):
             if hidden:
                 return self.xtream_filtered(p, target, params, hidden)
             return self.proxy(p, target, "application/json; charset=utf-8", 60)
+
+        if path == "/api/v1/tc/vod" and method == "GET":
+            return self.stream_vod(urllib.parse.parse_qs(url.query))
 
         if path == "/api/v1/tc/start" and method == "GET":
             return self.start_transcode(urllib.parse.parse_qs(url.query))

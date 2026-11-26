@@ -821,7 +821,7 @@ export function startApp(root: HTMLElement): void {
   /** Films/episodes: same conversion, from a position on (AC3/EAC3/DTS sound → AAC). */
   function vodTranscoder(url: string, start?: number): string | null {
     const base = liveTranscoder(url);
-    return base ? base + '&ss=' + Math.max(0, Math.floor(start || 0)) : null;
+    return base ? base.replace('/tc/start?', '/tc/vod?') + '&ss=' + Math.max(0, Math.floor(start || 0)) : null;
   }
 
   function playLive(c: Channel): void {

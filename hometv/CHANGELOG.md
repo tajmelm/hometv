@@ -1,5 +1,8 @@
 # Änderungen
 
+## 1.5.1
+- Filme und Serien mit umgewandeltem Ton: Bei manchen Titeln kam nach dem Umschalten zwar Ton, aber kein Bild mehr (z. B. HEVC/H.265-Videos). Das Bild bleibt jetzt unverändert und wird wie vorher vom TV selbst abgespielt, nur der Ton wird umgewandelt.
+
 ## 1.5.0
 - Filme und Serien: Wenn der TV Bild, aber keinen Ton hat (z. B. AC3/EAC3/DTS-Ton), wandelt das Add-on den Ton jetzt automatisch in AAC um – wie bisher schon bei Live-TV. Vor- und Zurückspulen funktioniert weiter; springt man über den schon umgewandelten Teil hinaus, startet die Umwandlung ab der neuen Stelle (kurze Ladepause).
 

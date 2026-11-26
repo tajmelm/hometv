@@ -118,11 +118,17 @@ export class Html5Player implements PlayerAdapter {
     }
     this.transcoding = true;
     v.muted = false;
+    if (this.vod) {
+      // Films/episodes come as MP4 with the picture untouched: the TV's own player decodes it
+      // exactly as before (HEVC too), only the sound is new.
+      v.src = url;
+      v.play().catch(() => {});
+      return true;
+    }
     // The converted stream is plain H.264/AAC HLS: hls.js plays it everywhere with MSE
     // (Android WebViews have no native HLS); TVs without MSE use their own player.
     if (Hls && Hls.isSupported()) {
-      // films/episodes: the playlist grows while converting – start at its beginning, not its end
-      const hls = new Hls(this.vod ? { maxBufferLength: 30, startPosition: 0 } : { maxBufferLength: 30 });
+      const hls = new Hls({ maxBufferLength: 30 });
       hls.on(Hls.Events.ERROR, (_evt: unknown, data: { fatal: boolean; details: string }) => {
         if (!data.fatal || this.hls !== hls) return;
         hls.destroy();
@@ -250,12 +256,16 @@ export class Html5Player implements PlayerAdapter {
     const d = this.duration();
     const t = Math.max(0, d > 0 ? Math.min(seconds, d - 1) : seconds);
     if (this.transcoding && this.vod) {
-      // inside what is already converted: jump there; otherwise convert from the new position
+      // inside what is already loaded: jump there; otherwise convert from the new position
       const v = this.element;
       const rel = t - this.offset;
-      const end = v.seekable.length ? v.seekable.end(v.seekable.length - 1) : 0;
-      if (rel >= 0 && rel <= end - 2) v.currentTime = rel;
-      else this.startTranscode(t);
+      for (let i = 0; i < v.buffered.length; i++) {
+        if (rel >= v.buffered.start(i) && rel <= v.buffered.end(i) - 1) {
+          v.currentTime = rel;
+          return;
+        }
+      }
+      this.startTranscode(t);
       return;
     }
     this.element.currentTime = t;
