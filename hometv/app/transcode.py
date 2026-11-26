@@ -1,4 +1,4 @@
-"""Sound conversion for live TV.
+"""Sound conversion for live TV, films and episodes.
 
 Some channels (often the FHD/RAW variants) send Dolby sound (AC3/EAC3). Web players on TVs
 such as Hisense VIDAA show the picture but stay silent. Here ffmpeg reads the stream, passes
@@ -17,14 +17,18 @@ import time
 
 ROOT = "/tmp/hometv-tc"
 IDLE_SECONDS = 40  # no segment request for this long -> stop ffmpeg
+VOD_IDLE_SECONDS = 15 * 60  # films/episodes: pauses are allowed
 MAX_SESSIONS = 3  # e.g. one per TV; the oldest is stopped first
 READY_TIMEOUT = 20  # seconds until the first playlist must exist
 
 
 class Session:
-    def __init__(self, sid, url, user_agent, log):
+    def __init__(self, sid, url, user_agent, log, start=None):
         self.id = sid
         self.url = url
+        # start is set for films/episodes: the whole file from there on, kept for seeking.
+        self.start = start
+        self.vod = start is not None
         self.dir = os.path.join(ROOT, sid)
         self.last_access = time.time()
         os.makedirs(self.dir, exist_ok=True)
@@ -33,13 +37,22 @@ class Session:
             "-user_agent", user_agent,
             "-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "5",
             "-fflags", "+genpts",
+        ]
+        if self.vod:
+            # films/episodes: a little faster than real time, so the disk does not fill up
+            cmd += ["-ss", "%.1f" % start, "-readrate", "3"]
+        cmd += [
             "-i", url,
             "-map", "0:v:0?", "-map", "0:a:0?",
             "-c:v", "copy",
             "-c:a", "aac", "-b:a", "192k", "-ac", "2",
             "-f", "hls",
-            "-hls_time", "4", "-hls_list_size", "8",
-            "-hls_flags", "delete_segments+independent_segments+omit_endlist",
+            "-hls_time", "4",
+        ]
+        cmd += (["-hls_list_size", "0", "-hls_playlist_type", "event", "-hls_flags", "independent_segments"]
+                if self.vod else
+                ["-hls_list_size", "8", "-hls_flags", "delete_segments+independent_segments+omit_endlist"])
+        cmd += [
             "-hls_segment_filename", os.path.join(self.dir, "s%05d.ts"),
             os.path.join(self.dir, "index.m3u8"),
         ]
@@ -89,18 +102,24 @@ class Transcoder:
     def available():
         return shutil.which("ffmpeg") is not None
 
-    def start(self, url, user_agent):
-        """Returns a ready session for this stream (reused if it already runs) or None."""
+    def start(self, url, user_agent, start=None):
+        """Returns a ready session for this stream (reused if it already runs) or None.
+
+        start (seconds) = film/episode from that position on."""
         with self.lock:
             for s in self.sessions.values():
-                if s.url == url and s.alive():
+                if s.url == url and s.start == start and (s.alive() or s.vod):
                     s.last_access = time.time()
                     return s
+            for s in [x for x in self.sessions.values() if x.url == url]:
+                # the same film from another position: the old conversion is no longer needed
+                del self.sessions[s.id]
+                s.stop()
             while len(self.sessions) >= MAX_SESSIONS:
                 oldest = min(self.sessions.values(), key=lambda x: x.last_access)
                 del self.sessions[oldest.id]
                 oldest.stop()
-            sess = Session(secrets.token_urlsafe(12), url, user_agent, self.log)
+            sess = Session(secrets.token_urlsafe(12), url, user_agent, self.log, start)
             self.sessions[sess.id] = sess
         self.log("Ton-Umwandlung gestartet (%d aktiv)" % len(self.sessions))
         if sess.wait_ready():
@@ -128,8 +147,10 @@ class Transcoder:
             time.sleep(5)
             now = time.time()
             with self.lock:
-                old = [s for s in self.sessions.values() if now - s.last_access > IDLE_SECONDS or not s.alive()]
+                old = [s for s in self.sessions.values()
+                       if now - s.last_access > (VOD_IDLE_SECONDS if s.vod else IDLE_SECONDS) or (not s.alive() and not s.vod)]
                 for s in old:
                     del self.sessions[s.id]
             for s in old:
                 s.stop()
+

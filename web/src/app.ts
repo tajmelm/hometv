@@ -818,6 +818,12 @@ export function startApp(root: HTMLElement): void {
     );
   }
 
+  /** Films/episodes: same conversion, from a position on (AC3/EAC3/DTS sound → AAC). */
+  function vodTranscoder(url: string, start?: number): string | null {
+    const base = liveTranscoder(url);
+    return base ? base + '&ss=' + Math.max(0, Math.floor(start || 0)) : null;
+  }
+
   function playLive(c: Channel): void {
     if (player.setTranscoder) player.setTranscoder(liveTranscoder);
     player.play(playable(c.url));
@@ -1398,7 +1404,7 @@ export function startApp(root: HTMLElement): void {
     s.playingId = ''; // live preview stops
     s.vod = { key, meta, episodes, login };
     s.fullscreen = true;
-    if (player.setTranscoder) player.setTranscoder(null);
+    if (player.setTranscoder) player.setTranscoder(vodTranscoder, true);
     player.play(url, startAt > 0 ? startAt : undefined);
     showVodOverlay();
     clearInterval(progressTimer);

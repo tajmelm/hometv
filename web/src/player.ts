@@ -23,10 +23,11 @@ export interface PlayerAdapter {
   onError(cb: (msg: string) => void): void;
   onEnded(cb: () => void): void;
   /**
-   * Live TV only: builds the add-on URL that re-encodes the sound (AAC) of a stream the TV
-   * shows without sound (e.g. AC3/EAC3). null switches it off (films, episodes).
+   * Builds the add-on URL that re-encodes the sound (AAC) of a stream the TV shows without
+   * sound (e.g. AC3/EAC3). vod = films/episodes: the conversion starts at a position (start)
+   * and is restarted when seeking beyond what is converted. null switches it off.
    */
-  setTranscoder?(fn: ((url: string) => string | null) | null): void;
+  setTranscoder?(fn: ((url: string, start?: number) => string | null) | null, vod?: boolean): void;
   /** Switch the current stream to / back from the converted sound. Returns the new state. */
   toggleTranscode?(): boolean;
 }
@@ -43,8 +44,13 @@ export class Html5Player implements PlayerAdapter {
   private current = '';
   private errorCb: (msg: string) => void = () => {};
   private endedCb: () => void = () => {};
-  private transcoder: ((url: string) => string | null) | null = null;
+  private transcoder: ((url: string, start?: number) => string | null) | null = null;
   private transcoding = false;
+  /** films/episodes: converted stream starts at offset seconds; full length known before */
+  private vod = false;
+  private offset = 0;
+  private knownDur = 0;
+  private pendingStart = 0;
   private audioTimer = 0;
 
   constructor() {
@@ -72,8 +78,9 @@ export class Html5Player implements PlayerAdapter {
     this.endedCb = cb;
   }
 
-  setTranscoder(fn: ((url: string) => string | null) | null): void {
+  setTranscoder(fn: ((url: string, start?: number) => string | null) | null, vod = false): void {
     this.transcoder = fn;
+    this.vod = vod;
   }
 
   toggleTranscode(): boolean {
@@ -81,28 +88,41 @@ export class Html5Player implements PlayerAdapter {
     if (this.transcoding) {
       // back to the original stream
       const url = this.current;
+      const at = this.vod ? this.position() : undefined;
       this.current = '';
-      this.play(url);
+      this.play(url, at);
       return false;
     }
     return this.startTranscode();
   }
 
   /** Hand the stream to the add-on, which passes the picture through and converts the sound to AAC. */
-  private startTranscode(): boolean {
-    const url = this.transcoder && this.current ? this.transcoder(this.current) : null;
+  private startTranscode(at?: number): boolean {
+    if (!this.transcoder || !this.current) return false;
+    const v = this.element;
+    let url: string | null;
+    if (this.vod) {
+      if (at == null) at = this.transcoding ? this.position() : v.currentTime || this.pendingStart || 0;
+      const d = this.duration();
+      if (d > 0) this.knownDur = d;
+      at = Math.max(0, Math.floor(at));
+      url = this.transcoder(this.current, at);
+      if (url) this.offset = at;
+    } else {
+      url = this.transcoder(this.current);
+    }
     if (!url) return false;
     if (this.hls) {
       this.hls.destroy();
       this.hls = null;
     }
     this.transcoding = true;
-    const v = this.element;
     v.muted = false;
     // The converted stream is plain H.264/AAC HLS: hls.js plays it everywhere with MSE
     // (Android WebViews have no native HLS); TVs without MSE use their own player.
     if (Hls && Hls.isSupported()) {
-      const hls = new Hls({ maxBufferLength: 30 });
+      // films/episodes: the playlist grows while converting – start at its beginning, not its end
+      const hls = new Hls(this.vod ? { maxBufferLength: 30, startPosition: 0 } : { maxBufferLength: 30 });
       hls.on(Hls.Events.ERROR, (_evt: unknown, data: { fatal: boolean; details: string }) => {
         if (!data.fatal || this.hls !== hls) return;
         hls.destroy();
@@ -144,13 +164,16 @@ export class Html5Player implements PlayerAdapter {
   play(url: string, startAt?: number): void {
     const v = this.element;
     if (url === this.current) {
-      if (startAt != null) v.currentTime = startAt;
+      if (startAt != null) this.seekTo(startAt);
       if (v.paused) v.play().catch(() => {});
       return;
     }
     this.stop();
     this.current = url;
     this.transcoding = false;
+    this.offset = 0;
+    this.knownDur = 0;
+    this.pendingStart = startAt && startAt > 0 ? startAt : 0;
     v.muted = false;
 
     if (startAt && startAt > 0) {
@@ -225,8 +248,17 @@ export class Html5Player implements PlayerAdapter {
 
   seekTo(seconds: number): void {
     const d = this.duration();
-    const t = d > 0 ? Math.min(seconds, d - 1) : seconds;
-    this.element.currentTime = Math.max(0, t);
+    const t = Math.max(0, d > 0 ? Math.min(seconds, d - 1) : seconds);
+    if (this.transcoding && this.vod) {
+      // inside what is already converted: jump there; otherwise convert from the new position
+      const v = this.element;
+      const rel = t - this.offset;
+      const end = v.seekable.length ? v.seekable.end(v.seekable.length - 1) : 0;
+      if (rel >= 0 && rel <= end - 2) v.currentTime = rel;
+      else this.startTranscode(t);
+      return;
+    }
+    this.element.currentTime = t;
   }
 
   resume(): void {
@@ -238,11 +270,7 @@ export class Html5Player implements PlayerAdapter {
   }
 
   seekBy(seconds: number): void {
-    const v = this.element;
-    const d = this.duration();
-    let t = v.currentTime + seconds;
-    if (d > 0) t = Math.min(t, d - 1);
-    v.currentTime = Math.max(0, t);
+    this.seekTo(this.position() + seconds);
   }
 
   togglePause(): boolean {
@@ -257,11 +285,16 @@ export class Html5Player implements PlayerAdapter {
   }
 
   position(): number {
-    return this.element.currentTime || 0;
+    const t = this.element.currentTime || 0;
+    return this.transcoding && this.vod ? this.offset + t : t;
   }
 
   duration(): number {
     const d = this.element.duration;
+    if (this.transcoding && this.vod) {
+      if (this.knownDur > 0) return this.knownDur;
+      return isFinite(d) && d > 0 ? this.offset + d : 0;
+    }
     return isFinite(d) ? d : 0;
   }
 }

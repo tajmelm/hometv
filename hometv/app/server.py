@@ -12,6 +12,7 @@ Two HTTP servers in one process, standard library only:
     GET  /api/v1/xtream/<id>?action=…  Xtream API through the add-on (films, series)
     GET  /api/v1/news/<id>             new series / series with new episodes (tracked here)
     GET  /api/v1/tc/start?t=…&u=…      live stream with sound converted to AAC (ffmpeg, HLS)
+                                       (&ss=seconds: film/episode from that position on)
     GET  /api/v1/tc/<session>/<file>   playlist and segments of that conversion
     GET  /…                            optional: serves the web app from ./www
 
@@ -46,7 +47,7 @@ from android import Android
 from vidaa import Vidaa
 from transcode import Transcoder
 
-VERSION = "1.4.0"
+VERSION = "1.5.0"
 SYNC_KINDS = ("favorites", "watchlist", "progress")
 DAY_MS = 24 * 3600 * 1000
 TOMBSTONE_TTL_MS = 30 * DAY_MS  # "removed from favourites" markers
@@ -934,7 +935,13 @@ class TvHandler(BaseHandler):
             return self.send_error_json(403, "Stream gehört zu keiner Playlist dieses Geräts")
         if not Transcoder.available():
             return self.send_error_json(501, "ffmpeg fehlt im Add-on")
-        sess = TRANSCODER.start(stream, playlist.get("userAgent") or DEFAULT_UA)
+        start = None
+        if "ss" in query:
+            try:
+                start = max(0.0, round(float(query["ss"][0]), 1))
+            except ValueError:
+                return self.send_error_json(400, "Ungültige Startposition")
+        sess = TRANSCODER.start(stream, playlist.get("userAgent") or DEFAULT_UA, start)
         if not sess:
             return self.send_error_json(502, "Stream ließ sich nicht umwandeln")
         STORE.touch(device)

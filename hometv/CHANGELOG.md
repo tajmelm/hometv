@@ -1,5 +1,8 @@
 # Änderungen
 
+## 1.5.0
+- Filme und Serien: Wenn der TV Bild, aber keinen Ton hat (z. B. AC3/EAC3/DTS-Ton), wandelt das Add-on den Ton jetzt automatisch in AAC um – wie bisher schon bei Live-TV. Vor- und Zurückspulen funktioniert weiter; springt man über den schon umgewandelten Teil hinaus, startet die Umwandlung ab der neuen Stelle (kurze Ladepause).
+
 ## 1.4.0
 - Serien: zwei neue Kategorien.
   - „Neue Folgen“: Serien, die du schaust, als Favorit hast oder dir gemerkt hast, und bei denen der Anbieter seit deinem letzten Anschauen etwas geändert hat (neue Folgen).
