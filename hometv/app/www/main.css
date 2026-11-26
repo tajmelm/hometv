@@ -1520,6 +1520,10 @@ html.native-video .app.is-fullscreen .preview-empty {
 .app.groups-collapsed > .groups {
   display: none;
 }
+/* the menu bar sits in the padding (it floats) – same 1rem gap to the groups as between panels */
+.app > .nav + .groups {
+  margin-left: 0;
+}
 @keyframes main-from-right {
   from {
     transform: translate3d(18rem, 0, 0);

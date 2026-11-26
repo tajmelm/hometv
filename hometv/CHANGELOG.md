@@ -1,5 +1,8 @@
 # Änderungen
 
+## 1.8.7
+- Live-TV: Der Abstand zwischen Menüleiste und Gruppenliste ist jetzt genauso groß wie zwischen den anderen Bereichen.
+
 ## 1.8.6
 - Das Zurückgleiten von der Kanalliste zu den Gruppen läuft etwas langsamer und dadurch ruhiger.
 
