@@ -1,5 +1,8 @@
 # Änderungen
 
+## 1.5.2
+- Filme und Serien mit umgewandeltem Ton: Der Ton lief bei manchen Titeln dem Bild hinterher. Lücken und ein verspäteter Tonbeginn in der Quelle werden jetzt mit Stille aufgefüllt, so bleiben Bild und Ton gleichauf.
+
 ## 1.5.1
 - Filme und Serien mit umgewandeltem Ton: Bei manchen Titeln kam nach dem Umschalten zwar Ton, aber kein Bild mehr (z. B. HEVC/H.265-Videos). Das Bild bleibt jetzt unverändert und wird wie vorher vom TV selbst abgespielt, nur der Ton wird umgewandelt.
 

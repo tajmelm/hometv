@@ -155,6 +155,10 @@ def start_vod_stream(url, user_agent, start):
         "-map", "0:v:0?", "-map", "0:a:0?",
         "-c:v", "copy",
         "-c:a", "aac", "-b:a", "192k", "-ac", "2",
+        # Fill gaps in the sound with silence (also before a late first audio packet): many
+        # TV players ignore timestamp gaps and would play the sound out of step with the picture.
+        "-af", "aresample=async=1:first_pts=0",
+        "-avoid_negative_ts", "make_zero",
         "-f", "mp4", "-movflags", "frag_keyframe+empty_moov+default_base_moof",
         "pipe:1",
     ]
