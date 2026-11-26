@@ -511,7 +511,14 @@ img.brand-mark {
 .settings {
   display: none;
   flex: 1;
+  min-width: 0;
   padding: 2rem 2.5rem;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.settings::-webkit-scrollbar {
+  display: none;
 }
 .app.is-settings .settings {
   display: block;

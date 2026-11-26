@@ -1,5 +1,9 @@
 # Änderungen
 
+## 1.1.1
+- Serien: Die Folgenliste misst jetzt, wie viele Folgen wirklich auf den Bildschirm passen. Die letzte Folge einer Staffel wird nicht mehr abgeschnitten, auch bei größerer Schrift.
+- Einstellungen: Bei großer Schrift lässt sich die Seite jetzt scrollen; die gewählte Zeile bleibt beim Navigieren immer sichtbar.
+
 ## 1.1.0
 - Serien-Autoplay: Kurz vor Ende einer Folge erscheint „Nächste Folge in … s“ – OK startet sofort, Zurück bricht ab, sonst läuft die nächste Folge von selbst an. Klappt jetzt auch, wenn die Folge über „Weiterschauen“ gestartet wurde. Abschaltbar unter Einstellungen → Serien.
 

@@ -82,6 +82,8 @@ interface Detail {
   seasonIdx: number;
   epIndex: number;
   epOffset: number;
+  /** Episode rows that really fit, measured after rendering. */
+  epVis?: number;
   /** Focus is on the "watched" button at the end of the episode row. */
   epAction: boolean;
   focus: 'buttons' | 'seasons' | 'episodes';
@@ -2124,7 +2126,7 @@ export function startApp(root: HTMLElement): void {
     let episodesHtml = '';
     if (m.type === 'series' && !d.loading && d.episodes.length) {
       const eps = seasonEpisodes(d);
-      const visible = Math.max(3, Math.floor((vdetailEl.clientHeight - 24 * remFs()) / (3.25 * remFs())) || 6);
+      const visible = d.epVis || Math.max(3, Math.floor((vdetailEl.clientHeight - 24 * remFs()) / (3.25 * remFs())) || 6);
       d.epOffset = windowStart(d.epIndex, d.epOffset, visible, eps.length);
       episodesHtml =
         '<div class="seasons">' +
@@ -2178,6 +2180,27 @@ export function startApp(root: HTMLElement): void {
       (m.type === 'series' && d.episodes.length ? '<div class="muted hint">Auf einer Folge →: als gesehen markieren</div>' : '') +
       `</div></div>` +
       episodesHtml;
+    fitEpisodes(d);
+  }
+
+  /** Measures how many episode rows really fit (font size, screen size) and redraws if needed. */
+  function fitEpisodes(d: Detail): void {
+    const box = vdetailEl.querySelector('.episodes') as HTMLElement | null;
+    if (!box) return;
+    const rows = box.querySelectorAll('.row');
+    if (!rows.length || !box.clientHeight) return;
+    const a = rows[0] as HTMLElement;
+    const stride = rows.length > 1 ? (rows[1] as HTMLElement).offsetTop - a.offsetTop : a.offsetHeight;
+    if (stride <= 0) return;
+    const fit = Math.max(1, Math.floor((box.clientHeight + 1) / stride));
+    const shown = rows.length;
+    const total = seasonEpisodes(d).length;
+    // Redraw only when the window is too big, or too small while more episodes exist.
+    if (fit < shown || (fit > shown && total > shown && fit !== d.epVis)) {
+      if (d.epVis === fit) return;
+      d.epVis = fit;
+      drawDetail();
+    }
   }
 
   function drawModal(): void {
@@ -2216,6 +2239,23 @@ export function startApp(root: HTMLElement): void {
        <div class="muted foot">HomeTV ${APP_VERSION} · ${esc(PLATFORM_LABEL[platform])} · Zurück: schließen${
          lastKeyInfo ? ' · Tastentest: ' + esc(lastKeyInfo) : ''
        }</div>`;
+    // Larger font sizes no longer fit on one screen: keep the focused row visible.
+    const f = settingsEl.querySelector('.chip.focused') as HTMLElement | null;
+    if (!f) return;
+    if (s.settingsRow === 0) {
+      settingsEl.scrollTop = 0;
+      return;
+    }
+    if (s.settingsRow === rows.length - 1) {
+      settingsEl.scrollTop = settingsEl.scrollHeight;
+      return;
+    }
+    const row = (f.closest('.setting-row') as HTMLElement | null) || f;
+    const box = settingsEl.getBoundingClientRect();
+    const rc = row.getBoundingClientRect();
+    const pad = 1.5 * remFs();
+    if (rc.top < box.top + pad) settingsEl.scrollTop -= box.top + pad - rc.top;
+    else if (rc.bottom > box.bottom - pad) settingsEl.scrollTop += rc.bottom - (box.bottom - pad);
   }
 
   function drawConnect(): void {
