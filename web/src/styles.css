@@ -1421,3 +1421,22 @@ img.brand-mark {
 .next-up .small {
   font-size: 0.75rem;
 }
+
+/* Android app: films/episodes are drawn by the native player underneath the WebView –
+   everything except the player controls becomes see-through while it plays fullscreen. */
+html.native-video,
+html.native-video body,
+html.native-video .app.is-fullscreen,
+html.native-video .app.is-fullscreen .main,
+html.native-video .app.is-fullscreen .top,
+html.native-video .app.is-fullscreen .preview,
+html.native-video .app.is-fullscreen .video {
+  background: transparent !important;
+}
+html.native-video .app.is-fullscreen > :not(.main),
+html.native-video .app.is-fullscreen .main > :not(.top),
+html.native-video .app.is-fullscreen .top > :not(.preview),
+html.native-video .app.is-fullscreen .video,
+html.native-video .app.is-fullscreen .preview-empty {
+  visibility: hidden;
+}

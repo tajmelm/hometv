@@ -304,3 +304,148 @@ export class Html5Player implements PlayerAdapter {
     return isFinite(d) ? d : 0;
   }
 }
+
+/** window.HomeTVAndroid of the Android app (from the version with ExoPlayer). */
+interface NativeBridge {
+  nativePlay(url: string, startMs: number, userAgent: string): void;
+  nativeStop(): void;
+  nativePause(): void;
+  nativeResume(): void;
+  nativeSeek(ms: number): void;
+  nativePosition(): number;
+  nativeDuration(): number;
+  nativePaused(): boolean;
+}
+
+export function nativeBridge(): NativeBridge | null {
+  const b = (window as unknown as { HomeTVAndroid?: Partial<NativeBridge> }).HomeTVAndroid;
+  return b && typeof b.nativePlay === 'function' ? (b as NativeBridge) : null;
+}
+
+/**
+ * Android app: films and episodes play in the app's native player (ExoPlayer), which handles
+ * Dolby sound, HEVC and seeking like TiviMate. Live TV keeps the <video> element.
+ * If the native player fails, the film falls back to the <video> element (with sound conversion).
+ */
+export class HybridPlayer implements PlayerAdapter {
+  readonly element: HTMLElement;
+  private readonly html = new Html5Player();
+  private native = false;
+  private vod = false;
+  private url = '';
+  private errorCb: (msg: string) => void = () => {};
+  private endedCb: () => void = () => {};
+
+  constructor(private readonly bridge: NativeBridge) {
+    this.element = this.html.element;
+    this.html.onError((m) => this.errorCb(m));
+    this.html.onEnded(() => this.endedCb());
+    (window as unknown as { __hometvNative?: (type: string, data: string) => void }).__hometvNative = (type) => {
+      if (!this.native) return;
+      if (type === 'ended') this.endedCb();
+      else if (type === 'error') {
+        // e.g. a format the TV cannot decode: try the web player with sound conversion instead
+        const at = this.position();
+        const url = this.url;
+        this.leaveNative();
+        this.html.play(url, at > 0 ? at : undefined);
+      }
+    };
+  }
+
+  private setLayer(on: boolean): void {
+    document.documentElement.classList.toggle('native-video', on);
+  }
+
+  private leaveNative(): void {
+    if (!this.native) return;
+    this.native = false;
+    this.bridge.nativeStop();
+    this.setLayer(false);
+  }
+
+  setTranscoder(fn: ((url: string, start?: number) => string | null) | null, vod = false): void {
+    this.vod = vod;
+    this.html.setTranscoder(fn, vod);
+  }
+
+  toggleTranscode(): boolean {
+    return this.native ? false : this.html.toggleTranscode();
+  }
+
+  onError(cb: (msg: string) => void): void {
+    this.errorCb = cb;
+  }
+
+  onEnded(cb: () => void): void {
+    this.endedCb = cb;
+  }
+
+  play(url: string, startAt?: number): void {
+    if (!this.vod) {
+      this.leaveNative();
+      this.html.play(url, startAt);
+      return;
+    }
+    if (this.native && url === this.url) {
+      if (startAt != null) this.seekTo(startAt);
+      else this.resume();
+      return;
+    }
+    this.html.stop();
+    this.native = true;
+    this.url = url;
+    this.setLayer(true);
+    this.bridge.nativePlay(url, Math.max(0, Math.round((startAt || 0) * 1000)), navigator.userAgent);
+  }
+
+  stop(): void {
+    this.leaveNative();
+    this.url = '';
+    this.html.stop();
+  }
+
+  seekTo(seconds: number): void {
+    if (!this.native) return this.html.seekTo(seconds);
+    const d = this.duration();
+    const t = Math.max(0, d > 0 ? Math.min(seconds, d - 1) : seconds);
+    this.bridge.nativeSeek(Math.round(t * 1000));
+  }
+
+  seekBy(seconds: number): void {
+    if (!this.native) return this.html.seekBy(seconds);
+    this.seekTo(this.position() + seconds);
+  }
+
+  resume(): void {
+    if (this.native) this.bridge.nativeResume();
+    else this.html.resume();
+  }
+
+  pause(): void {
+    if (this.native) this.bridge.nativePause();
+    else this.html.pause();
+  }
+
+  togglePause(): boolean {
+    if (!this.native) return this.html.togglePause();
+    if (this.bridge.nativePaused()) {
+      this.bridge.nativeResume();
+      return false;
+    }
+    this.bridge.nativePause();
+    return true;
+  }
+
+  isPaused(): boolean {
+    return this.native ? this.bridge.nativePaused() : this.html.isPaused();
+  }
+
+  position(): number {
+    return this.native ? this.bridge.nativePosition() / 1000 : this.html.position();
+  }
+
+  duration(): number {
+    return this.native ? this.bridge.nativeDuration() / 1000 : this.html.duration();
+  }
+}

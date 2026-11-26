@@ -1,7 +1,7 @@
 import { parseM3u, type Channel } from './m3u';
 import { accentSwatch, applyScale, applyTheme, ACCENTS, MODES, UI_SCALES } from './theme';
 import * as storage from './storage';
-import { Html5Player, type PlayerAdapter } from './player';
+import { Html5Player, HybridPlayer, nativeBridge, type PlayerAdapter } from './player';
 import { toAction, type Action } from './keys';
 import {
   detectPlatform,
@@ -150,7 +150,9 @@ export function startApp(root: HTMLElement): void {
     delete p.favorites;
     storage.save(p);
   }
-  const player: PlayerAdapter = new Html5Player();
+  // Android app with ExoPlayer: films/episodes natively (Dolby sound, HEVC), everything else in <video>.
+  const bridge = nativeBridge();
+  const player: PlayerAdapter = bridge ? new HybridPlayer(bridge) : new Html5Player();
 
   const s = {
     screen: 'main' as 'main' | 'settings' | 'connect',

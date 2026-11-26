@@ -43,7 +43,9 @@ import java.util.Collections;
  * The add-on hands over its address when it installs the app (intent extra "server");
  * otherwise a small setup screen asks for the Home Assistant IP.
  *
- * window.HomeTVAndroid gives the web app: getIp(), getModel(), getMac(), exit().
+ * window.HomeTVAndroid gives the web app: getIp(), getModel(), getMac(), exit() and the native
+ * player for films/episodes (nativePlay, nativeStop, nativePause, nativeResume, nativeSeek,
+ * nativePosition, nativeDuration, nativePaused); its events go to window.__hometvNative(type, data).
  */
 public class MainActivity extends Activity {
     private static final String PREFS = "hometv";
@@ -53,6 +55,7 @@ public class MainActivity extends Activity {
     private FrameLayout root;
     private WebView web;
     private boolean pageFailed;
+    private NativeVideo nativeVideo;
     private final Handler handler = new Handler(Looper.getMainLooper());
 
     @Override
@@ -113,10 +116,18 @@ public class MainActivity extends Activity {
     // ------------------------------------------------------------------ web app
 
     private void showWeb(String url) {
+        releaseNative();
         root.removeAllViews();
         if (web != null) web.destroy();
         web = new WebView(this);
-        web.setBackgroundColor(Color.BLACK);
+        // Transparent: during native playback the video is drawn underneath the web app.
+        web.setBackgroundColor(Color.TRANSPARENT);
+        nativeVideo = new NativeVideo(this, root, new NativeVideo.Events() {
+            @Override
+            public void onEvent(String type, String data) {
+                sendNativeEvent(type, data);
+            }
+        });
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
@@ -174,7 +185,21 @@ public class MainActivity extends Activity {
 
     // ------------------------------------------------------------------ setup screen
 
+    private void releaseNative() {
+        if (nativeVideo != null) {
+            nativeVideo.release();
+            nativeVideo = null;
+        }
+    }
+
+    private void sendNativeEvent(String type, String data) {
+        if (web == null) return;
+        web.evaluateJavascript("window.__hometvNative&&window.__hometvNative("
+                + org.json.JSONObject.quote(type) + "," + org.json.JSONObject.quote(data) + ")", null);
+    }
+
     private void showSetup(String message) {
+        releaseNative();
         root.removeAllViews();
         if (web != null) {
             web.destroy();
@@ -287,6 +312,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
+        if (nativeVideo != null) nativeVideo.pauseForBackground();
         if (web != null) web.onPause();
     }
 
@@ -298,6 +324,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        releaseNative();
         if (web != null) web.destroy();
         super.onDestroy();
     }
@@ -346,6 +373,48 @@ public class MainActivity extends Activity {
                 // hidden on newer Android
             }
             return "";
+        }
+
+        // ---- native player (films/episodes)
+
+        @JavascriptInterface
+        public void nativePlay(String url, double startMs, String userAgent) {
+            if (nativeVideo != null) nativeVideo.play(url, (long) startMs, userAgent);
+        }
+
+        @JavascriptInterface
+        public void nativeStop() {
+            if (nativeVideo != null) nativeVideo.stop();
+        }
+
+        @JavascriptInterface
+        public void nativePause() {
+            if (nativeVideo != null) nativeVideo.setPaused(true);
+        }
+
+        @JavascriptInterface
+        public void nativeResume() {
+            if (nativeVideo != null) nativeVideo.setPaused(false);
+        }
+
+        @JavascriptInterface
+        public void nativeSeek(double ms) {
+            if (nativeVideo != null) nativeVideo.seek((long) ms);
+        }
+
+        @JavascriptInterface
+        public double nativePosition() {
+            return nativeVideo != null ? nativeVideo.positionMs : 0;
+        }
+
+        @JavascriptInterface
+        public double nativeDuration() {
+            return nativeVideo != null ? nativeVideo.durationMs : 0;
+        }
+
+        @JavascriptInterface
+        public boolean nativePaused() {
+            return nativeVideo == null || nativeVideo.paused;
         }
 
         @JavascriptInterface

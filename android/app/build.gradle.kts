@@ -1,5 +1,6 @@
 // HomeTV for Android TV, Fire TV (from Fire OS 5) and phones: a WebView around the web app
-// that the Home Assistant add-on serves. Plain Java, no libraries – keeps the APK tiny.
+// that the Home Assistant add-on serves. Plain Java; the only library is Media3 (ExoPlayer) for
+// films/episodes with Dolby sound, which the WebView's own player cannot decode.
 plugins {
     id("com.android.application")
 }
@@ -47,4 +48,11 @@ android {
         checkReleaseBuilds = false
         abortOnError = false
     }
+}
+
+dependencies {
+    val media3 = "1.4.1"
+    implementation("androidx.media3:media3-exoplayer:$media3")
+    implementation("androidx.media3:media3-exoplayer-hls:$media3")
+    implementation("androidx.media3:media3-ui:$media3")
 }
