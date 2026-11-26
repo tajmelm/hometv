@@ -67,6 +67,16 @@ export interface Episode {
   plot?: string;
 }
 
+export interface SeriesNews {
+  id: string;
+  name: string;
+  cover?: string;
+  /** When the add-on first saw the series (ms, 0 = already there at the start). */
+  first: number;
+  /** Provider's last change of the series (ms, 0 = unknown). */
+  modified: number;
+}
+
 export class XtreamClient {
   constructor(
     private server: string,
@@ -83,6 +93,18 @@ export class XtreamClient {
       r.json().then((j) => {
         if (!r.ok) throw new Error((j && j.error) || 'Fehler ' + r.status);
         return j as T;
+      }),
+    );
+  }
+
+  /** New series and series with new episodes, tracked by the add-on. */
+  news(pid: string): Promise<SeriesNews[]> {
+    return fetch(this.server + '/api/v1/news/' + encodeURIComponent(pid), {
+      headers: { Authorization: 'Bearer ' + this.token },
+    }).then((r) =>
+      r.json().then((j) => {
+        if (!r.ok) throw new Error((j && j.error) || 'Fehler ' + r.status);
+        return ((j && j.items) || []) as SeriesNews[];
       }),
     );
   }

@@ -29,7 +29,7 @@ import {
 } from './sync';
 import { APP_VERSION, MANUAL_EXAMPLE, SERVER_PORT } from './config';
 import { SyncStore, WATCHED_AT, type SyncEntry, type VodMeta } from './syncstore';
-import { episodeUrl, movieUrl, XtreamClient, type Episode, type XSeries, type XtreamLogin, type XVod } from './xtream';
+import { episodeUrl, movieUrl, XtreamClient, type Episode, type SeriesNews, type XSeries, type XtreamLogin, type XVod } from './xtream';
 
 type Zone = 'nav' | 'groups' | 'channels';
 type Section = 'live' | 'movies' | 'series' | 'search';
@@ -112,6 +112,12 @@ const FAV = '__fav';
 const V_CONTINUE = '__continue';
 const V_FAV = '__vfav';
 const V_WATCH = '__watch';
+const V_NEWEP = '__newep';
+const V_NEWSER = '__newser';
+/** A series counts as new this long after the add-on first saw it. */
+const NEW_SERIES_MS = 14 * 864e5;
+/** New episodes of followed series are shown this long. */
+const NEW_EPISODES_MS = 45 * 864e5;
 const ROW_REM = 3.25; // row height + gap, must match .row in styles.css
 const LONG_PRESS_MS = 650;
 const PAIR_POLL_MS = 2000;
@@ -845,14 +851,81 @@ export function startApp(root: HTMLElement): void {
     return new XtreamClient(p.server as string, p.deviceToken as string);
   }
 
-  const isVirtual = (key: string) => key === V_CONTINUE || key === V_FAV || key === V_WATCH;
+  const isVirtual = (key: string) =>
+    key === V_CONTINUE || key === V_FAV || key === V_WATCH || key === V_NEWEP || key === V_NEWSER;
 
   function virtualCats(): VCat[] {
     return [
       { key: V_CONTINUE, label: 'Weiterschauen' },
       { key: V_FAV, label: 'Favoriten' },
       { key: V_WATCH, label: 'Merkliste' },
-    ];
+    ].concat(
+      s.v.kind === 'series' && xtreamPlaylists().length
+        ? [
+            { key: V_NEWEP, label: 'Neue Folgen' },
+            { key: V_NEWSER, label: 'Neue Serien' },
+          ]
+        : [],
+    );
+  }
+
+  // ---- "Neue Folgen" / "Neue Serien": the add-on remembers which series it has seen and when
+  let newsCache: { at: number; list: (SeriesNews & { pid: string })[] } | null = null;
+  function loadNews(): Promise<(SeriesNews & { pid: string })[]> {
+    if (newsCache && Date.now() - newsCache.at < 10 * 60000) return Promise.resolve(newsCache.list);
+    return Promise.all(
+      xtreamPlaylists().map((pl) =>
+        client()
+          .news(pl.id)
+          .then((l) => l.map((n) => ({ ...n, pid: pl.id })))
+          .catch(() => [] as (SeriesNews & { pid: string })[]),
+      ),
+    ).then((lists) => {
+      const list = ([] as (SeriesNews & { pid: string })[]).concat(...lists);
+      newsCache = { at: Date.now(), list };
+      return list;
+    });
+  }
+
+  /** When the household last watched (or marked) something of this series. */
+  function lastSeenOfSeries(pid: string, sid: string): number {
+    let last = 0;
+    const key = 'series:' + pid + ':' + sid;
+    const f = sync.get('favorites', key);
+    const w = sync.get('watchlist', key);
+    if (f && f.on) last = Math.max(last, f.t);
+    if (w && w.on) last = Math.max(last, w.t);
+    sync.list('progress', (k, e) => k.indexOf('ep:') === 0 && !!e.meta && e.meta.seriesId === sid && e.meta.playlistId === pid).forEach(
+      ([, e]) => {
+        last = Math.max(last, e.t);
+      },
+    );
+    return last;
+  }
+
+  function newsItems(key: string, list: (SeriesNews & { pid: string })[]): VItem[] {
+    const now = Date.now();
+    const item = (n: SeriesNews & { pid: string }, sub: string): VItem => ({
+      key: 'series:' + n.pid + ':' + n.id,
+      meta: { type: 'series', title: n.name, poster: n.cover, playlistId: n.pid, id: n.id },
+      sub,
+    });
+    const day = (ms: number) => {
+      const d = new Date(ms);
+      return pad2(d.getDate()) + '.' + pad2(d.getMonth() + 1) + '.';
+    };
+    if (key === V_NEWSER) {
+      return list
+        .filter((n) => n.first && now - n.first < NEW_SERIES_MS)
+        .sort((a, b) => b.first - a.first)
+        .map((n) => item(n, 'neu seit ' + day(n.first)));
+    }
+    return list
+      .filter((n) => n.modified && now - n.modified < NEW_EPISODES_MS)
+      .map((n) => ({ n, seen: lastSeenOfSeries(n.pid, n.id) }))
+      .filter((x) => x.seen > 0 && x.n.modified > x.seen)
+      .sort((a, b) => b.n.modified - a.n.modified)
+      .map((x) => item(x.n, 'neue Folgen · ' + day(x.n.modified)));
   }
 
   function openVod(kind: 'movies' | 'series'): void {
@@ -932,6 +1005,22 @@ export function startApp(root: HTMLElement): void {
 
   function showVirtual(key: string): void {
     const kind = s.v.kind;
+    if (key === V_NEWEP || key === V_NEWSER) {
+      s.v.selected = key;
+      s.v.error = '';
+      if (!newsCache) {
+        s.v.items = [];
+        s.v.loading = true;
+      }
+      loadNews().then((list) => {
+        if (s.v.selected !== key) return;
+        s.v.items = newsItems(key, list);
+        s.v.itemIndex = clamp(s.v.itemIndex, 0, Math.max(0, s.v.items.length - 1));
+        s.v.loading = false;
+        render();
+      });
+      return;
+    }
     const prefix = kind === 'movies' ? 'movie:' : 'series:';
     let entries: [string, SyncEntry][] = [];
     if (key === V_CONTINUE) {
@@ -2151,7 +2240,11 @@ export function startApp(root: HTMLElement): void {
             ? 'Noch keine Favoriten. OK lang (oder Rot) auf einem Titel.'
             : s.v.selected === V_WATCH
               ? 'Die Merkliste ist leer. In der Detailansicht „Merken“ wählen.'
-              : 'Keine Titel in dieser Kategorie.';
+              : s.v.selected === V_NEWEP
+                ? 'Keine neuen Folgen bei Serien, die du schaust, favorisiert oder gemerkt hast.'
+                : s.v.selected === V_NEWSER
+                  ? 'Keine neuen Serien in den letzten 14 Tagen. Gezählt wird ab dem ersten Abruf.'
+                  : 'Keine Titel in dieser Kategorie.';
       vgridEl.innerHTML = `<div class="empty">${esc(msg)}</div>`;
       return;
     }

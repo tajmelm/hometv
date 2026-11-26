@@ -1,5 +1,10 @@
 # Änderungen
 
+## 1.4.0
+- Serien: zwei neue Kategorien.
+  - „Neue Folgen“: Serien, die du schaust, als Favorit hast oder dir gemerkt hast, und bei denen der Anbieter seit deinem letzten Anschauen etwas geändert hat (neue Folgen).
+  - „Neue Serien“: Serien, die in den letzten 14 Tagen dazugekommen sind. Das Add-on merkt sich dafür, welche Serien es schon kennt – gezählt wird ab dem ersten Abruf nach dem Update.
+
 ## 1.3.0
 - Neue Einstellung „Beim Start“: „Letzten Sender starten“ spielt beim Öffnen der App den zuletzt gesehenen Sender gleich im Vollbild – auch wenn er zuletzt auf einem anderen TV lief. Nur wenn zuletzt Live-TV lief (nicht bei Filmen, Serien oder Einstellungen). Standard: „Senderliste zeigen“ wie bisher.
 

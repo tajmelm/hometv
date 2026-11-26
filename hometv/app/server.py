@@ -10,6 +10,7 @@ Two HTTP servers in one process, standard library only:
     POST /api/v1/sync                  favourites, watchlist, progress – newest entry wins
     GET  /api/v1/playlist/<id>         M3U download through the add-on (no CORS problems)
     GET  /api/v1/xtream/<id>?action=…  Xtream API through the add-on (films, series)
+    GET  /api/v1/news/<id>             new series / series with new episodes (tracked here)
     GET  /api/v1/tc/start?t=…&u=…      live stream with sound converted to AAC (ffmpeg, HLS)
     GET  /api/v1/tc/<session>/<file>   playlist and segments of that conversion
     GET  /…                            optional: serves the web app from ./www
@@ -45,7 +46,7 @@ from android import Android
 from vidaa import Vidaa
 from transcode import Transcoder
 
-VERSION = "1.3.0"
+VERSION = "1.4.0"
 SYNC_KINDS = ("favorites", "watchlist", "progress")
 DAY_MS = 24 * 3600 * 1000
 TOMBSTONE_TTL_MS = 30 * DAY_MS  # "removed from favourites" markers
@@ -608,6 +609,80 @@ def playlist_groups(p):
     return out
 
 
+# ---------------------------------------------------------------- series news
+
+NEWS_REFRESH_S = 3 * 3600  # how often the provider's full series list is fetched again
+NEWS_KEEP_MS = 60 * 86400 * 1000  # only series new / changed within this time go to the TVs
+_news_lock = threading.Lock()
+_news_cache = {}  # pid -> (fetched_at, items for the TVs)
+
+
+def _seen_path():
+    return os.path.join(os.path.dirname(STORE.path), "series_seen.json")
+
+
+def _seen_load():
+    try:
+        with open(_seen_path(), encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def _seen_save(seen):
+    tmp = _seen_path() + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(seen, f, separators=(",", ":"))
+    os.replace(tmp, _seen_path())
+
+
+def series_news(p):
+    """New series (first seen by the add-on) and series the provider changed lately.
+
+    The first list of a playlist is the baseline: nothing in it counts as new."""
+    with _news_lock:
+        hit = _news_cache.get(p["id"])
+        if hit and time.time() - hit[0] < NEWS_REFRESH_S:
+            return hit[1]
+        items = xtream_action(p, "get_series")
+        if not isinstance(items, list):
+            items = []
+        hidden = hidden_of(p, "series")
+        seen = _seen_load()
+        known = seen.get(p["id"])
+        baseline = known is None
+        known = known or {}
+        now = now_ms()
+        out = []
+        for x in items:
+            if not isinstance(x, dict) or x.get("series_id") is None:
+                continue
+            sid = str(x.get("series_id"))
+            first = known.get(sid)
+            if first is None:
+                first = 0 if baseline else now
+                known[sid] = first
+            if str(x.get("category_id")) in hidden:
+                continue
+            try:
+                mod = int(float(x.get("last_modified") or 0)) * 1000
+            except (TypeError, ValueError):
+                mod = 0
+            if mod > now + 86400 * 1000:
+                mod = 0
+            if (first and now - first < NEWS_KEEP_MS) or (mod and now - mod < NEWS_KEEP_MS):
+                out.append({"id": sid, "name": str(x.get("name") or "")[:200], "cover": str(x.get("cover") or "")[:500],
+                            "first": first, "modified": mod})
+        seen[p["id"]] = known
+        # forget playlists that no longer exist
+        ids = {pl["id"] for pl in STORE.data.get("playlists", [])}
+        for pid in [k for k in seen if k not in ids]:
+            del seen[pid]
+        _seen_save(seen)
+        _news_cache[p["id"]] = (time.time(), out)
+        return out
+
+
 _SUPERVISOR_WARNED = set()
 
 
@@ -946,6 +1021,22 @@ class TvHandler(BaseHandler):
             state = STORE.merge_sync(body.get("changes"))
             STORE.touch(device)
             return self.send_json(200, {"state": state, "serverTime": now_ms()})
+
+        m = re.fullmatch(r"/api/v1/news/([\w-]+)", path)
+        if m and method == "GET":
+            device = self._device()
+            if not device:
+                return self.send_error_json(401, "Gerät nicht gekoppelt")
+            p = STORE.device_playlist(device, m.group(1))
+            if not p:
+                return self.send_error_json(404, "Playlist ist diesem Gerät nicht zugewiesen")
+            if p["type"] != "xtream":
+                return self.send_json(200, {"items": []})
+            try:
+                items = series_news(p)
+            except Exception as e:  # noqa: BLE001 – the TV shows the message
+                return self.send_error_json(502, "Anbieter nicht erreichbar: %s" % getattr(e, "reason", e))
+            return self.send_json(200, {"items": items})
 
         m = re.fullmatch(r"/api/v1/(playlist|xtream)/([\w-]+)", path)
         if m and method == "GET":
