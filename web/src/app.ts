@@ -2021,6 +2021,7 @@ export function startApp(root: HTMLElement): void {
             ['halloween', SEASONS.halloween.label],
             ['nikolaus', 'Nikolaus'],
             ['christmas', SEASONS.christmas.label],
+            ['newyear', 'Silvester'],
             ['easter', SEASONS.easter.label],
             ['off', 'Aus'],
           ] as [NonNullable<typeof p.season>, string][]

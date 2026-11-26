@@ -1,5 +1,10 @@
 # Änderungen
 
+## 1.13.0
+- Neues Feiertags-Design „Silvester & Neujahr“ am 31.12. und 1.1.: Feuerwerk, Wunderkerzen, Sterne, eine Stadt-Silhouette und „Happy New Year“ mit der neuen Jahreszahl, in Gold, Pink und Lila.
+- Weihnachten läuft dafür vom 1. bis 30. Dezember (am 6. Dezember Nikolaus & Krampus).
+- Einstellungen → Feiertags-Designs: auch „Silvester“ fest wählbar.
+
 ## 1.12.0
 - Neues Feiertags-Design „Nikolaus & Krampus“ am 6. Dezember: Nikolaus mit Mitra und Stab, Krampus mit Hörnern, Kette und Rute, goldene Glocken.
 - Kleine Szene im aufgeklappten Menü (zwischen „Synchronisieren“ und den unteren Einträgen): Weihnachtsmann im Schlitten mit Rentieren, Vogelscheuche mit Krähe und Geist zu Halloween, Osterhase mit Eier-Rucksack, Nikolaus und Krampus.

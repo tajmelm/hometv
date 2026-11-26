@@ -1742,6 +1742,13 @@ html.native-video .app.is-fullscreen .preview-empty {
     radial-gradient(circle, rgba(255, 255, 255, 0.28) 0.06rem, transparent 0.09rem) 3.5rem 2.3rem / 11rem 9rem,
     linear-gradient(160deg, #06140d, #08040a);
 }
+[data-season='newyear'] {
+  --bg: radial-gradient(70rem 45rem at 10% -10%, rgba(245, 184, 59, 0.32), transparent 60%),
+    radial-gradient(60rem 40rem at 105% 110%, rgba(138, 77, 255, 0.38), transparent 60%),
+    radial-gradient(circle, rgba(255, 230, 160, 0.4) 0.06rem, transparent 0.1rem) 0 0 / 9rem 8rem,
+    radial-gradient(circle, rgba(255, 255, 255, 0.25) 0.05rem, transparent 0.08rem) 4rem 3rem / 13rem 11rem,
+    linear-gradient(160deg, #070a1c, #030308);
+}
 [data-season='easter'] {
   --bg: radial-gradient(70rem 45rem at 10% -10%, rgba(255, 209, 102, 0.38), transparent 60%),
     radial-gradient(60rem 40rem at 105% 110%, rgba(244, 154, 193, 0.38), transparent 60%),

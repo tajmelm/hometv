@@ -238,6 +238,70 @@ function bell(x: number, y: number, s: number): string {
   );
 }
 
+
+// ---------- New Year: fireworks and sparklers ----------
+
+function firework(x: number, y: number, r: number, color: string): string {
+  let rays = '';
+  for (let i = 0; i < 14; i++) {
+    const a = (i / 14) * Math.PI * 2;
+    const c = Math.cos(a);
+    const s = Math.sin(a);
+    rays +=
+      `<line x1="${(c * r * 0.28).toFixed(1)}" y1="${(s * r * 0.28).toFixed(1)}" x2="${(c * r * 0.86).toFixed(1)}" y2="${(s * r * 0.86).toFixed(1)}"/>` +
+      `<circle cx="${(c * r).toFixed(1)}" cy="${(s * r).toFixed(1)}" r="${(r * 0.06).toFixed(1)}" fill="${color}" stroke="none"/>`;
+  }
+  return (
+    `<g transform="translate(${x} ${y})" stroke="${color}" stroke-width="${Math.max(1, r * 0.05).toFixed(1)}" stroke-linecap="round">` +
+    `<circle r="${r * 1.05}" fill="${color}" opacity=".12" stroke="none"/>` +
+    rays +
+    `<circle r="${r * 0.12}" fill="#fff" stroke="none"/>` +
+    '</g>'
+  );
+}
+
+function sparkler(x: number, y: number, s: number, angle: number): string {
+  let sparks = '';
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    const len = i % 2 ? 9 : 14;
+    sparks += `<line x1="0" y1="0" x2="${(Math.cos(a) * len).toFixed(1)}" y2="${(Math.sin(a) * len).toFixed(1)}"/>`;
+  }
+  return (
+    `<g transform="translate(${x} ${y}) rotate(${angle}) scale(${s})">` +
+    '<line x1="0" y1="0" x2="0" y2="46" stroke="#8b8f98" stroke-width="2.4" stroke-linecap="round"/>' +
+    '<line x1="0" y1="0" x2="0" y2="18" stroke="#3a3a40" stroke-width="3.2" stroke-linecap="round"/>' +
+    `<g stroke="#ffe7a0" stroke-width="1.4" stroke-linecap="round">${sparks}</g>` +
+    '<circle r="5" fill="#fff6d0"/><circle r="11" fill="#ffd25a" opacity=".25"/>' +
+    '</g>'
+  );
+}
+
+function skyline(w: number, y: number): string {
+  const blocks = [
+    [0, 26], [40, 40], [70, 30], [110, 52], [140, 34], [190, 44], [230, 28], [270, 58], [300, 36], [350, 46],
+    [400, 30], [440, 62], [470, 38], [520, 48], [570, 32], [610, 54], [650, 36], [700, 44], [750, 30], [790, 50], [840, 34], [870, 42],
+  ];
+  return (
+    '<g fill="#0b0d1e" opacity=".9">' +
+    blocks
+      .filter(([x]) => x < w)
+      .map(([x, h], i) => {
+        const bw = (blocks[i + 1] ? blocks[i + 1][0] : w) - x;
+        let win = '';
+        for (let wy = y - h + 6; wy < y - 6; wy += 9)
+          for (let wx = x + 5; wx < x + bw - 6; wx += 9)
+            if ((wx * 7 + wy * 3) % 5 < 2) win += `<rect x="${wx}" y="${wy}" width="3" height="4" fill="#ffd97a" opacity=".7"/>`;
+        return `<rect x="${x}" y="${y - h}" width="${bw}" height="${h}"/>${win}`;
+      })
+      .join('') +
+    '</g>'
+  );
+}
+
+const NY_TEXT = (x: number, y: number, size: number, anchor = 'middle') =>
+  `<text x="${x}" y="${y}" text-anchor="${anchor}" font-family="sans-serif" font-weight="700" font-size="${size}" fill="#ffe08a">{YEAR}</text>`;
+
 // ---------- small scenes for the open menu bar ----------
 
 function reindeerBody(x: number, y: number, s: number, lead: boolean): string {
@@ -423,6 +487,32 @@ const SCENES: Record<Season, Record<DecoSlot, string>> = {
         pumpkin(520, 52, 0.75, true) + ghost(660, 30, 0.6) + pumpkin(800, 50, 0.9, true) + pumpkin(845, 56, 0.55, false),
     ),
   },
+  newyear: {
+    nav: svg(
+      200,
+      170,
+      firework(48, 40, 26, '#ffd25a') + firework(140, 30, 20, '#e5487a') + firework(110, 78, 16, '#8a4dff') +
+        '<text x="100" y="118" text-anchor="middle" font-family="sans-serif" font-weight="700" font-size="17" fill="#fff">Happy New Year</text>' +
+        NY_TEXT(100, 142, 22) + sparkler(36, 136, 0.7, -25) + sparkler(166, 136, 0.7, 25),
+    ),
+    info: svg(260, 90, firework(40, 36, 26, '#ffd25a') + firework(110, 30, 18, '#e5487a') + NY_TEXT(190, 58, 30) + sparkler(244, 20, 0.6, 20)),
+    title: svg(
+      420,
+      40,
+      [40, 100, 160, 220, 280, 340, 390]
+        .map((x, i) => {
+          const y = 10 + (i % 2) * 14;
+          return i % 3 === 1 ? stars([[x, y + 4, 6]]) : firework(x, y + 6, 9, ['#ffd25a', '#e5487a', '#8a4dff'][i % 3]);
+        })
+        .join(''),
+    ),
+    bottom: svg(
+      900,
+      70,
+      skyline(900, 70) + firework(150, 20, 16, '#ffd25a') + firework(420, 14, 12, '#e5487a') + firework(700, 18, 15, '#8a4dff') +
+        sparkler(60, 26, 0.6, -20) + sparkler(850, 26, 0.6, 20),
+    ),
+  },
   easter: {
     nav: svg(
       200,
@@ -459,5 +549,9 @@ const SCENES: Record<Season, Record<DecoSlot, string>> = {
 };
 
 export function decoHtml(season: Season | null, slot: DecoSlot): string {
-  return season ? `<div class="deco deco-${slot}" aria-hidden="true">${SCENES[season][slot]}</div>` : '';
+  if (!season) return '';
+  // the coming year: on 31 December already next year's number
+  const now = new Date();
+  const year = String(now.getMonth() === 11 ? now.getFullYear() + 1 : now.getFullYear());
+  return `<div class="deco deco-${slot}" aria-hidden="true">${SCENES[season][slot].replace(/\{YEAR\}/g, year)}</div>`;
 }

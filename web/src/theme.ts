@@ -83,7 +83,7 @@ export function applyScale(scale: number | undefined): void {
 }
 
 // ---------- holiday designs (optional, on by default) ----------
-export type Season = 'halloween' | 'nikolaus' | 'christmas' | 'easter';
+export type Season = 'halloween' | 'nikolaus' | 'christmas' | 'newyear' | 'easter';
 
 export const SEASONS: Record<Season, { label: string; when: string; def: AccentDef }> = {
   halloween: {
@@ -112,7 +112,7 @@ export const SEASONS: Record<Season, { label: string; when: string; def: AccentD
   },
   christmas: {
     label: 'Weihnachten',
-    when: '1.12.–1.1.',
+    when: '1.12.–30.12.',
     def: {
       id: 'red',
       label: 'Weihnachten',
@@ -120,6 +120,18 @@ export const SEASONS: Record<Season, { label: string; when: string; def: AccentD
       onAccent: '#FFFFFF',
       fill: 'linear-gradient(100deg, #b3121f 0%, #e0303a 45%, #e8613c 70%, #d9a530 100%)',
       glow: ['200,30,45', '20,140,80'],
+    },
+  },
+  newyear: {
+    label: 'Silvester & Neujahr',
+    when: '31.12.–1.1.',
+    def: {
+      id: 'yellow',
+      label: 'Silvester & Neujahr',
+      color: '#F5C84B',
+      onAccent: '#1A1405',
+      fill: 'linear-gradient(100deg, #ffe08a 0%, #f5b83b 35%, #e5487a 70%, #8a4dff 100%)',
+      glow: ['245,184,59', '138,77,255'],
     },
   },
   easter: {
@@ -155,13 +167,14 @@ export function easterSunday(year: number): Date {
   return new Date(year, month - 1, day);
 }
 
-/** The holiday design for a day: Halloween 28.10.–1.11., Christmas 1.12.–1.1., Easter Monday of Holy Week to Easter Monday. */
+/** The holiday design for a day: Halloween 28.10.–1.11., Christmas 1.–30.12., New Year 31.12.–1.1., Easter Monday of Holy Week to Easter Monday. */
 export function seasonOn(date: Date = new Date()): Season | null {
   const m = date.getMonth() + 1;
   const d = date.getDate();
   if ((m === 10 && d >= 28) || (m === 11 && d === 1)) return 'halloween';
   if (m === 12 && d === 6) return 'nikolaus';
-  if (m === 12 || (m === 1 && d === 1)) return 'christmas';
+  if ((m === 12 && d === 31) || (m === 1 && d === 1)) return 'newyear';
+  if (m === 12 && d <= 30) return 'christmas';
   const easter = easterSunday(date.getFullYear());
   const day = new Date(date.getFullYear(), date.getMonth(), d).getTime();
   const from = new Date(easter.getFullYear(), easter.getMonth(), easter.getDate() - 6).getTime();
