@@ -2173,8 +2173,16 @@ export function startApp(root: HTMLElement): void {
       .join('');
   }
 
+  let shownGroup = '';
   function drawChannels(): void {
     const group = s.groups.find((g) => g.key === s.selectedGroup);
+    if (s.selectedGroup !== shownGroup) {
+      // another group: let its channels fade in instead of popping up
+      shownGroup = s.selectedGroup;
+      channelsEl.classList.remove('list-in');
+      void channelsEl.offsetWidth;
+      channelsEl.classList.add('list-in');
+    }
     channelsTitleEl.innerHTML =
       `<span>${esc(group ? group.label : '')}</span>` +
       `<span class="muted">${s.syncing ? 'Synchronisiere … ' : ''}${

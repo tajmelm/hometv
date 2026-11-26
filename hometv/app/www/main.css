@@ -776,7 +776,11 @@ img.brand-mark {
     transform: rotate(360deg);
   }
 }
+.list-in {
+  animation: view-in 0.24s ease both;
+}
 @media (prefers-reduced-motion: reduce) {
+  .list-in,
   .spinner,
   .waiting {
     animation: none;
@@ -1503,8 +1507,20 @@ html.native-video .app.is-fullscreen .preview-empty {
 }
 
 /* ---------- programme guide next to the channel list (like TiviMate) ---------- */
+/* the live groups slide away while the channel list has the focus, and come back on ← */
+.app > .groups {
+  transition: width 0.24s ease, margin-left 0.24s ease, opacity 0.2s ease, border-color 0.24s ease,
+    box-shadow 0.24s ease;
+}
+.app > .groups > * {
+  min-width: 17rem; /* clip instead of re-wrapping while the width changes */
+}
 .app.groups-collapsed > .groups {
-  display: none;
+  width: 0;
+  margin-left: -1rem;
+  opacity: 0;
+  border-color: transparent;
+  box-shadow: none;
 }
 .tl-head {
   padding: 0 0.5rem;
@@ -1625,4 +1641,49 @@ html.native-video .app.is-fullscreen .preview-empty {
 }
 .row.tlrow > .row-btn {
   background: rgba(10, 12, 20, 0.55);
+}
+
+/* ---------- smooth switching between Live TV, films, series, search and settings ---------- */
+@keyframes view-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.6rem);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+/* runs each time a view is shown (display: none → shown restarts the animation) */
+.app.is-vod .vod,
+.app.is-search .search,
+.app.is-settings .settings {
+  animation: view-in 0.26s ease both;
+}
+/* .main holds the fullscreen video: fade only – a transform would trap the fixed player */
+.app > .main,
+.app > .groups {
+  animation: fade-in 0.26s ease; /* no fill: the collapsed groups keep their own opacity */
+}
+.list-in {
+  animation: view-in 0.24s ease both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .list-in,
+  .app > .groups,
+  .app.is-vod .vod,
+  .app.is-search .search,
+  .app.is-settings .settings,
+  .app > .main {
+    animation: none;
+    transition: none;
+  }
 }

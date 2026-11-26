@@ -1,5 +1,8 @@
 # Änderungen
 
+## 1.8.2
+- Flüssigere Übergänge: Die Gruppenliste gleitet beim Wechsel in die Kanalliste weich weg und kommt mit ← weich zurück. Live-TV, Filme, Serien, Suche und Einstellungen blenden beim Umschalten sanft ein, ebenso die Kanäle einer neu gewählten Gruppe (z. B. Favoriten).
+
 ## 1.8.1
 - Filme und Serien: ◀ ▶ spult feiner – einzelne Tipper springen 5, dann 10, dann 15 Sekunden; gedrückt halten beschleunigt bis auf 1-Minuten-Schritte. Die Knöpfe „30 s“ unten bleiben bei 30 Sekunden.
 
