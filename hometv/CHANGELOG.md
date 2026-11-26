@@ -1,5 +1,11 @@
 # Änderungen
 
+## 1.8.0
+- Live-TV im Stil von TiviMate: Sobald du in der Kanalliste bist, klappt die Gruppenliste ein und neben den Kanälen erscheint das Programm als Zeitleiste (2 Stunden, mit Uhrzeiten oben und einer Linie für „jetzt“).
+- ◀ ▶ blättert im Programm in halben Stunden vor und zurück (bis 10 Stunden voraus); oben in der Info-Leiste steht die markierte Sendung mit Beschreibung. ◀ am Anfang führt zurück zu den Gruppen.
+- OK lang auf einem Sender öffnet ein Menü: Abspielen, zu Favoriten hinzufügen bzw. aus Favoriten entfernen und – in den Favoriten – Verschieben. Der Favoriten-Knopf rechts in der Zeile entfällt dafür (ohne EPG bleibt er wie bisher).
+- Home-Assistant-Panel: Bei M3U-Playlists ist die EPG-Adresse als optional beschriftet.
+
 ## 1.7.0
 - Programminfos (EPG): Die Kanalliste zeigt die laufende Sendung mit Fortschrittsbalken, die Info-Leiste die Sendung mit Uhrzeit, Beschreibung und was danach kommt, ebenso die Einblendung im Vollbild.
 - Das Add-on lädt das EPG (bei Xtream automatisch vom Anbieter, sonst die eingetragene XMLTV-Adresse) alle 6 Stunden, behält nur die nächsten 36 Stunden und schickt den TVs nur die Sender, die gerade angezeigt werden. Beim allerersten Laden steht kurz „Programm wird geladen …“.

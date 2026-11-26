@@ -73,7 +73,7 @@ Die vorgeschlagene HA-Adresse steht in `web/src/config.ts`.
 4. ✅ Sync über das Add-on: Favoriten, Merkliste, Fortschritt + Sync-Button; Logo überall
 5. ✅ Player mit Zeitleiste und Buttons (30 s spulen, halten = schneller), globale Suche, Favorit-/Gesehen-Buttons
 6. Hisense VIDAA als eigene App (Vidaa-Edge) – Test am 65E8DS
-7. 🟡 EPG (XMLTV): ✅ Programm in der Kanalliste, Info-Leiste und im Vollbild · offen: EPG-Raster
+7. ✅ EPG (XMLTV): Programm in der Kanalliste (Zeitleiste wie TiviMate), Info-Leiste und im Vollbild
 8. Android-/Fire-TV-App (APK übers Add-on), Samsung-Tizen-Paket
 9. Aufnahmen, Catch-up, Erinnerungen
 

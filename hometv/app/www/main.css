@@ -1501,3 +1501,128 @@ html.native-video .app.is-fullscreen .video,
 html.native-video .app.is-fullscreen .preview-empty {
   visibility: hidden;
 }
+
+/* ---------- programme guide next to the channel list (like TiviMate) ---------- */
+.app.groups-collapsed > .groups {
+  display: none;
+}
+.tl-head {
+  padding: 0 0.5rem;
+  flex: none;
+}
+.tl-headrow {
+  height: 1.7rem;
+  margin: 0;
+  cursor: default;
+}
+.logo-sp {
+  width: 3.6rem;
+  flex: none;
+}
+.row.tlrow {
+  position: relative;
+}
+.ch-meta {
+  width: 16rem;
+  flex: none;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+}
+.ch-meta .name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ch-meta > * + * {
+  margin-left: 0.5rem;
+}
+.tl {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  align-self: stretch;
+}
+.tick {
+  position: absolute;
+  bottom: 0.15rem;
+  padding-left: 0.4rem;
+  border-left: 0.1rem solid var(--border);
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-3);
+}
+.tl-now {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 0.15rem;
+  margin-left: -0.075rem;
+  background: var(--accent);
+  opacity: 0.85;
+  pointer-events: none;
+}
+.tl-headrow .tl-now {
+  top: auto;
+  height: 0.6rem;
+}
+.pb {
+  position: absolute;
+  top: 0.3rem;
+  bottom: 0.3rem;
+  display: flex;
+  align-items: center;
+  padding: 0 0.6rem;
+  border-left: 0.2rem solid transparent;
+  background: rgba(255, 255, 255, 0.07);
+  background-clip: padding-box;
+  border-radius: 0.5rem;
+  color: var(--text-2);
+  font-size: 0.95rem;
+  overflow: hidden;
+}
+.pb > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pb.cur {
+  background-color: rgba(255, 255, 255, 0.14);
+  color: var(--text);
+}
+.pb.none {
+  color: var(--text-3);
+}
+.row.focused .pb {
+  color: inherit;
+  background-color: rgba(255, 255, 255, 0.16);
+}
+.row.focused .pb.cur {
+  background-color: rgba(255, 255, 255, 0.24);
+}
+.row.focused .pb.sel {
+  background-color: rgba(255, 255, 255, 0.92);
+  color: #111827;
+  font-weight: 600;
+}
+.row.focused .tl-now {
+  background: currentColor;
+}
+[data-mode='light'] .pb {
+  background-color: rgba(0, 0, 0, 0.06);
+}
+[data-mode='light'] .pb.cur {
+  background-color: rgba(0, 0, 0, 0.12);
+}
+.row.tlrow .row-btn,
+.row.tlrow .move-btns {
+  position: absolute;
+  right: 0.6rem;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.row.tlrow > .row-btn {
+  background: rgba(10, 12, 20, 0.55);
+}

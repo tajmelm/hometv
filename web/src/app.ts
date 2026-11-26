@@ -169,6 +169,8 @@ export function startApp(root: HTMLElement): void {
     rowAction: false,
     /** Favourites: the focused channel is being moved with ▲▼. */
     moving: false,
+    /** programme guide: how many half hours the channel list looks ahead (◀ ▶) */
+    tlOffset: 0,
     /** Full screen live TV: the favourite button in the info bar has the focus. */
     fsFav: false,
     selectedGroup: ALL,
@@ -230,6 +232,7 @@ export function startApp(root: HTMLElement): void {
         </div>
         <section class="channels panel">
           <div class="panel-title" id="channels-title"></div>
+          <div class="tl-head" id="tlhead"></div>
           <div class="list" id="channels"></div>
         </section>
       </section>
@@ -265,6 +268,7 @@ export function startApp(root: HTMLElement): void {
   const groupsEl = $('groups');
   const channelsEl = $('channels');
   const channelsTitleEl = $('channels-title');
+  const tlHeadEl = $('tlhead');
   const infoEl = $('info');
   const previewEl = $('preview');
   const previewEmptyEl = $('preview-empty');
@@ -345,6 +349,7 @@ export function startApp(root: HTMLElement): void {
   /** [start, stop (unix seconds), title, description] */
   type Prog = [number, number, string, string];
   const EPG_TTL_MS = 30 * 60 * 1000;
+  const TL_SPAN_S = 2 * 3600; // time span of the guide next to the channels
   const epg = {
     data: new Map<string, { at: number; items: Prog[] }>(),
     pending: new Set<string>(),
@@ -398,10 +403,10 @@ export function startApp(root: HTMLElement): void {
       });
   }
 
-  /** Current and next programme. */
-  function nowNext(c: Channel | undefined): { cur?: Prog; next?: Prog } {
+  /** Programme running at time t (default: now) and the one after it. */
+  function nowNext(c: Channel | undefined, t?: number): { cur?: Prog; next?: Prog } {
     const items = epgOf(c);
-    const now = Date.now() / 1000;
+    const now = t || Date.now() / 1000;
     const i = items.findIndex((x) => x[0] <= now && x[1] > now);
     if (i >= 0) return { cur: items[i], next: items[i + 1] };
     return { next: items.find((x) => x[0] > now) };
@@ -410,6 +415,32 @@ export function startApp(root: HTMLElement): void {
   function hm(t: number): string {
     const d = new Date(t * 1000);
     return pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+  }
+
+  /** Start of the guide window next to the channel list. */
+  function tlStart(): number {
+    return Math.floor(Date.now() / 1800000) * 1800 + s.tlOffset * 1800;
+  }
+
+  /** The time the focused programme is picked at: now, or the left edge when scrolled ahead. */
+  function tlPick(): number | undefined {
+    return s.tlOffset > 0 ? tlStart() + 300 : undefined;
+  }
+
+  const gridMode = () => paired() && epg.available;
+
+  /** Long OK on a channel: what to do with it. */
+  function channelMenu(c: Channel | undefined): void {
+    if (!c) return;
+    const fav = isFav(c);
+    const options = [{ label: '▶ Abspielen', act: () => playChannel(c) }];
+    if (fav && s.selectedGroup === FAV && s.visible.length > 1) options.push({ label: '⇅ Verschieben', act: startMoving });
+    options.push(
+      fav
+        ? { label: '☆ Aus Favoriten entfernen', act: () => toggleFavorite(c) }
+        : { label: '★ Zu Favoriten hinzufügen', act: () => toggleFavorite(c) },
+    );
+    s.modal = { title: c.name, sub: c.group, options, index: 0 };
   }
 
   function progPct(x: Prog): number {
@@ -2087,6 +2118,8 @@ export function startApp(root: HTMLElement): void {
       (s.screen === 'main' && (s.section === 'movies' || s.section === 'series') ? ' is-vod' : '') +
       (s.screen === 'main' && s.section === 'search' ? ' is-search' : '') +
       (s.zone === 'nav' && s.screen === 'main' ? ' nav-open' : '') +
+      // like TiviMate: in the channel list the groups make room for the programme guide
+      (s.zone === 'channels' && s.screen === 'main' && s.section === 'live' && !pointerMode ? ' groups-collapsed' : '') +
       (s.fullscreen ? ' is-fullscreen' : '');
     drawModal();
     if (s.screen === 'connect') {
@@ -2160,6 +2193,26 @@ export function startApp(root: HTMLElement): void {
     }
     const count = rowsFit(channelsEl);
     s.channelOffset = windowStart(s.channelIndex, s.channelOffset, count, s.visible.length);
+    // programme guide next to the channels once the add-on has an EPG
+    const grid = gridMode();
+    const nowS = Date.now() / 1000;
+    const t0 = tlStart();
+    const pick = tlPick() || nowS;
+    const t1 = t0 + TL_SPAN_S;
+    const pct = (t: number) => ((Math.min(Math.max(t, t0), t1) - t0) / TL_SPAN_S) * 100;
+    tlHeadEl.style.display = grid ? '' : 'none';
+    if (grid) {
+      let ticks = '';
+      const day = (t: number) => new Date(t * 1000).toDateString();
+      for (let t = t0; t < t1; t += 1800) {
+        const other = day(t) !== day(nowS) && (t === t0 || hm(t) === '00:00');
+        const label = other ? new Date(t * 1000).toLocaleDateString('de-DE', { weekday: 'short' }) + ' ' + hm(t) : hm(t);
+        ticks += `<span class="tick" style="left:${pct(t)}%">${label}</span>`;
+      }
+      tlHeadEl.innerHTML =
+        '<div class="row tl-headrow"><span class="num"></span><span class="logo-sp"></span><span class="ch-meta"></span>' +
+        `<span class="tl">${ticks}${nowS >= t0 ? `<span class="tl-now" style="left:${pct(nowS)}%"></span>` : ''}</span></div>`;
+    }
     channelsEl.innerHTML = s.visible
       .slice(s.channelOffset, s.channelOffset + count)
       .map((c, i) => {
@@ -2169,28 +2222,45 @@ export function startApp(root: HTMLElement): void {
         const action = focused && s.rowAction;
         const moving = focused && s.moving;
         const cls =
-          'row channel' + (focused ? ' focused' : '') + (action ? ' action' : '') + (playing ? ' playing' : '') +
-          (moving ? ' moving' : '');
+          'row channel' + (grid ? ' tlrow' : '') + (focused ? ' focused' : '') + (action ? ' action' : '') +
+          (playing ? ' playing' : '') + (moving ? ' moving' : '');
+        const icons =
+          (isFav(c) && !focused ? `<span class="fav">${ICONS.star}</span>` : '') +
+          (playing ? '<span class="live-dot"></span>' : '');
+        const buttons = moving
+          ? '<span class="move-btns"><span class="row-btn" data-move="up">▲</span><span class="row-btn" data-move="down">▼</span>' +
+            '<span class="row-btn" data-move="done">✓ Fertig</span></span>'
+          : focused
+            ? `<span class="row-btn" data-rowbtn="1">${
+                s.selectedGroup === FAV && isFav(c) ? '★ Favorit ⇅' : isFav(c) ? '★ Favorit' : '☆ Favorit'
+              }</span>`
+            : '';
+        if (grid) {
+          const progs = epgOf(c).filter((x) => x[1] > t0 && x[0] < t1);
+          const blocks = progs.length
+            ? progs
+                .map((x) => {
+                  const cur = x[0] <= nowS && x[1] > nowS;
+                  const sel = focused && x[0] <= pick && x[1] > pick;
+                  return `<span class="pb${cur ? ' cur' : ''}${sel ? ' sel' : ''}" style="left:${pct(x[0])}%;width:${pct(x[1]) - pct(x[0])}%"><span>${esc(x[2])}</span></span>`;
+                })
+                .join('')
+            : `<span class="pb none" style="left:0;width:100%"><span>${epg.loading ? 'Wird geladen …' : 'Keine Information'}</span></span>`;
+          return (
+            `<div class="${cls}" data-channel="${idx}">` +
+            `<span class="num">${c.number}</span>${logoHtml(c)}` +
+            `<span class="ch-meta"><span class="name">${esc(c.name)}</span>${icons}</span>` +
+            `<span class="tl">${blocks}${nowS >= t0 ? `<span class="tl-now" style="left:${pct(nowS)}%"></span>` : ''}</span>` +
+            (moving ? buttons : '') +
+            '</div>'
+          );
+        }
         return (
           `<div class="${cls}" data-channel="${idx}">` +
           `<span class="num">${c.number}</span>${logoHtml(c)}` +
           `<span class="name">${esc(c.name)}</span>` +
-          (() => {
-            const cur = nowNext(c).cur;
-            return cur
-              ? `<span class="epg"><span class="epg-t">${esc(cur[2])}</span><span class="epg-bar"><span style="width:${progPct(cur)}%"></span></span></span>`
-              : '<span class="epg"></span>';
-          })() +
-          (isFav(c) && !focused ? `<span class="fav">${ICONS.star}</span>` : '') +
-          (playing ? '<span class="live-dot"></span>' : '') +
-          (moving
-            ? '<span class="move-btns"><span class="row-btn" data-move="up">▲</span><span class="row-btn" data-move="down">▼</span>' +
-              '<span class="row-btn" data-move="done">✓ Fertig</span></span>'
-            : focused
-              ? `<span class="row-btn" data-rowbtn="1">${
-                  s.selectedGroup === FAV && isFav(c) ? '★ Favorit ⇅' : isFav(c) ? '★ Favorit' : '☆ Favorit'
-                }</span>`
-              : '') +
+          icons +
+          buttons +
           '</div>'
         );
       })
@@ -2208,20 +2278,26 @@ export function startApp(root: HTMLElement): void {
              <div class="muted">${esc(c.group)}</div>
            </div></div>
            ${(() => {
-             const nn = nowNext(c);
+             const pick = s.zone === 'channels' ? tlPick() : undefined;
+             const nn = nowNext(c, pick);
              if (!nn.cur && !nn.next) return `<div class="info-epg">${esc(epgMissing(c))}</div>`;
+             const live = nn.cur && nn.cur[0] <= Date.now() / 1000;
              return (
                '<div class="info-epg">' +
                (nn.cur
                  ? `<div class="epg-now"><span class="epg-time">${hm(nn.cur[0])}–${hm(nn.cur[1])}</span>${esc(nn.cur[2])}</div>` +
-                   `<div class="epg-bar big"><span style="width:${progPct(nn.cur)}%"></span></div>` +
+                   (live ? `<div class="epg-bar big"><span style="width:${progPct(nn.cur)}%"></span></div>` : '') +
                    (nn.cur[3] ? `<div class="epg-desc">${esc(nn.cur[3])}</div>` : '')
                  : '') +
                (nn.next ? `<div class="epg-next"><span class="epg-time">Danach ${hm(nn.next[0])}</span>${esc(nn.next[2])}</div>` : '') +
                '</div>'
              );
            })()}
-           <div class="info-hints">OK: abspielen · OK nochmal: Vollbild · →: Favorit-Button · ←: Gruppen</div>`
+           <div class="info-hints">${
+             gridMode()
+               ? 'OK: abspielen · OK lang: Optionen · ◀▶: Programm blättern · ←: Gruppen'
+               : 'OK: abspielen · OK nochmal: Vollbild · →: Favorit-Button · ←: Gruppen'
+           }</div>`
         : '<div class="info-epg">Keine Kanäle geladen</div>');
   }
 
@@ -2854,7 +2930,11 @@ export function startApp(root: HTMLElement): void {
     else if (a === 'down') s.channelIndex = clamp(s.channelIndex + 1, 0, max);
     else if (a === 'chUp') s.channelIndex = clamp(s.channelIndex - page, 0, max);
     else if (a === 'chDown') s.channelIndex = clamp(s.channelIndex + page, 0, max);
-    else if (a === 'right') {
+    else if (a === 'right' && gridMode()) {
+      s.tlOffset = Math.min(s.tlOffset + 1, 20); // up to 10 hours ahead
+    } else if (a === 'left' && gridMode() && s.tlOffset > 0) {
+      s.tlOffset--;
+    } else if (a === 'right') {
       if (focusedChannel()) s.rowAction = true;
     } else if (a === 'ok' && s.rowAction) {
       const c = focusedChannel();
@@ -2871,6 +2951,7 @@ export function startApp(root: HTMLElement): void {
       } else toggleFavorite(c);
     } else if (a === 'left') {
       s.zone = 'groups';
+      s.tlOffset = 0;
       const gi = s.groups.findIndex((g) => g.key === s.selectedGroup);
       s.groupIndex = gi >= 0 ? gi : 0;
     } else if (a === 'ok') playChannel(focusedChannel());
@@ -3031,7 +3112,7 @@ export function startApp(root: HTMLElement): void {
       }
       return;
     }
-    if (s.section === 'live' && s.zone === 'channels') toggleFavorite(focusedChannel());
+    if (s.section === 'live' && s.zone === 'channels') channelMenu(focusedChannel());
     else if (s.section === 'live' && s.zone === 'groups') {
       const g = s.groups[s.groupIndex];
       if (g) hideGroup(g.key);
