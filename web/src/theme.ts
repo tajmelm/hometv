@@ -1,12 +1,10 @@
-export type ThemeMode = 'light' | 'dark' | 'glass' | 'graphite' | 'mono';
-export type Accent = 'hometv' | 'blue' | 'red' | 'green' | 'yellow' | 'orange';
+export type ThemeMode = 'light' | 'dark' | 'glass';
+export type Accent = 'hometv' | 'blue' | 'red' | 'green' | 'yellow' | 'orange' | 'graphite' | 'mono';
 
 export const MODES: { id: ThemeMode; label: string }[] = [
   { id: 'light', label: 'Hell' },
   { id: 'dark', label: 'Dunkel' },
   { id: 'glass', label: 'Glas' },
-  { id: 'graphite', label: 'Grau' },
-  { id: 'mono', label: 'Schwarz-Weiß' },
 ];
 
 interface AccentDef {
@@ -38,6 +36,22 @@ export const ACCENTS: AccentDef[] = [
   { id: 'green', label: 'Grün', color: '#2FBF71', onAccent: '#0C1410' },
   { id: 'yellow', label: 'Gelb', color: '#F5C518', onAccent: '#17140A' },
   { id: 'orange', label: 'Orange', color: '#FF8A1F', onAccent: '#1A0F05' },
+  {
+    id: 'graphite',
+    label: 'Grau',
+    color: '#A1A1A8',
+    onAccent: '#FFFFFF',
+    fill: 'linear-gradient(100deg, #9a9aa1 0%, #3a3a3e 100%)',
+    glow: ['150,150,158', '70,70,76'],
+  },
+  {
+    id: 'mono',
+    label: 'Schwarz-Weiß',
+    color: '#FFFFFF',
+    onAccent: '#000000',
+    fill: 'linear-gradient(100deg, #ffffff 0%, #7c7c7c 100%)',
+    glow: ['255,255,255', '40,40,40'],
+  },
 ];
 
 /** What the settings show as colour sample. */
@@ -48,7 +62,7 @@ export function accentSwatch(a: AccentDef): string {
 export function applyTheme(mode: ThemeMode, accent: Accent, season?: Season | null): void {
   const root = document.documentElement;
   // a holiday design takes over: glass look in its own colours
-  if (season) mode = 'glass';
+  if (season || !MODES.some((m) => m.id === mode)) mode = 'glass';
   if (season) root.setAttribute('data-season', season);
   else root.removeAttribute('data-season');
   const a = season ? SEASONS[season].def : ACCENTS.find((x) => x.id === accent) || ACCENTS[0];
@@ -62,13 +76,6 @@ export function applyTheme(mode: ThemeMode, accent: Accent, season?: Season | nu
   root.style.setProperty('--accent-fill', a.fill || a.color);
   root.style.setProperty('--glow1-rgb', a.glow ? a.glow[0] : rgb);
   root.style.setProperty('--glow2-rgb', a.glow ? a.glow[1] : rgb);
-  if (mode === 'mono') {
-    // black and white only: focus = white with black text, the colour choice is ignored
-    root.style.setProperty('--accent', '#ffffff');
-    root.style.setProperty('--accent-rgb', '255,255,255');
-    root.style.setProperty('--on-accent', '#000000');
-    root.style.setProperty('--accent-fill', '#ffffff');
-  }
 }
 
 export const UI_SCALES: { value: number; label: string }[] = [

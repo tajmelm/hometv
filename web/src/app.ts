@@ -3530,6 +3530,7 @@ export function startApp(root: HTMLElement): void {
   });
 
   // ---------- boot ----------
+  if (!MODES.some((m) => m.id === p.mode)) p.mode = 'glass'; // designs that became accent colours
   applyLook();
   applyScale(p.uiScale);
   setInterval(applyLook, 3600 * 1000);
