@@ -45,7 +45,7 @@ from android import Android
 from vidaa import Vidaa
 from transcode import Transcoder
 
-VERSION = "1.2.1"
+VERSION = "1.3.0"
 SYNC_KINDS = ("favorites", "watchlist", "progress")
 DAY_MS = 24 * 3600 * 1000
 TOMBSTONE_TTL_MS = 30 * DAY_MS  # "removed from favourites" markers
@@ -346,7 +346,7 @@ class Store:
             return {
                 "favorites": sum(1 for e in s["favorites"].values() if e.get("on")),
                 "watchlist": sum(1 for e in s["watchlist"].values() if e.get("on")),
-                "inProgress": sum(1 for e in s["progress"].values() if not e.get("watched")),
+                "inProgress": sum(1 for k, e in s["progress"].items() if not e.get("watched") and not k.startswith("state:")),
                 "watched": sum(1 for e in s["progress"].values() if e.get("watched")),
             }
 

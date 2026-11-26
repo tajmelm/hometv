@@ -1,5 +1,8 @@
 # Änderungen
 
+## 1.3.0
+- Neue Einstellung „Beim Start“: „Letzten Sender starten“ spielt beim Öffnen der App den zuletzt gesehenen Sender gleich im Vollbild – auch wenn er zuletzt auf einem anderen TV lief. Nur wenn zuletzt Live-TV lief (nicht bei Filmen, Serien oder Einstellungen). Standard: „Senderliste zeigen“ wie bisher.
+
 ## 1.2.1
 - Einstellungen: Die Zeile „Ohne Server · Demo-Playlist laden“ ist entfernt.
 

@@ -14,6 +14,8 @@ export interface Persisted {
   autoplay?: boolean;
   /** Watchlist: remove films/series automatically once watched (default off = manual). */
   watchlistAuto?: boolean;
+  /** On start, play the household's last live channel full screen (if the app was left in live TV). */
+  resumeLive?: boolean;
   /** Before 0.3 favourites were local only; moved into SyncStore on first start. */
   favorites?: Record<string, number>;
   /** Last configuration from the add-on – films/series work from it even before it answers. */

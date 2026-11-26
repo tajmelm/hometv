@@ -40,6 +40,7 @@ export interface SyncState {
 export type Kind = keyof SyncState;
 const KINDS: Kind[] = ['favorites', 'watchlist', 'progress'];
 const KEY = 'hometv:sync:v1';
+export const LAST_LIVE = 'state:lastlive';
 /** From this share of the runtime on, an item counts as watched. */
 export const WATCHED_AT = 0.9;
 
@@ -117,6 +118,18 @@ export class SyncStore {
 
   setWatched(key: string, watched: boolean, meta: VodMeta): void {
     this.put('progress', key, { t: Date.now(), watched, pos: 0, meta });
+  }
+
+  /** Where the household last watched live TV (key state:lastlive, newest TV wins).
+   *  on = the app was in live TV, id = channel id. */
+  setLastLive(on: boolean, id: string, title: string): void {
+    const meta = { type: 'live', id, title, playlistId: '' } as unknown as VodMeta;
+    this.put('progress', LAST_LIVE, { t: Date.now(), on, meta });
+  }
+
+  lastLive(): { on: boolean; id: string } | null {
+    const e = this.state.progress[LAST_LIVE];
+    return e && e.meta && e.meta.id ? { on: !!e.on, id: e.meta.id } : null;
   }
 
   pendingCount(): number {

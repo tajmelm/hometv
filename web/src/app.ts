@@ -1832,6 +1832,14 @@ export function startApp(root: HTMLElement): void {
         ],
       },
       {
+        title: 'Beim Start',
+        hint: 'letzten Sender im Vollbild, wenn zuletzt Live-TV lief – auch von einem anderen TV',
+        items: [
+          { label: 'Letzten Sender starten', active: !!p.resumeLive, act: () => { p.resumeLive = true; persist(); } },
+          { label: 'Senderliste zeigen', active: !p.resumeLive, act: () => { p.resumeLive = false; persist(); } },
+        ],
+      },
+      {
         title: 'Software',
         hint: 'HomeTV ' + APP_VERSION + (androidAppVersion() ? ' · App ' + androidAppVersion() : ''),
         items: [{ label: updateBusy ? 'Prüfe …' : 'Nach Update suchen', act: checkForUpdate }],
@@ -1849,7 +1857,46 @@ export function startApp(root: HTMLElement): void {
     });
   }
 
+  // ---- last live channel: remembered for every TV through the add-on
+  const lastLiveSeen = { on: false, id: '' };
+  let liveBooted = false;
+  let liveSyncT = 0;
+  function trackLive(): void {
+    if (!liveBooted) return;
+    const id = s.playingId || '';
+    const on = s.screen === 'main' && s.section === 'live' && !s.vod && !!id;
+    if (on === lastLiveSeen.on && id === lastLiveSeen.id) return;
+    lastLiveSeen.on = on;
+    lastLiveSeen.id = id;
+    if (!id) return;
+    const c = s.channels.find((x) => x.id === id);
+    sync.setLastLive(on, id, c ? c.name : '');
+    if (paired()) {
+      clearTimeout(liveSyncT);
+      liveSyncT = window.setTimeout(() => syncNow(false), 1500);
+    }
+  }
+
+  /** App start: continue with the last live channel full screen, if that was where the TV was left. */
+  function resumeLastLive(): void {
+    if (liveBooted) return;
+    liveBooted = true;
+    if (!p.resumeLive) return;
+    const last = sync.lastLive();
+    if (!last || !last.on) return;
+    const c = s.channels.find((x) => x.id === last.id);
+    if (!c || s.screen !== 'main') return;
+    s.section = 'live';
+    const idx = s.visible.findIndex((x) => x.id === c.id);
+    if (idx >= 0) s.channelIndex = idx;
+    playChannel(c);
+    s.fullscreen = true;
+    showOverlay();
+    render();
+  }
+
   function draw(): void {
+    trackLive();
     // In the TV browser the remote may only move a mouse pointer – then a visible back button helps.
     const canGoBack =
       !!s.modal || s.fullscreen || !!s.detail || s.screen === 'settings' || (s.screen === 'main' && s.section !== 'live');
@@ -3093,7 +3140,10 @@ export function startApp(root: HTMLElement): void {
     if (!document.hidden) reloadIfUpdated();
   }, AUTO_SYNC_MS);
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) saveVodProgress(true);
+    if (document.hidden) {
+      saveVodProgress(true);
+      if (paired() && sync.pendingCount()) syncNow(false);
+    }
     else {
       if (paired()) syncNow(false);
       reloadIfUpdated();
@@ -3111,8 +3161,13 @@ export function startApp(root: HTMLElement): void {
   storage.loadChannels().then((cached) => {
     if (cached && cached.length && !s.channels.length) setChannels(cached);
     if (paired()) {
-      syncFromServer(false).then(() => syncNow(false)); // reloads only if the panel changed something
-    } else if (p.standalone && !s.channels.length) loadDemo();
+      syncFromServer(false)
+        .then(() => syncNow(false)) // reloads only if the panel changed something
+        .then(resumeLastLive, resumeLastLive);
+    } else {
+      if (p.standalone && !s.channels.length) loadDemo();
+      resumeLastLive();
+    }
     render();
   });
 }
