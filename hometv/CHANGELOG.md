@@ -1,5 +1,10 @@
 # Änderungen
 
+## 1.13.2
+- Suche: Der Platz rechts wird genutzt – ein weiterer Treffer ragt angeschnitten ins Bild.
+- Suche: Die Löschtaste der Bildschirmtastatur zeigt ein eigenes Symbol statt eines leeren Kästchens.
+- Suche: Wer die Suche ins Hauptmenü verlässt, findet sie beim nächsten Mal leer vor.
+
 ## 1.13.1
 - Suche: Beim Blättern nach rechts durch Film-, Serien- und Sender-Treffer läuft die Reihe jetzt mit, der Auswahlrahmen verschwindet nicht mehr aus dem Bild (passt sich an Bildschirmbreite und Schriftgröße an).
 

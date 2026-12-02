@@ -50,7 +50,7 @@ from vidaa import Vidaa
 from transcode import Transcoder, start_vod_stream, stop_vod_stream
 from epg import EpgStore
 
-VERSION = "1.13.1"
+VERSION = "1.13.2"
 SYNC_KINDS = ("favorites", "watchlist", "progress")
 DAY_MS = 24 * 3600 * 1000
 TOMBSTONE_TTL_MS = 30 * DAY_MS  # "removed from favourites" markers

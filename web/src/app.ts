@@ -1794,6 +1794,17 @@ export function startApp(root: HTMLElement): void {
     }
   }
 
+  /** Back to the main menu: the search starts empty next time. */
+  function leaveSearch(): void {
+    clearTimeout(searchTimer);
+    q.text = '';
+    q.kb = 0;
+    q.zone = 'kb';
+    q.idx = [0, 0, 0];
+    q.results = [[], [], []];
+    openNav();
+  }
+
   function handleSearch(a: Action): void {
     if (q.zone === 'kb') {
       const col = q.kb % KB_COLS;
@@ -1802,7 +1813,7 @@ export function startApp(root: HTMLElement): void {
       } else if (a === 'down') {
         if (q.kb + KB_COLS < KB_KEYS.length) q.kb += KB_COLS;
       } else if (a === 'left') {
-        if (col === 0) openNav();
+        if (col === 0) leaveSearch();
         else q.kb--;
       } else if (a === 'right') {
         if (col === KB_COLS - 1 || q.kb === KB_KEYS.length - 1) {
@@ -1813,7 +1824,7 @@ export function startApp(root: HTMLElement): void {
           }
         } else q.kb++;
       } else if (a === 'ok') typeKey(KB_KEYS[q.kb]);
-      else if (a === 'back') openNav();
+      else if (a === 'back') leaveSearch();
       return;
     }
     const secs = nonEmptySections();
@@ -1855,7 +1866,7 @@ export function startApp(root: HTMLElement): void {
     kbEl.innerHTML = KB_KEYS.map(
       (k, i) =>
         `<div class="key${q.zone === 'kb' && i === q.kb ? ' focused' : ''}${k.length > 1 || k === '␣' || k === '⌫' || k === '✕' ? ' wide' : ''}" data-key="${i}">${
-          k === '␣' ? 'Leerz.' : k === '✕' ? 'Leeren' : esc(k)
+          k === '␣' ? 'Leerz.' : k === '✕' ? 'Leeren' : k === '⌫' ? ICONS.backspace : esc(k)
         }</div>`,
     ).join('');
 
@@ -1880,7 +1891,7 @@ export function startApp(root: HTMLElement): void {
         const idx = q.idx[i];
         const off = Math.max(0, Math.min(idx - Math.max(0, per - 2), hits.length - per));
         const strip = hits
-          .slice(off, off + per)
+          .slice(off, off + per + 1)
           .map((h, j) => {
             const n = off + j;
             const focused = q.zone === 'res' && q.sec === i && n === idx;

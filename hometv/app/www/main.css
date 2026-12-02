@@ -1340,6 +1340,10 @@ img.brand-mark {
   font-weight: 600;
   cursor: pointer;
 }
+.kb .key svg {
+  width: 1.6em;
+  height: 1.6em;
+}
 .kb .key.wide {
   font-size: 0.95rem;
 }
