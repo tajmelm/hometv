@@ -1,5 +1,8 @@
 # Änderungen
 
+## 1.13.1
+- Suche: Beim Blättern nach rechts durch Film-, Serien- und Sender-Treffer läuft die Reihe jetzt mit, der Auswahlrahmen verschwindet nicht mehr aus dem Bild (passt sich an Bildschirmbreite und Schriftgröße an).
+
 ## 1.13.0
 - Neues Feiertags-Design „Silvester & Neujahr“ am 31.12. und 1.1.: Feuerwerk, Wunderkerzen, Sterne, eine Stadt-Silhouette und „Happy New Year“ mit der neuen Jahreszahl, in Gold, Pink und Lila.
 - Weihnachten läuft dafür vom 1. bis 30. Dezember (am 6. Dezember Nikolaus & Krampus).

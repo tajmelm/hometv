@@ -1840,6 +1840,15 @@ export function startApp(root: HTMLElement): void {
     } else if (a === 'back') q.zone = 'kb';
   }
 
+  /** How many hits fit side by side in the result area (card 9.5rem + 1rem gap, channel 19rem + 0.8rem). */
+  function hitsFit(channels: boolean): number {
+    const rem = remFs();
+    const avail = (sresEl.clientWidth || window.innerWidth * 0.6) - 2.5 * rem;
+    const w = channels ? 19.8 : 10.5;
+    const gap = channels ? 0.8 : 1;
+    return Math.max(1, Math.floor((avail + gap * rem) / (w * rem)));
+  }
+
   function drawSearch(): void {
     sqEl.innerHTML =
       (q.text ? esc(q.text) : '<span class="muted">Titel oder Sender …</span>') + '<span class="caret"></span>';
@@ -1867,9 +1876,9 @@ export function startApp(root: HTMLElement): void {
     sresEl.innerHTML = secs
       .map((i) => {
         const hits = q.results[i];
-        const per = i === 0 ? 4 : 8;
+        const per = hitsFit(i === 0);
         const idx = q.idx[i];
-        const off = Math.max(0, Math.min(idx - (per - 2), hits.length - per));
+        const off = Math.max(0, Math.min(idx - Math.max(0, per - 2), hits.length - per));
         const strip = hits
           .slice(off, off + per)
           .map((h, j) => {
