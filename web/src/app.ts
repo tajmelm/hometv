@@ -2921,7 +2921,7 @@ export function startApp(root: HTMLElement): void {
       seek.lastStep = 0;
       seek.taps = 0;
     }
-    if (repeat && now - seek.lastStep < 150) return; // TV remotes repeat very fast
+    if (repeat && now - seek.lastStep < 200) return; // TV remotes repeat very fast
     if (!repeat) {
       seek.taps++;
       seek.holdFrom = now;
@@ -2930,7 +2930,7 @@ export function startApp(root: HTMLElement): void {
     const step = fixed
       ? fixed
       : repeat
-        ? held < 600 ? 15 : held < 1500 ? 30 : 60
+        ? held < 1000 ? 15 : held < 2500 ? 30 : 60
         : seek.taps === 1 ? 5 : seek.taps === 2 ? 10 : 15;
     const dur = player.duration();
     seek.target = Math.max(0, seek.target + dir * step);

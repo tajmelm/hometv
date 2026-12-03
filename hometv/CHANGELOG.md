@@ -1,5 +1,8 @@
 # Änderungen
 
+## 1.13.5
+- Spulen beim Halten etwas gemächlicher (Mittelweg): nach 1 s 30 s, nach 2,5 s 1 min pro Schritt.
+
 ## 1.13.4
 - Spulen beim Halten deutlich schneller: kürzerer Takt und früher größere Sprünge (nach 0,6 s 30 s, nach 1,5 s 1 min pro Schritt).
 
