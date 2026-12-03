@@ -1,5 +1,8 @@
 # Änderungen
 
+## 1.13.3
+- Filme/Serien: Gedrückt halten beim Spulen beschleunigt jetzt auch auf Fire TV und Android TV (15 s → 30 s → 1 min pro Schritt). Diese Geräte melden gehaltene Tasten nicht als Wiederholung, das erkennt die App jetzt selbst.
+
 ## 1.13.2
 - Suche: Der Platz rechts wird genutzt – ein weiterer Treffer ragt angeschnitten ins Bild.
 - Suche: Die Löschtaste der Bildschirmtastatur zeigt ein eigenes Symbol statt eines leeren Kästchens.

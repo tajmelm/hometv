@@ -2786,6 +2786,10 @@ export function startApp(root: HTMLElement): void {
 
   // ---------- input ----------
   let keyRepeat = false;
+  const heldKeys: { [code: number]: boolean } = {};
+  window.addEventListener('blur', () => {
+    for (const k in heldKeys) heldKeys[k] = false;
+  });
 
   function handle(a: Action): void {
     if (s.modal) handleModal(a);
@@ -3319,7 +3323,9 @@ export function startApp(root: HTMLElement): void {
     const a = toAction(e);
     if (!a) return;
     e.preventDefault();
-    keyRepeat = e.repeat;
+    // Some TV WebViews (Fire TV, Android TV) never set e.repeat – a second keydown without keyup is a hold.
+    keyRepeat = e.repeat || heldKeys[e.keyCode] === true;
+    heldKeys[e.keyCode] = true;
     if (a === 'back') lastBackKeyAt = Date.now();
     // In the film player OK is instant (pause) – no long press there.
     if (a === 'ok' && s.vod && s.fullscreen && !s.modal) {
@@ -3339,6 +3345,7 @@ export function startApp(root: HTMLElement): void {
     handle(a);
   });
   document.addEventListener('keyup', (e) => {
+    heldKeys[e.keyCode] = false;
     const up = toAction(e);
     if (up === 'left' || up === 'right' || up === 'ff' || up === 'rw') {
       if (seek.active) commitSeek();
