@@ -1,5 +1,8 @@
 # Änderungen
 
+## 1.13.4
+- Spulen beim Halten deutlich schneller: kürzerer Takt und früher größere Sprünge (nach 0,6 s 30 s, nach 1,5 s 1 min pro Schritt).
+
 ## 1.13.3
 - Filme/Serien: Gedrückt halten beim Spulen beschleunigt jetzt auch auf Fire TV und Android TV (15 s → 30 s → 1 min pro Schritt). Diese Geräte melden gehaltene Tasten nicht als Wiederholung, das erkennt die App jetzt selbst.
 
