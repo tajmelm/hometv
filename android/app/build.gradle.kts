@@ -19,23 +19,28 @@ android {
         versionName = "1.0.$buildNumber"
     }
 
+    // The release key is not in the repo: GitHub Actions writes it from the secrets
+    // HOMETV_KEYSTORE_B64 / HOMETV_KEYSTORE_PASSWORD. A local build without them is signed
+    // with the normal debug key (fine for testing, but it cannot update the released app).
+    val keystorePath = System.getenv("HOMETV_KEYSTORE_FILE")
+    val keystorePassword = System.getenv("HOMETV_KEYSTORE_PASSWORD")
+    val hasReleaseKey = !keystorePath.isNullOrBlank() && !keystorePassword.isNullOrBlank()
+
     signingConfigs {
-        // Fixed key so updates install over the old app. Private repo, private use.
-        create("hometv") {
-            storeFile = file("../keystore/hometv.jks")
-            storePassword = "hometv-local"
-            keyAlias = "hometv"
-            keyPassword = "hometv-local"
+        if (hasReleaseKey) {
+            create("hometv") {
+                storeFile = file(keystorePath!!)
+                storePassword = keystorePassword
+                keyAlias = "hometv"
+                keyPassword = keystorePassword
+            }
         }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("hometv")
-        }
-        debug {
-            signingConfig = signingConfigs.getByName("hometv")
+            signingConfig = if (hasReleaseKey) signingConfigs.getByName("hometv") else signingConfigs.getByName("debug")
         }
     }
 

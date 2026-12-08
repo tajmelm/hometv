@@ -32,9 +32,21 @@ jobs:
         with:
           gradle-version: "8.11.1"
 
+      - name: Release key from the repository secrets
+        env:
+          KEYSTORE_B64: ${{ secrets.HOMETV_KEYSTORE_B64 }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "Secret HOMETV_KEYSTORE_B64 fehlt (Settings > Secrets and variables > Actions)." >&2
+            exit 1
+          fi
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/hometv-release.jks"
+
       - name: Build APK
         env:
           HOMETV_VERSION_CODE: ${{ github.run_number }}
+          HOMETV_KEYSTORE_FILE: ${{ runner.temp }}/hometv-release.jks
+          HOMETV_KEYSTORE_PASSWORD: ${{ secrets.HOMETV_KEYSTORE_PASSWORD }}
         run: |
           set -o pipefail
           gradle -p android :app:assembleRelease --no-daemon --stacktrace 2>&1 | tee build.log
@@ -50,8 +62,7 @@ jobs:
           git commit -m "Android APK 1.0.${{ github.run_number }} [skip ci]" || exit 0
           for i in 1 2 3; do git pull --rebase origin main && git push origin HEAD:main && break; sleep 5; done
 
-      # The repo is private and has no CI viewer here: keep the log of a failed build
-      # on the branch "ci-logs" so it can be read with git.
+      # Keep the log of a failed build on the branch "ci-logs" so it can be read with git.
       - name: Keep log of a failed build
         if: failure()
         run: |
