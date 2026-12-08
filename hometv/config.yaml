@@ -1,5 +1,5 @@
 name: HomeTV
-version: "1.15.0"
+version: "1.15.1"
 slug: hometv
 description: Playlists, Geräte und Sync für HomeTV – nur im Heimnetz
 arch:
@@ -16,11 +16,15 @@ panel_title: HomeTV
 # Schnittstelle für die TVs im Heimnetz
 ports:
   8765/tcp: 8765
-  # nur für „Hisense (alt)“: bei Bedarf 53 eintragen
+  # nur für „Hisense (alt)“: bei Bedarf 53 / 80 / 443 eintragen
   53/udp: null
+  80/tcp: null
+  443/tcp: null
 ports_description:
   8765/tcp: Schnittstelle für die HomeTV-Apps
   53/udp: DNS für die Installation auf älteren Hisense-TVs (Hisense alt) – nur bei Bedarf 53 eintragen
+  80/tcp: Installationsseite für ältere Hisense-TVs (http://vidaahub.com) – nur bei Bedarf 80 eintragen
+  443/tcp: Installationsseite für ältere Hisense-TVs (https://vidaahub.com) – nur bei Bedarf 443 eintragen
 # liest die eigene IP-Adresse (Adresse, die beim Hisense-TV hinterlegt wird)
 hassio_api: true
 # Übernahme der Daten aus der vorherigen Installation

@@ -1,5 +1,8 @@
 # Änderungen
 
+## 1.15.1
+- Hisense (alt): Installationsseite zusätzlich auf den Standard-Ports – `http://vidaahub.com` (80/tcp) und `https://vidaahub.com` (443/tcp, eigenes Zertifikat), beide standardmäßig aus. Der TV gibt die Install-Funktion nur ohne Portnummer frei. Die Seite und das Panel zeigen zusätzlich, welche Hisense-Funktionen der TV anbietet.
+
 ## 1.15.0
 - Neu: **Hisense (alt)** für ältere VIDAA-Firmware, bei der die normale Installation keine App anlegt. Das Add-on dient kurz als DNS-Server (Port 53/udp, standardmäßig aus), der TV öffnet `vidaahub.com:8765` und installiert HomeTV über seinen Browser. Das Panel zeigt Modell, Firmware und Ergebnis.
 

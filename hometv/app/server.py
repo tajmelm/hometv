@@ -47,11 +47,12 @@ mimetypes.add_type("application/vnd.android.package-archive", ".apk")
 
 from android import Android
 from vidaa import Vidaa
-from vidaa_dns import VidaaDns, HOSTS as VIDAA_DNS_HOSTS
+from vidaa_dns import VidaaDns, HOSTS as VIDAA_DNS_HOSTS, certificate as vidaa_certificate
+import ssl
 from transcode import Transcoder, start_vod_stream, stop_vod_stream
 from epg import EpgStore
 
-VERSION = "1.15.0"
+VERSION = "1.15.1"
 SYNC_KINDS = ("favorites", "watchlist", "progress")
 DAY_MS = 24 * 3600 * 1000
 TOMBSTONE_TTL_MS = 30 * DAY_MS  # "removed from favourites" markers
@@ -1241,8 +1242,7 @@ class AdminHandler(BaseHandler):
             return self.send_json(200, ANDROID.state())
         if path == "/api/vidaa-legacy" and method == "GET":
             info = supervisor_get("/addons/self/info") or {}
-            mapped = bool((info.get("network") or {}).get("53/udp"))
-            return self.send_json(200, VIDAA_DNS.state(mapped))
+            return self.send_json(200, VIDAA_DNS.state(info.get("network") or {}))
         if path == "/api/vidaa":
             if method == "POST":
                 body = self.read_json()
@@ -1323,6 +1323,36 @@ def import_after_rename():
         log("WARN: Übernahme der alten Daten fehlgeschlagen: %s" % e)
 
 
+def start_vidaa_pages():
+    """Hisense (alt): the install page also on the standard ports 80 / 443 (only reachable when
+    those ports are switched on in the add-on's network settings)."""
+    def serve(server):
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        serve(ThreadingHTTPServer(("0.0.0.0", 80), TvHandler))
+    except OSError as e:
+        log("Hinweis: Port 80 für Hisense (alt) nicht verfügbar: %s" % e)
+    pair = vidaa_certificate(DATA_DIR, log)
+    if not pair:
+        return
+    try:
+        httpd = ThreadingHTTPServer(("0.0.0.0", 443), TvHandler)
+        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        import warnings
+        with warnings.catch_warnings():  # old TV browsers may only speak TLS 1.0
+            warnings.simplefilter("ignore", DeprecationWarning)
+            ctx.minimum_version = ssl.TLSVersion.TLSv1
+        try:
+            ctx.set_ciphers("DEFAULT:@SECLEVEL=0")
+        except ssl.SSLError:
+            pass
+        ctx.load_cert_chain(pair[0], pair[1])
+        httpd.socket = ctx.wrap_socket(httpd.socket, server_side=True)
+        serve(httpd)
+    except (OSError, ssl.SSLError) as e:
+        log("Hinweis: Port 443 für Hisense (alt) nicht verfügbar: %s" % e)
+
+
 def main():
     import_after_rename()
     global STORE
@@ -1333,6 +1363,7 @@ def main():
     global VIDAA_DNS
     VIDAA_DNS = VidaaDns(log, ha_ip)
     VIDAA_DNS.start()
+    start_vidaa_pages()
     global ANDROID
     ANDROID = Android(DATA_DIR, APK_DIR, log, app_url)
     global TRANSCODER

@@ -59,14 +59,26 @@
   report.brand = call('Hisense_GetBrand');
   report.hasInstall = typeof window.Hisense_installApp === 'function';
   report.hasInstallV2 = typeof window.Hisense_installApp_V2 === 'function';
+  report.origin = location.protocol + '//' + location.host;
+  report.funcs = [];
+  try {
+    var names = Object.getOwnPropertyNames(window);
+    for (var i = 0; i < names.length; i++) {
+      if (/^(Hisense|HiUtils|vowOS|omi_|hisense)/i.test(names[i])) report.funcs.push(names[i]);
+    }
+  } catch (e) { /* not available */ }
+  report.funcs = report.funcs.sort().join(', ');
 
   $('info').innerHTML =
     'Modell: <b>' + (report.model || '?') + '</b> · Firmware: <b>' + (report.firmware || '?') + '</b><br>' +
     'App-Adresse: <span class="muted">' + APP_URL + '</span><br>' +
     (report.hasInstall
       ? '<span class="ok">Dieser Fernseher kann Apps über den Browser installieren.</span>'
-      : '<span class="err">Diese Firmware bietet keine Installation über den Browser an (Hisense_installApp fehlt). ' +
-        'Bitte die normale Hisense-Installation im HomeTV-Panel verwenden.</span>');
+      : '<span class="err">Auf dieser Adresse fehlt die Install-Funktion (Hisense_installApp). ' +
+        (location.port ? 'Bitte ohne Port versuchen: <b>http://vidaahub.com</b> oder <b>https://vidaahub.com</b> (Ports 80/443 im Add-on freigeben).'
+          : (location.protocol === 'http:' ? 'Bitte <b>https://vidaahub.com</b> versuchen (Port 443 im Add-on freigeben, Zertifikatswarnung bestätigen).'
+            : 'Diese Firmware erlaubt die Installation über den Browser wohl nicht.')) + '</span>') +
+    '<br><span class="muted" style="font-size:18px">Adresse: ' + report.origin + ' · Funktionen: ' + (report.funcs || 'keine gefunden') + '</span>');
   send();
 
   if (!report.hasInstall) {

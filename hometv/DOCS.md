@@ -61,12 +61,14 @@ Die TV-Verbindung stammt aus dem Projekt Sidee (MIT-Lizenz, `app/sidee/LICENSE`)
 Legt die normale Installation keine App an (manche ältere VIDAA-Versionen ignorieren den
 Installationsbefehl), installiert sich der TV HomeTV selbst über seinen Browser:
 
-1. Add-on → **Konfiguration → Netzwerk**: bei **53/udp** den Wert `53` eintragen, speichern,
-   Add-on neu starten. (Standardmäßig aus, damit ein vorhandener DNS-Server – z. B. AdGuard –
+1. Add-on → **Konfiguration → Netzwerk**: bei **53/udp** `53`, bei **80/tcp** `80` und bei
+   **443/tcp** `443` eintragen, speichern, Add-on neu starten. (Standardmäßig aus, damit ein vorhandener DNS-Server – z. B. AdGuard –
    den Start des Add-ons nicht blockiert.)
 2. Am TV den DNS manuell auf die IP von Home Assistant stellen. Das Add-on beantwortet nur
    `vidaahub.com` selbst, alles andere reicht es an den normalen DNS weiter.
-3. Im TV-Browser `vidaahub.com:8765` öffnen → **HomeTV installieren**.
+3. Im TV-Browser `https://vidaahub.com` öffnen (Zertifikatswarnung bestätigen), notfalls
+   `http://vidaahub.com` → **HomeTV installieren**. Die Install-Funktion gibt der TV nur ohne
+   Portnummer frei.
 4. DNS am TV wieder auf automatisch, TV vom Strom trennen und neu starten.
 
 Das Panel zeigt unter „Hisense (alt)“, ob der TV die Seite erreicht hat, Modell, Firmware und

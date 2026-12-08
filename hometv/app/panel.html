@@ -226,13 +226,13 @@
     </div>
     <div class="list" id="vdo-status"></div>
     <ol class="sub" style="margin:0;padding-left:18px;line-height:1.6">
-      <li id="vdo-step-port">Add-on → <b>Konfiguration → Netzwerk</b>: beim Eintrag <b>53/udp</b> den Wert <b>53</b> eintragen, speichern, Add-on neu starten.</li>
+      <li id="vdo-step-port">Add-on → <b>Konfiguration → Netzwerk</b>: bei <b>53/udp</b> den Wert <b>53</b>, bei <b>80/tcp</b> <b>80</b> und bei <b>443/tcp</b> <b>443</b> eintragen, speichern, Add-on neu starten.</li>
       <li>Am TV: <b>Einstellungen → Netzwerk → Netzwerkkonfiguration</b> → DNS manuell auf <b id="vdo-dns">die IP von Home Assistant</b> stellen.</li>
-      <li>Am TV den <b>Browser</b> öffnen und <b>vidaahub.com:8765</b> aufrufen. Es erscheint die HomeTV-Installationsseite.</li>
+      <li>Am TV den <b>Browser</b> öffnen und <b>https://vidaahub.com</b> aufrufen (Zertifikatswarnung bestätigen). Meldet die Seite, dass die Install-Funktion fehlt, <b>http://vidaahub.com</b> versuchen.</li>
       <li><b>HomeTV installieren</b> drücken.</li>
       <li>DNS am TV wieder auf <b>automatisch</b> stellen und den TV richtig neu starten (Netzstecker 10 Sekunden ziehen). HomeTV liegt dann unter Apps.</li>
     </ol>
-    <div class="sub">Danach kannst du 53/udp wieder leeren. Solange der DNS des TVs auf Home Assistant zeigt, funktioniert das Internet am TV trotzdem normal.</div>
+    <div class="sub">Danach kannst du 53/udp, 80/tcp und 443/tcp wieder leeren. Solange der DNS des TVs auf Home Assistant zeigt, funktioniert das Internet am TV trotzdem normal.</div>
   </section>
 
   <section class="card" aria-labelledby="tz-title">
@@ -650,7 +650,8 @@
     rows.push('<span class="dot' + (st.running && st.portMapped ? ' on' : '') + '"></span>' +
       (!st.running ? 'DNS läuft nicht: ' + esc(st.error || 'unbekannter Fehler')
         : st.portMapped ? 'DNS bereit auf ' + esc(st.dnsIp || '?') + ':53'
-        : 'DNS ist aus – zuerst Port 53/udp freigeben (Schritt 1)'));
+        : 'DNS ist aus – zuerst Port 53/udp freigeben (Schritt 1)') +
+      (st.portMapped && !(st.httpMapped || st.httpsMapped) ? ' · Ports 80/443 noch nicht freigegeben' : ''));
     if (st.hits) {
       rows.push('<span class="dot on"></span>TV ' + esc(st.lastClient) + ' hat vidaahub.com abgefragt (' +
         new Date(st.lastHit * 1000).toLocaleTimeString() + ')');
@@ -661,9 +662,11 @@
         : r.result !== undefined && r.result !== null ? 'Fehler ' + esc(String(r.result))
         : r.error ? 'Fehler: ' + esc(r.error)
         : r.hasInstall ? 'Seite geöffnet, Installation noch nicht gestartet'
-        : 'diese Firmware kann nicht über den Browser installieren';
+        : 'Install-Funktion auf dieser Adresse nicht verfügbar';
       rows.push('<span class="dot' + (r.result === 0 || r.result === '0' ? ' on' : '') + '"></span>' +
-        esc(r.model || 'TV') + ' · Firmware ' + esc(r.firmware || '?') + ' – ' + res);
+        esc(r.model || 'TV') + ' · Firmware ' + esc(r.firmware || '?') + ' – ' + res +
+        (r.origin ? '<br><span class="dot"></span>Seite: ' + esc(r.origin) : '') +
+        (r.funcs ? '<br><span class="dot"></span>Funktionen des TVs: ' + esc(r.funcs) : ''));
     }
     $('vdo-status').innerHTML = '<div class="item"><div class="meta">' + rows.join('<br>') + '</div></div>';
   }

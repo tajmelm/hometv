@@ -13,8 +13,10 @@ Port 53/udp is off by default (a DNS server already running on the host would ot
 the add-on from starting); it is switched on in the add-on's network settings when needed.
 """
 
+import os
 import socket
 import struct
+import subprocess
 import threading
 import time
 
@@ -122,19 +124,40 @@ class VidaaDns:
             pass  # the TV asks again
 
     def set_report(self, data):
-        keep = ("firmware", "model", "brand", "hasInstall", "hasInstallV2", "result", "error")
+        keep = ("firmware", "model", "brand", "hasInstall", "hasInstallV2", "result", "error", "origin", "funcs")
         self.report = {k: data.get(k) for k in keep if k in data}
         self.report["t"] = time.time()
         self.log("Hisense (alt): Installationsseite meldet %s" % self.report)
 
-    def state(self, port_mapped):
+    def state(self, ports):
         return {
             "running": self.running,
             "error": self.error,
-            "portMapped": port_mapped,
+            "portMapped": bool(ports.get("53/udp")),
+            "httpMapped": bool(ports.get("80/tcp")),
+            "httpsMapped": bool(ports.get("443/tcp")),
             "dnsIp": self.ha_ip(),
             "hits": self.hits,
             "lastHit": self.last_hit,
             "lastClient": self.last_client,
             "report": self.report,
         }
+
+
+def certificate(data_dir, log):
+    """Self-signed certificate for vidaahub.com (the TV shows a warning once, that is fine)."""
+    folder = os.path.join(data_dir, "vidaa-dns")
+    cert, key = os.path.join(folder, "cert.pem"), os.path.join(folder, "key.pem")
+    if os.path.isfile(cert) and os.path.isfile(key):
+        return cert, key
+    os.makedirs(folder, exist_ok=True)
+    try:
+        subprocess.run(
+            ["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "3650",
+             "-keyout", key, "-out", cert, "-subj", "/CN=vidaahub.com",
+             "-addext", "subjectAltName=DNS:vidaahub.com,DNS:www.vidaahub.com"],
+            check=True, capture_output=True, timeout=60)
+        return cert, key
+    except (OSError, subprocess.SubprocessError) as e:
+        log("Hinweis: Zertifikat für vidaahub.com nicht erstellt: %s" % e)
+        return None
