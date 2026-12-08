@@ -1,5 +1,8 @@
 # Änderungen
 
+## 1.13.6
+- Hisense (VIDAA): „App beenden“ schließt die App jetzt wirklich (window.close(), wie von VIDAA vorgesehen) statt nur im Verlauf zurückzuspringen.
+
 ## 1.13.5
 - Spulen beim Halten etwas gemächlicher (Mittelweg): nach 1 s 30 s, nach 2,5 s 1 min pro Schritt.
 

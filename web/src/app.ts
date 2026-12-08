@@ -2862,15 +2862,34 @@ export function startApp(root: HTMLElement): void {
     saveVodProgress(true);
     if (paired()) syncNow(false);
     window.setTimeout(() => {
-      if (platform === 'tizen' || platform === 'android') exitApp(platform);
-      else {
-        leaving = true;
-        try {
-          history.go(-2);
-        } catch (e) {
-          exitApp(platform);
-        }
+      if (platform === 'tizen' || platform === 'android') {
+        exitApp(platform);
+        return;
       }
+      // VIDAA (Hisense) and other TV browsers: window.close() is the official exit.
+      leaving = true;
+      player.stop();
+      try {
+        window.close();
+      } catch (e) {
+        /* not allowed here */
+      }
+      window.setTimeout(() => {
+        // Still open: some browsers only close windows they opened themselves.
+        try {
+          const w = window.open('', '_self');
+          if (w) w.close();
+        } catch (e) {
+          /* ignore */
+        }
+        window.setTimeout(() => {
+          try {
+            history.go(-(history.length - 1) || -1);
+          } catch (e) {
+            /* nothing left to try */
+          }
+        }, 300);
+      }, 300);
     }, 300);
   }
 
