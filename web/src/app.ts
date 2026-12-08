@@ -3050,7 +3050,7 @@ export function startApp(root: HTMLElement): void {
       else if (id === 'sync') syncNow(true);
       else if (id === 'settings') openSettings();
       else if (id === 'search') openSearch();
-      else if (id === 'exit') quitApp();
+      else if (id === 'exit') confirmExit();
     }
   }
 

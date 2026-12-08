@@ -1,5 +1,8 @@
 # Änderungen
 
+## 1.13.8
+- „App beenden“ im Menü fragt jetzt auch nach (Beenden / Neu starten / Abbrechen), wie die Zurück-Taste.
+
 ## 1.13.7
 - Android/Fire-TV-App 1.0.8 mit neuem Signier-Schlüssel (liegt nicht mehr im Repo). Beim ersten Update wird die App einmal automatisch deinstalliert und neu installiert; die App-Einstellungen am Gerät müssen danach neu gesetzt werden.
 
