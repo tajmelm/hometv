@@ -27,7 +27,7 @@ Ein Code-Kern für alle Geräte:
 |---|---|
 | Android TV, Fire TV (Fire OS) | APK per Sideload (z. B. App „Downloader“ oder `adb install`) |
 | Samsung (Tizen) | Entwicklermodus am TV, Installation mit Tizen CLI / Tizen Studio |
-| Hisense (VIDAA) | eigene App über Vidaa-Edge, Oberfläche kommt vom Add-on (siehe hometv/DOCS.md) |
+| Hisense (VIDAA) | eigene App, direkt aus dem Panel installiert (bei älterer Firmware: „Hisense (alt)“), Oberfläche kommt vom Add-on (siehe hometv/DOCS.md) |
 | Titan OS | Browser-Lesezeichen auf das Add-on |
 | Fire TV mit Vega OS | später, eigener Port nötig (React Native) |
 
@@ -72,7 +72,7 @@ Die vorgeschlagene HA-Adresse steht in `web/src/config.ts`.
 3. ✅ Filme und Serien (Xtream) mit Weiterschauen, Favoriten, Merkliste
 4. ✅ Sync über das Add-on: Favoriten, Merkliste, Fortschritt + Sync-Button; Logo überall
 5. ✅ Player mit Zeitleiste und Buttons (30 s spulen, halten = schneller), globale Suche, Favorit-/Gesehen-Buttons
-6. Hisense VIDAA als eigene App (Vidaa-Edge) – Test am 65E8DS
+6. Hisense VIDAA als eigene App – Test am 65E8DS
 7. ✅ EPG (XMLTV): Programm in der Kanalliste (Zeitleiste wie TiviMate), Info-Leiste und im Vollbild
 8. Android-/Fire-TV-App (APK übers Add-on), Samsung-Tizen-Paket
 9. Aufnahmen, Catch-up, Erinnerungen

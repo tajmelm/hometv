@@ -56,6 +56,22 @@ VIDAA spielt MPEG-TS meist nicht direkt – bei Xtream daher **Stream-Format: HL
 
 Die TV-Verbindung stammt aus dem Projekt Sidee (MIT-Lizenz, `app/sidee/LICENSE`).
 
+### Hisense (alt): ältere Firmware
+
+Legt die normale Installation keine App an (manche ältere VIDAA-Versionen ignorieren den
+Installationsbefehl), installiert sich der TV HomeTV selbst über seinen Browser:
+
+1. Add-on → **Konfiguration → Netzwerk**: bei **53/udp** den Wert `53` eintragen, speichern,
+   Add-on neu starten. (Standardmäßig aus, damit ein vorhandener DNS-Server – z. B. AdGuard –
+   den Start des Add-ons nicht blockiert.)
+2. Am TV den DNS manuell auf die IP von Home Assistant stellen. Das Add-on beantwortet nur
+   `vidaahub.com` selbst, alles andere reicht es an den normalen DNS weiter.
+3. Im TV-Browser `vidaahub.com:8765` öffnen → **HomeTV installieren**.
+4. DNS am TV wieder auf automatisch, TV vom Strom trennen und neu starten.
+
+Das Panel zeigt unter „Hisense (alt)“, ob der TV die Seite erreicht hat, Modell, Firmware und
+das Ergebnis der Installation.
+
 ## Android TV, Fire TV, Android-Handy
 
 1. Einmalig am Gerät **ADB-Debugging** einschalten. Fire TV: Einstellungen → Mein Fire TV

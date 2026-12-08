@@ -47,10 +47,11 @@ mimetypes.add_type("application/vnd.android.package-archive", ".apk")
 
 from android import Android
 from vidaa import Vidaa
+from vidaa_dns import VidaaDns, HOSTS as VIDAA_DNS_HOSTS
 from transcode import Transcoder, start_vod_stream, stop_vod_stream
 from epg import EpgStore
 
-VERSION = "1.14.0"
+VERSION = "1.15.0"
 SYNC_KINDS = ("favorites", "watchlist", "progress")
 DAY_MS = 24 * 3600 * 1000
 TOMBSTONE_TTL_MS = 30 * DAY_MS  # "removed from favourites" markers
@@ -728,6 +729,7 @@ def ha_ip():
 
 STORE = None  # set in main()
 VIDAA = None  # Hisense VIDAA installer, set in main()
+VIDAA_DNS = None  # Hisense (alt): DNS + browser installer for older firmware, set in main()
 ANDROID = None  # Android / Fire TV installer over ADB, set in main()
 TRANSCODER = None  # live sound conversion, set in main()
 EPG = None  # programme guide, set in main()
@@ -1015,9 +1017,30 @@ class TvHandler(BaseHandler):
         token = auth[7:] if auth.startswith("Bearer ") else ""
         return STORE.device_by_token(token)
 
+    def send_vidaa_install_page(self):
+        """Hisense (alt): the TV opened vidaahub.com, which our DNS points here."""
+        url = ("http://%s:%d/" % (ha_ip(), TV_PORT)) if ha_ip() else ""
+        with open(os.path.join(APP_DIR, "vidaa_install.html"), encoding="utf-8") as f:
+            page = f.read().replace("{APP_URL}", url).replace("{ICON}", url + "hometv-icon-300.png")
+        body = page.encode("utf-8")
+        self.send_response(200)
+        self._headers_common()
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
     def route(self, method):
         url = urllib.parse.urlparse(self.path)
         path = url.path
+
+        host = (self.headers.get("Host") or "").split(":")[0].strip().lower()
+        if host in VIDAA_DNS_HOSTS:
+            if method == "POST" and path == "/api/v1/vidaa-legacy/report":
+                VIDAA_DNS.set_report(self.read_json())
+                return self.send_json(200, {"ok": True})
+            if method == "GET" and path in ("/", "/index.html"):
+                return self.send_vidaa_install_page()
 
         if path == "/hometv.wgt" and method == "GET":
             # Samsung Tizen package (unsigned – the installer tool signs it for the TV),
@@ -1216,6 +1239,10 @@ class AdminHandler(BaseHandler):
                     return self.send_json(200, ANDROID.forget(body.get("ip")))
                 raise ValueError("Unbekannte Aktion")
             return self.send_json(200, ANDROID.state())
+        if path == "/api/vidaa-legacy" and method == "GET":
+            info = supervisor_get("/addons/self/info") or {}
+            mapped = bool((info.get("network") or {}).get("53/udp"))
+            return self.send_json(200, VIDAA_DNS.state(mapped))
         if path == "/api/vidaa":
             if method == "POST":
                 body = self.read_json()
@@ -1303,6 +1330,9 @@ def main():
     STORE = Store(DB_FILE)
     app_url = lambda: ("http://%s:%d/" % (ha_ip(), TV_PORT)) if ha_ip() else ""  # noqa: E731
     VIDAA = Vidaa(DATA_DIR, log, app_url)
+    global VIDAA_DNS
+    VIDAA_DNS = VidaaDns(log, ha_ip)
+    VIDAA_DNS.start()
     global ANDROID
     ANDROID = Android(DATA_DIR, APK_DIR, log, app_url)
     global TRANSCODER

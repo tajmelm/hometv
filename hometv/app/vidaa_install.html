@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>HomeTV installieren</title>
+<style>
+  body { margin: 0; background: #0b1020; color: #e8ecf5; font-family: Arial, Helvetica, sans-serif; }
+  .wrap { max-width: 1100px; margin: 60px auto; padding: 0 40px; }
+  h1 { font-size: 44px; margin: 0 0 10px; }
+  .sub { font-size: 24px; color: #9aa6c0; margin-bottom: 36px; }
+  .box { background: #151c33; border-radius: 18px; padding: 28px 34px; margin-bottom: 26px; font-size: 24px; line-height: 1.6; }
+  button { font-size: 30px; padding: 18px 46px; border-radius: 14px; border: 0; background: #f97316; color: #fff; font-weight: bold; }
+  button:focus { outline: 4px solid #fff; }
+  .ok { color: #4ade80; }
+  .err { color: #f87171; }
+  .muted { color: #9aa6c0; }
+  ol { margin: 0; padding-left: 30px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>HomeTV installieren</h1>
+  <div class="sub">Hisense (alt) – Installation über den Browser des Fernsehers</div>
+  <div class="box" id="info">Prüfe den Fernseher …</div>
+  <div class="box"><button id="go" type="button">HomeTV installieren</button></div>
+  <div class="box" id="msg"></div>
+  <div class="box">
+    <b>Danach:</b>
+    <ol>
+      <li>DNS am Fernseher wieder auf <b>automatisch</b> stellen.</li>
+      <li>Fernseher richtig neu starten: Netzstecker ziehen, 10 Sekunden warten, wieder einstecken.</li>
+      <li>HomeTV liegt unter <b>Apps</b> (eventuell ganz am Ende der Liste).</li>
+    </ol>
+  </div>
+</div>
+<script>
+(function () {
+  var APP_ID = 'hometv';
+  var APP_NAME = 'HomeTV';
+  var APP_URL = '{APP_URL}';
+  var ICON = '{ICON}';
+  var report = {};
+
+  function $(id) { return document.getElementById(id); }
+  function call(name) {
+    try { return typeof window[name] === 'function' ? String(window[name]()) : ''; } catch (e) { return ''; }
+  }
+  function send() {
+    try {
+      var x = new XMLHttpRequest();
+      x.open('POST', '/api/v1/vidaa-legacy/report', true);
+      x.setRequestHeader('Content-Type', 'application/json');
+      x.send(JSON.stringify(report));
+    } catch (e) { /* the panel just shows less */ }
+  }
+
+  report.firmware = call('Hisense_GetFirmWareVersion');
+  report.model = call('Hisense_GetModelName');
+  report.brand = call('Hisense_GetBrand');
+  report.hasInstall = typeof window.Hisense_installApp === 'function';
+  report.hasInstallV2 = typeof window.Hisense_installApp_V2 === 'function';
+
+  $('info').innerHTML =
+    'Modell: <b>' + (report.model || '?') + '</b> · Firmware: <b>' + (report.firmware || '?') + '</b><br>' +
+    'App-Adresse: <span class="muted">' + APP_URL + '</span><br>' +
+    (report.hasInstall
+      ? '<span class="ok">Dieser Fernseher kann Apps über den Browser installieren.</span>'
+      : '<span class="err">Diese Firmware bietet keine Installation über den Browser an (Hisense_installApp fehlt). ' +
+        'Bitte die normale Hisense-Installation im HomeTV-Panel verwenden.</span>');
+  send();
+
+  if (!report.hasInstall) {
+    $('go').disabled = true;
+    return;
+  }
+  $('go').focus();
+  $('go').onclick = function () {
+    $('go').disabled = true;
+    $('msg').innerHTML = 'Installiere …';
+    try {
+      window.Hisense_installApp(APP_ID, APP_NAME, ICON, ICON, ICON, APP_URL, 'store', function (res) {
+        report.result = res;
+        send();
+        if (res === 0 || res === '0') {
+          $('msg').innerHTML = '<span class="ok">HomeTV ist installiert.</span> Jetzt DNS zurückstellen und den Fernseher neu starten (siehe unten).';
+          try { if (typeof window.refreshAppsOnHisenseUI === 'function') window.refreshAppsOnHisenseUI(APP_ID); } catch (e) { /* optional */ }
+        } else {
+          $('msg').innerHTML = '<span class="err">Der Fernseher meldet einen Fehler (' + res + ').</span> Ist HomeTV schon installiert, zuerst dort deinstallieren und erneut versuchen.';
+          $('go').disabled = false;
+        }
+      });
+    } catch (e) {
+      report.error = String(e);
+      send();
+      $('msg').innerHTML = '<span class="err">Installation nicht möglich: ' + String(e) + '</span>';
+      $('go').disabled = false;
+    }
+  };
+})();
+</script>
+</body>
+</html>

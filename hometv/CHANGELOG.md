@@ -1,5 +1,8 @@
 # Änderungen
 
+## 1.15.0
+- Neu: **Hisense (alt)** für ältere VIDAA-Firmware, bei der die normale Installation keine App anlegt. Das Add-on dient kurz als DNS-Server (Port 53/udp, standardmäßig aus), der TV öffnet `vidaahub.com:8765` und installiert HomeTV über seinen Browser. Das Panel zeigt Modell, Firmware und Ergebnis.
+
 ## 1.14.0
 - Weiterschauen: Filme und Serien lassen sich entfernen – OK lang drücken auf die Kachel → „Aus Weiterschauen entfernen“ (bei Serien auch im Fortsetzen-Dialog). Gilt auf allen TVs; „gesehen“-Markierungen bleiben erhalten.
 
