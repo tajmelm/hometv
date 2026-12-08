@@ -116,6 +116,13 @@ export class SyncStore {
     this.put('progress', key, { t: Date.now(), pos: Math.round(pos), dur: Math.round(dur), watched, meta });
   }
 
+  /** Forget where a film/episode was stopped (it leaves "Weiterschauen"); "watched" stays as it was. */
+  clearProgress(key: string): void {
+    const e = this.state.progress[key];
+    if (!e) return;
+    this.put('progress', key, { ...e, t: Date.now(), pos: 0 });
+  }
+
   setWatched(key: string, watched: boolean, meta: VodMeta): void {
     this.put('progress', key, { t: Date.now(), watched, pos: 0, meta });
   }

@@ -1486,6 +1486,7 @@ export function startApp(root: HTMLElement): void {
       });
     }
     options.push({ label: 'Zur Serie', act: () => openItem(seriesItem) });
+    options.push({ label: '✕ Aus Weiterschauen entfernen', act: () => removeFromContinue(item) });
     s.modal = {
       title: (m.seriesTitle || '') + ' · ' + epLabel(m.season, m.episode),
       sub: m.title,
@@ -3171,6 +3172,40 @@ export function startApp(root: HTMLElement): void {
     else if (a === 'back') v.zone = 'cats';
   }
 
+  /** Takes a film or series out of "Weiterschauen" (for a series: every started episode). */
+  function removeFromContinue(it: VItem): void {
+    const m = it.meta;
+    let keys: string[] = [it.key];
+    if (m.type === 'episode') {
+      keys = sync
+        .list('progress', (k, e) =>
+          k.indexOf('ep:') === 0 && !!e.meta && e.meta.playlistId === m.playlistId && e.meta.seriesId === m.seriesId && (e.pos || 0) > 0,
+        )
+        .map(([k]) => k);
+    }
+    keys.forEach((k) => sync.clearProgress(k));
+    toast('„' + (m.seriesTitle || m.title) + '“ aus Weiterschauen entfernt');
+    if (s.v.selected === V_CONTINUE) showVirtual(V_CONTINUE);
+    scheduleSync();
+  }
+
+  /** Long OK on a tile in "Weiterschauen": remove it, or favourite on/off. */
+  function continueMenu(it: VItem | undefined): void {
+    if (!it) return;
+    const m = it.meta;
+    const favKey = m.type === 'episode' ? 'series:' + m.playlistId + ':' + m.seriesId : it.key;
+    const fav = sync.isOn('favorites', favKey);
+    s.modal = {
+      title: m.seriesTitle || m.title,
+      sub: m.type === 'episode' ? epLabel(m.season, m.episode) + ' · ' + m.title : undefined,
+      options: [
+        { label: '✕ Aus Weiterschauen entfernen', act: () => removeFromContinue(it) },
+        { label: fav ? '☆ Aus Favoriten entfernen' : '★ Zu Favoriten hinzufügen', act: () => toggleItemFavorite(it) },
+      ],
+      index: 0,
+    };
+  }
+
   function toggleItemFavorite(it: VItem | undefined): void {
     if (!it) return;
     let key = it.key;
@@ -3290,6 +3325,7 @@ export function startApp(root: HTMLElement): void {
       if (g) hideGroup(g.key);
     } else if (s.section !== 'live' && s.zone !== 'nav') {
       if (s.detail) handleDetail('red');
+      else if (s.v.zone === 'grid' && s.v.selected === V_CONTINUE) continueMenu(s.v.items[s.v.itemIndex]);
       else if (s.v.zone === 'grid') toggleItemFavorite(s.v.items[s.v.itemIndex]);
     }
     render();

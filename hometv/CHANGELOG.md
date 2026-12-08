@@ -1,5 +1,8 @@
 # Änderungen
 
+## 1.14.0
+- Weiterschauen: Filme und Serien lassen sich entfernen – OK lang drücken auf die Kachel → „Aus Weiterschauen entfernen“ (bei Serien auch im Fortsetzen-Dialog). Gilt auf allen TVs; „gesehen“-Markierungen bleiben erhalten.
+
 ## 1.13.8
 - „App beenden“ im Menü fragt jetzt auch nach (Beenden / Neu starten / Abbrechen), wie die Zurück-Taste.
 
