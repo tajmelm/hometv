@@ -1,5 +1,9 @@
 # Änderungen
 
+## 1.16.1
+- Untertitel auf Hisense, Samsung und im Browser: Die App zeichnet die Untertitel jetzt selbst (weiß, dunkler Hintergrund, über der Zeitleiste, wenn diese eingeblendet ist). Manche TVs listen die Spuren zwar auf, zeigen sie aber nicht an. Liefert der TV auch nach einer Minute keinen Text, kommt ein Hinweis.
+- Gleiche Sprache mehrmals in der Liste: wird jetzt durchnummeriert bzw. als „(Hörgeschädigte)“ oder „(nur Fremdsprache)“ gekennzeichnet.
+
 ## 1.16.0
 - Neu: **Untertitel** bei Filmen und Folgen – im Player ▼ drücken, Button „UT: Aus“ → Sprache wählen. Die gewählte Sprache wird bei jedem weiteren Film und jeder Folge automatisch wieder eingeschaltet (bzw. bleibt aus). Android/Fire TV: alle im Film eingebetteten Untertitel (SRT, ASS, PGS …), dafür ist die App-Version ab 1.0.9 nötig. Andere TVs (Hisense, Samsung, Browser): Untertitel, die der Stream als HLS-Untertitel mitliefert oder die der TV-Player selbst meldet.
 

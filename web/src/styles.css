@@ -1274,6 +1274,32 @@ img.brand-mark {
   text-shadow: 0 0 4px #000;
 }
 
+/* subtitles drawn by the app (TV browsers that list the tracks but do not draw them) */
+.subs {
+  position: absolute;
+  left: 5%;
+  right: 5%;
+  bottom: 9%;
+  z-index: 2;
+  text-align: center;
+  pointer-events: none;
+  font-size: 2.1rem;
+  font-weight: 600;
+  line-height: 1.35;
+  color: #fff;
+}
+.subs span {
+  background: rgba(0, 0, 0, 0.55);
+  padding: 0.05em 0.35em;
+  border-radius: 0.25em;
+  text-shadow: 0 0 3px #000, 0 0 3px #000;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.ui-up .subs {
+  bottom: 32%;
+}
+
 /* timeline focus in the player */
 .vod-bar {
   position: relative;

@@ -1599,6 +1599,14 @@ export function startApp(root: HTMLElement): void {
     const on = player.subtitle ? player.subtitle() : '';
     const pick = (id: string, lang: string, name: string) => {
       if (player.setSubtitle) player.setSubtitle(id);
+      if (id && player instanceof Html5Player) {
+        // some TVs list the subtitles of a film but never hand over their text
+        const key = s.vod ? s.vod.key : '';
+        window.setTimeout(() => {
+          if (s.vod && s.vod.key === key && player.subtitle && player.subtitle() === id && (player as Html5Player).subtitleHasText() === false)
+            toast('Der TV liefert für diese Untertitel keinen Text');
+        }, 60000);
+      }
       p.subLang = id ? lang : '';
       persist();
       toast(id ? 'Untertitel: ' + name : 'Untertitel aus');
@@ -1608,10 +1616,18 @@ export function startApp(root: HTMLElement): void {
       title: 'Untertitel',
       options: [
         { label: (on ? '' : '✓ ') + 'Aus', act: () => pick('', '', '') },
-        ...list.map((t) => {
-          const name = (t.label && t.label !== t.lang ? t.label : langName(t.lang) || t.label) + (t.forced ? ' (nur Fremdsprache)' : '');
-          return { label: (t.id === on ? '✓ ' : '') + name, act: () => pick(t.id, t.lang, name) };
-        }),
+        ...(() => {
+          const names = list.map(
+            (t) => (t.label && t.label !== t.lang ? t.label : langName(t.lang) || t.label) + (t.forced ? ' (nur Fremdsprache)' : t.sdh ? ' (Hörgeschädigte)' : ''),
+          );
+          const seen: Record<string, number> = {};
+          return list.map((t, i) => {
+            const n = names[i];
+            // the same language several times: number them (often normal and for the hard of hearing)
+            const name = names.filter((x) => x === n).length > 1 ? n + ' ' + (seen[n] = (seen[n] || 0) + 1) : n;
+            return { label: (t.id === on ? '✓ ' : '') + name, act: () => pick(t.id, t.lang, name) };
+          });
+        })(),
       ],
       index: Math.max(0, list.findIndex((t) => t.id === on) + 1),
     };
@@ -2501,6 +2517,7 @@ export function startApp(root: HTMLElement): void {
         : '';
       overlayEl.className =
         'overlay vod-overlay' + (s.fullscreen && (s.overlay || paused || s.ctrl.bar || seek.active || nextUp) ? ' show' : '');
+      previewEl.classList.toggle('ui-up', overlayEl.className.indexOf(' show') >= 0);
       overlayEl.innerHTML =
         nextUpHtml +
         `<div class="vod-title">${paused ? '<span class="paused">Pause</span>' : ''}${title}</div>` +
@@ -2518,6 +2535,7 @@ export function startApp(root: HTMLElement): void {
       return;
     }
     const c = currentPlaying();
+    previewEl.classList.remove('ui-up');
     overlayEl.className = 'overlay' + (s.fullscreen && s.overlay ? ' show' : '');
     overlayEl.innerHTML = c
       ? `<div class="overlay-bar">${logoHtml(c)}

@@ -44,6 +44,8 @@ export interface SubtitleTrack {
   /** language code as the stream names it, e.g. 'de', 'ger', 'en' */
   lang: string;
   forced?: boolean;
+  /** for the hard of hearing (describes sounds too) */
+  sdh?: boolean;
 }
 
 /** German name of a language code ('de', 'ger', 'eng' …); unknown codes in capitals. */
@@ -95,6 +97,11 @@ export class Html5Player implements PlayerAdapter {
   private knownDur = 0;
   private pendingStart = 0;
   private audioTimer = 0;
+  private subId = '';
+  private subEl: HTMLDivElement | null = null;
+  private subText = '';
+  private subTimer = 0;
+  private subSeen = false;
 
   constructor() {
     const v = document.createElement('video');
@@ -216,11 +223,12 @@ export class Html5Player implements PlayerAdapter {
   subtitleTracks(): SubtitleTrack[] {
     const hls = this.hls;
     if (hls && hls.subtitleTracks && hls.subtitleTracks.length) {
-      return (hls.subtitleTracks as { name?: string; lang?: string; forced?: boolean }[]).map((t, i: number) => ({
+      return (hls.subtitleTracks as { name?: string; lang?: string; forced?: boolean; characteristics?: string }[]).map((t, i: number) => ({
         id: 'h' + i,
         lang: t.lang || '',
         label: t.name || langName(t.lang || '') || 'Untertitel ' + (i + 1),
         forced: !!t.forced,
+        sdh: /describes-music-and-sound|transcribes-spoken-dialog/.test(t.characteristics || ''),
       }));
     }
     const out: SubtitleTrack[] = [];
@@ -228,38 +236,115 @@ export class Html5Player implements PlayerAdapter {
     for (let i = 0; tt && i < tt.length; i++) {
       const t = tt[i];
       if (t.kind !== 'subtitles' && t.kind !== 'captions') continue;
-      out.push({ id: 'n' + i, lang: t.language || '', label: t.label || langName(t.language || '') || 'Untertitel ' + (out.length + 1) });
+      out.push({
+        id: 'n' + i,
+        lang: t.language || '',
+        label: t.label || langName(t.language || '') || 'Untertitel ' + (out.length + 1),
+        sdh: t.kind === 'captions',
+      });
     }
     return out;
   }
 
   subtitle(): string {
-    const hls = this.hls;
-    if (hls && hls.subtitleTracks && hls.subtitleTracks.length) {
-      return hls.subtitleTrack >= 0 && hls.subtitleDisplay ? 'h' + hls.subtitleTrack : '';
-    }
-    const tt = this.element.textTracks;
-    for (let i = 0; tt && i < tt.length; i++) if (tt[i].mode === 'showing') return 'n' + i;
-    return '';
+    return this.subId;
   }
 
+  /**
+   * The subtitles are drawn by the app itself: many TV browsers (e.g. VIDAA) list the tracks of
+   * a film but never draw them. The chosen track is set to 'hidden' – its cues still arrive –
+   * and the current lines are shown in a box above the picture.
+   */
   setSubtitle(id: string): void {
+    this.subId = id;
     const hls = this.hls;
     if (hls && hls.subtitleTracks && hls.subtitleTracks.length) {
-      if (!id) {
-        hls.subtitleTrack = -1;
-        hls.subtitleDisplay = false;
-      } else {
-        hls.subtitleDisplay = true;
-        hls.subtitleTrack = +id.slice(1);
+      hls.subtitleDisplay = false;
+      hls.subtitleTrack = id ? +id.slice(1) : -1;
+    } else {
+      const tt = this.element.textTracks;
+      for (let i = 0; tt && i < tt.length; i++) {
+        const t = tt[i];
+        if (t.kind !== 'subtitles' && t.kind !== 'captions') continue;
+        t.mode = id === 'n' + i ? 'hidden' : 'disabled';
       }
-      return;
     }
+    this.subText = '\u0000';
+    this.subSeen = false;
+    clearInterval(this.subTimer);
+    if (id) this.subTimer = window.setInterval(() => this.drawSubtitle(), 200);
+    this.drawSubtitle();
+  }
+
+  /** Has the TV delivered any text for the chosen subtitle yet? null = cannot tell. */
+  subtitleHasText(): boolean | null {
+    const t = this.activeSubTrack();
+    if (!t) return null;
+    return !!(t.cues && t.cues.length) || this.subSeen;
+  }
+
+  private activeSubTrack(): TextTrack | null {
+    if (!this.subId) return null;
     const tt = this.element.textTracks;
-    for (let i = 0; tt && i < tt.length; i++) {
+    if (!tt) return null;
+    if (this.subId.charAt(0) === 'n') return tt[+this.subId.slice(1)] || null;
+    // hls.js: the selected subtitle track is the one it keeps 'hidden'
+    for (let i = 0; i < tt.length; i++) {
       const t = tt[i];
-      if (t.kind !== 'subtitles' && t.kind !== 'captions') continue;
-      t.mode = id === 'n' + i ? 'showing' : 'disabled';
+      if ((t.kind === 'subtitles' || t.kind === 'captions') && t.mode !== 'disabled') return t;
+    }
+    return null;
+  }
+
+  private drawSubtitle(): void {
+    const t = this.activeSubTrack();
+    let text = '';
+    if (t) {
+      if (t.mode === 'disabled') t.mode = 'hidden';
+      const cues = t.activeCues;
+      const lines: string[] = [];
+      for (let i = 0; cues && i < cues.length; i++) {
+        const c = cues[i] as TextTrackCue & { text?: string };
+        if (c.text) lines.push(c.text);
+      }
+      text = lines.join('\n');
+      if (text) this.subSeen = true;
+    }
+    if (text === this.subText) return;
+    this.subText = text;
+    let el = this.subEl;
+    if (!el) {
+      const parent = this.element.parentElement;
+      if (!parent) return;
+      el = document.createElement('div');
+      el.className = 'subs';
+      parent.insertBefore(el, this.element.nextSibling);
+      this.subEl = el;
+    }
+    // keep <i>/<b>/<u>, drop everything else (ASS/VTT tags, positions)
+    const safe = text
+      .replace(/\{[^}]*\}/g, '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/&lt;(\/?)([ibu])&gt;/gi, '<$1$2>')
+      .replace(/&lt;[^&]*&gt;/g, '')
+      .replace(/\\N/g, '\n');
+    el.innerHTML = safe
+      .split('\n')
+      .filter((l) => l.trim())
+      .map((l) => '<span>' + l + '</span>')
+      .join('<br>');
+    el.style.display = safe.trim() ? '' : 'none';
+  }
+
+  private clearSubtitle(): void {
+    clearInterval(this.subTimer);
+    this.subId = '';
+    this.subText = '';
+    if (this.subEl) {
+      this.subEl.innerHTML = '';
+      this.subEl.style.display = 'none';
     }
   }
 
@@ -337,6 +422,7 @@ export class Html5Player implements PlayerAdapter {
 
   stop(): void {
     clearTimeout(this.audioTimer);
+    this.clearSubtitle();
     this.transcoding = false;
     if (this.hls) {
       this.hls.destroy();
