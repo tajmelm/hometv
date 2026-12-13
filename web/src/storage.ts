@@ -18,6 +18,8 @@ export interface Persisted {
   autoplay?: boolean;
   /** Watchlist: remove films/series automatically once watched (default off = manual). */
   watchlistAuto?: boolean;
+  /** Subtitle language picked last ('' = off, unset = as the film comes). */
+  subLang?: string;
   /** On start, play the household's last live channel full screen (if the app was left in live TV). */
   resumeLive?: boolean;
   /** Before 0.3 favourites were local only; moved into SyncStore on first start. */

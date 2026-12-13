@@ -1,5 +1,8 @@
 # Änderungen
 
+## 1.16.0
+- Neu: **Untertitel** bei Filmen und Folgen – im Player ▼ drücken, Button „UT: Aus“ → Sprache wählen. Die gewählte Sprache wird bei jedem weiteren Film und jeder Folge automatisch wieder eingeschaltet (bzw. bleibt aus). Android/Fire TV: alle im Film eingebetteten Untertitel (SRT, ASS, PGS …), dafür ist die App-Version ab 1.0.9 nötig. Andere TVs (Hisense, Samsung, Browser): Untertitel, die der Stream als HLS-Untertitel mitliefert oder die der TV-Player selbst meldet.
+
 ## 1.15.1
 - Hisense (alt): Installationsseite zusätzlich auf den Standard-Ports – `http://vidaahub.com` (80/tcp) und `https://vidaahub.com` (443/tcp, eigenes Zertifikat), beide standardmäßig aus. Der TV gibt die Install-Funktion nur ohne Portnummer frei. Die Seite und das Panel zeigen zusätzlich, welche Hisense-Funktionen der TV anbietet.
 

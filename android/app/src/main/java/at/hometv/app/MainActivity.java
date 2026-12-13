@@ -45,7 +45,7 @@ import java.util.Collections;
  *
  * window.HomeTVAndroid gives the web app: getIp(), getModel(), getMac(), exit() and the native
  * player for films/episodes (nativePlay, nativeStop, nativePause, nativeResume, nativeSeek,
- * nativePosition, nativeDuration, nativePaused); its events go to window.__hometvNative(type, data).
+ * nativePosition, nativeDuration, nativePaused, nativeSubtitles, nativeSetSubtitle); its events go to window.__hometvNative(type, data).
  */
 public class MainActivity extends Activity {
     private static final String PREFS = "hometv";
@@ -415,6 +415,16 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public boolean nativePaused() {
             return nativeVideo == null || nativeVideo.paused;
+        }
+
+        @JavascriptInterface
+        public String nativeSubtitles() {
+            return nativeVideo != null ? nativeVideo.subtitlesJson : "[]";
+        }
+
+        @JavascriptInterface
+        public void nativeSetSubtitle(String id) {
+            if (nativeVideo != null) nativeVideo.setSubtitle(id);
         }
 
         @JavascriptInterface

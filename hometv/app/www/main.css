@@ -1266,6 +1266,14 @@ img.brand-mark {
   color: var(--on-accent);
 }
 
+/* subtitles of the web player (hls.js / the TV's own player) */
+.video::cue {
+  font-size: 1.6rem;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.55);
+  text-shadow: 0 0 4px #000;
+}
+
 /* timeline focus in the player */
 .vod-bar {
   position: relative;

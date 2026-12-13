@@ -30,6 +30,49 @@ export interface PlayerAdapter {
   setTranscoder?(fn: ((url: string, start?: number) => string | null) | null, vod?: boolean): void;
   /** Switch the current stream to / back from the converted sound. Returns the new state. */
   toggleTranscode?(): boolean;
+  /** Subtitles the current stream offers (embedded in the file or listed in the HLS playlist). */
+  subtitleTracks?(): SubtitleTrack[];
+  /** id of the subtitle shown, '' = off. */
+  subtitle?(): string;
+  /** Show a subtitle ('' switches them off). */
+  setSubtitle?(id: string): void;
+}
+
+export interface SubtitleTrack {
+  id: string;
+  label: string;
+  /** language code as the stream names it, e.g. 'de', 'ger', 'en' */
+  lang: string;
+  forced?: boolean;
+}
+
+/** German name of a language code ('de', 'ger', 'eng' …); unknown codes in capitals. */
+export function langName(code: string): string {
+  const c = (code || '').toLowerCase().split(/[-_]/)[0];
+  const three: Record<string, string> = {
+    ger: 'de', deu: 'de', eng: 'en', fre: 'fr', fra: 'fr', ita: 'it', spa: 'es', tur: 'tr', pol: 'pl', rus: 'ru',
+    dut: 'nl', nld: 'nl', por: 'pt', cze: 'cs', ces: 'cs', slo: 'sk', slk: 'sk', slv: 'sl', hun: 'hu', hrv: 'hr',
+    srp: 'sr', bos: 'bs', ara: 'ar', gre: 'el', ell: 'el', swe: 'sv', dan: 'da', nor: 'no', fin: 'fi', jpn: 'ja',
+    kor: 'ko', chi: 'zh', zho: 'zh', rum: 'ro', ron: 'ro', bul: 'bg', ukr: 'uk', heb: 'he', hin: 'hi',
+  };
+  const k = three[c] || c;
+  if (!k || k === 'und') return '';
+  try {
+    const DN = (Intl as unknown as { DisplayNames?: new (l: string[], o: { type: string }) => { of(x: string): string } }).DisplayNames;
+    if (DN) {
+      const n = new DN(['de'], { type: 'language' }).of(k);
+      if (n && n.toLowerCase() !== k) return n.charAt(0).toUpperCase() + n.slice(1);
+    }
+  } catch (e) {
+    /* old TV browser */
+  }
+  return k.toUpperCase();
+}
+
+/** Two subtitle language codes name the same language ('ger' = 'de'). */
+export function sameLang(a: string, b: string): boolean {
+  if (!a || !b) return false;
+  return langName(a).toLowerCase() === langName(b).toLowerCase();
 }
 
 /** Chromium counters – tell whether the TV actually decodes any sound. */
@@ -168,6 +211,56 @@ export class Html5Player implements PlayerAdapter {
       }, 4000);
     };
     v.addEventListener('playing', check);
+  }
+
+  subtitleTracks(): SubtitleTrack[] {
+    const hls = this.hls;
+    if (hls && hls.subtitleTracks && hls.subtitleTracks.length) {
+      return (hls.subtitleTracks as { name?: string; lang?: string; forced?: boolean }[]).map((t, i: number) => ({
+        id: 'h' + i,
+        lang: t.lang || '',
+        label: t.name || langName(t.lang || '') || 'Untertitel ' + (i + 1),
+        forced: !!t.forced,
+      }));
+    }
+    const out: SubtitleTrack[] = [];
+    const tt = this.element.textTracks;
+    for (let i = 0; tt && i < tt.length; i++) {
+      const t = tt[i];
+      if (t.kind !== 'subtitles' && t.kind !== 'captions') continue;
+      out.push({ id: 'n' + i, lang: t.language || '', label: t.label || langName(t.language || '') || 'Untertitel ' + (out.length + 1) });
+    }
+    return out;
+  }
+
+  subtitle(): string {
+    const hls = this.hls;
+    if (hls && hls.subtitleTracks && hls.subtitleTracks.length) {
+      return hls.subtitleTrack >= 0 && hls.subtitleDisplay ? 'h' + hls.subtitleTrack : '';
+    }
+    const tt = this.element.textTracks;
+    for (let i = 0; tt && i < tt.length; i++) if (tt[i].mode === 'showing') return 'n' + i;
+    return '';
+  }
+
+  setSubtitle(id: string): void {
+    const hls = this.hls;
+    if (hls && hls.subtitleTracks && hls.subtitleTracks.length) {
+      if (!id) {
+        hls.subtitleTrack = -1;
+        hls.subtitleDisplay = false;
+      } else {
+        hls.subtitleDisplay = true;
+        hls.subtitleTrack = +id.slice(1);
+      }
+      return;
+    }
+    const tt = this.element.textTracks;
+    for (let i = 0; tt && i < tt.length; i++) {
+      const t = tt[i];
+      if (t.kind !== 'subtitles' && t.kind !== 'captions') continue;
+      t.mode = id === 'n' + i ? 'showing' : 'disabled';
+    }
   }
 
   play(url: string, startAt?: number): void {
@@ -315,6 +408,9 @@ interface NativeBridge {
   nativePosition(): number;
   nativeDuration(): number;
   nativePaused(): boolean;
+  /** from app version 1.0.9: JSON list of the film's subtitles */
+  nativeSubtitles?(): string;
+  nativeSetSubtitle?(id: string): void;
 }
 
 export function nativeBridge(): NativeBridge | null {
@@ -397,6 +493,32 @@ export class HybridPlayer implements PlayerAdapter {
     this.url = url;
     this.setLayer(true);
     this.bridge.nativePlay(url, Math.max(0, Math.round((startAt || 0) * 1000)), navigator.userAgent);
+  }
+
+  private nativeSubs(): { list: SubtitleTrack[]; on: string } {
+    const empty = { list: [] as SubtitleTrack[], on: '' };
+    if (!this.bridge.nativeSubtitles) return empty;
+    try {
+      const raw = JSON.parse(this.bridge.nativeSubtitles() || '[]') as { id: string; label: string; lang: string; forced?: boolean; on?: boolean }[];
+      const list = raw.map((t) => ({ id: t.id, lang: t.lang || '', forced: !!t.forced, label: t.label || langName(t.lang) || 'Untertitel' }));
+      const sel = raw.find((t) => t.on);
+      return { list, on: sel ? sel.id : '' };
+    } catch (e) {
+      return empty;
+    }
+  }
+
+  subtitleTracks(): SubtitleTrack[] {
+    return this.native ? this.nativeSubs().list : this.html.subtitleTracks();
+  }
+
+  subtitle(): string {
+    return this.native ? this.nativeSubs().on : this.html.subtitle();
+  }
+
+  setSubtitle(id: string): void {
+    if (!this.native) return this.html.setSubtitle(id);
+    if (this.bridge.nativeSetSubtitle) this.bridge.nativeSetSubtitle(id);
   }
 
   stop(): void {

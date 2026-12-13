@@ -2,7 +2,7 @@ import { parseM3u, type Channel } from './m3u';
 import { decoHtml } from './deco';
 import { accentSwatch, applyScale, applyTheme, ACCENTS, MODES, seasonOn, SEASONS, UI_SCALES } from './theme';
 import * as storage from './storage';
-import { Html5Player, HybridPlayer, nativeBridge, type PlayerAdapter } from './player';
+import { Html5Player, HybridPlayer, langName, nativeBridge, sameLang, type PlayerAdapter } from './player';
 import { toAction, type Action } from './keys';
 import {
   detectPlatform,
@@ -1527,6 +1527,7 @@ export function startApp(root: HTMLElement): void {
     s.fullscreen = true;
     if (player.setTranscoder) player.setTranscoder(vodTranscoder, true);
     player.play(url, startAt > 0 ? startAt : undefined);
+    applySubtitlePref();
     showVodOverlay();
     clearInterval(progressTimer);
     progressTimer = window.setInterval(() => saveVodProgress(false), PROGRESS_EVERY_MS);
@@ -1562,7 +1563,62 @@ export function startApp(root: HTMLElement): void {
     toast('Von der Merkliste entfernt');
   }
 
+  // ---- subtitles: the language picked last is chosen again for every film and episode
+  let subTimer = 0;
+
+  /** Subtitles show up a moment after the start: wait for them, then pick the remembered language. */
+  function applySubtitlePref(): void {
+    clearInterval(subTimer);
+    if (p.subLang == null || !player.subtitleTracks || !player.setSubtitle) return;
+    const key = s.vod ? s.vod.key : '';
+    let tries = 0;
+    subTimer = window.setInterval(() => {
+      if (!s.vod || s.vod.key !== key || ++tries > 20) return clearInterval(subTimer);
+      const list = player.subtitleTracks ? player.subtitleTracks() : [];
+      if (!list.length) return;
+      clearInterval(subTimer);
+      if (!p.subLang) return player.setSubtitle && player.setSubtitle('');
+      const hit = list.find((t) => !t.forced && sameLang(t.lang, p.subLang as string)) || list.find((t) => sameLang(t.lang, p.subLang as string));
+      if (hit && player.setSubtitle) player.setSubtitle(hit.id);
+    }, 1000);
+  }
+
+  function subtitleLabel(): string {
+    const list = player.subtitleTracks ? player.subtitleTracks() : [];
+    const on = player.subtitle ? player.subtitle() : '';
+    const t = on ? list.find((x) => x.id === on) : undefined;
+    return t ? 'UT: ' + (langName(t.lang) || t.label) : 'UT: Aus';
+  }
+
+  function subtitleMenu(): void {
+    const list = player.subtitleTracks ? player.subtitleTracks() : [];
+    if (!list.length) {
+      toast('Keine Untertitel verfügbar');
+      return;
+    }
+    const on = player.subtitle ? player.subtitle() : '';
+    const pick = (id: string, lang: string, name: string) => {
+      if (player.setSubtitle) player.setSubtitle(id);
+      p.subLang = id ? lang : '';
+      persist();
+      toast(id ? 'Untertitel: ' + name : 'Untertitel aus');
+      showVodOverlay();
+    };
+    s.modal = {
+      title: 'Untertitel',
+      options: [
+        { label: (on ? '' : '✓ ') + 'Aus', act: () => pick('', '', '') },
+        ...list.map((t) => {
+          const name = (t.label && t.label !== t.lang ? t.label : langName(t.lang) || t.label) + (t.forced ? ' (nur Fremdsprache)' : '');
+          return { label: (t.id === on ? '✓ ' : '') + name, act: () => pick(t.id, t.lang, name) };
+        }),
+      ],
+      index: Math.max(0, list.findIndex((t) => t.id === on) + 1),
+    };
+  }
+
   function stopVod(): void {
+    clearInterval(subTimer);
     autoplay.until = 0;
     saveVodProgress(true);
     clearInterval(progressTimer);
@@ -2434,6 +2490,7 @@ export function startApp(root: HTMLElement): void {
         { label: paused ? '▶ Weiter' : '❚❚ Pause', cls: ' ctrl-main' },
         { label: '■ Stopp', cls: '' },
         { label: '30 s ▶▶', cls: '' },
+        { label: subtitleLabel(), cls: '' },
       ];
       const nextUp = autoplay.until && autoplay.key === v.key ? nextOf(v) : undefined;
       const nextUpHtml = nextUp
@@ -2983,6 +3040,7 @@ export function startApp(root: HTMLElement): void {
       stopVod();
       return;
     } else if (index === 3) seekStep(1, false, 30);
+    else if (index === 4) subtitleMenu();
     if (index === 0 || index === 3) commitSeek();
   }
 
@@ -3014,8 +3072,8 @@ export function startApp(root: HTMLElement): void {
     } else if (a === 'ff') seekStep(1, repeat);
     else if (a === 'rw') seekStep(-1, repeat);
     else if (s.ctrl.bar) {
-      if (a === 'left') s.ctrl.index = clamp(s.ctrl.index - 1, 0, 3);
-      else if (a === 'right') s.ctrl.index = clamp(s.ctrl.index + 1, 0, 3);
+      if (a === 'left') s.ctrl.index = clamp(s.ctrl.index - 1, 0, 4);
+      else if (a === 'right') s.ctrl.index = clamp(s.ctrl.index + 1, 0, 4);
       else if (a === 'up') s.ctrl.bar = false;
       else if (a === 'ok') {
         controlAction(s.ctrl.index);
