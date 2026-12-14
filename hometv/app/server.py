@@ -54,7 +54,7 @@ import ssl
 from transcode import Transcoder, start_vod_stream, stop_vod_stream, subs_path, probe_cached, probe_codecs, keyframe_before
 from epg import EpgStore
 
-VERSION = "1.16.15"
+VERSION = "1.16.16"
 SYNC_KINDS = ("favorites", "watchlist", "progress")
 DAY_MS = 24 * 3600 * 1000
 TOMBSTONE_TTL_MS = 30 * DAY_MS  # "removed from favourites" markers
@@ -1282,7 +1282,8 @@ class TvHandler(BaseHandler):
                 return None
             # only what is known already: probing now would open a second connection to the
             # provider while the TV streams (many allow only one)
-            return self.send_json(200, {"subs": probe_cached(target[2]).get("subs", [])})
+            info = probe_cached(target[2])
+            return self.send_json(200, {"subs": info.get("subs", []), "duration": info.get("duration", 0)})
 
         m = re.fullmatch(r"/api/v1/subs/([\w-]{6,40})", path)
         if m and method == "GET":

@@ -3738,6 +3738,49 @@ export function startApp(root: HTMLElement): void {
     }
   });
 
+  // drag the timeline with a finger (iPad, iPhone): the knob follows, the jump happens on release
+  let barDrag: { left: number; width: number; dur: number } | null = null;
+  const dragTo = (x: number) => {
+    if (!barDrag) return;
+    seek.active = true;
+    clearTimeout(seek.timer);
+    seek.target = Math.max(0, Math.min(barDrag.dur - 1, ((x - barDrag.left) / barDrag.width) * barDrag.dur));
+    showVodOverlay();
+    render();
+  };
+  overlayEl.addEventListener(
+    'touchstart',
+    (e) => {
+      const bar = (e.target as HTMLElement).closest('.vod-bar') as HTMLElement | null;
+      const dur = player.duration();
+      if (!bar || !s.vod || !(dur > 0) || !e.touches.length) return;
+      const r = bar.getBoundingClientRect();
+      if (!(r.width > 0)) return;
+      e.preventDefault(); // no scrolling, no click afterwards
+      barDrag = { left: r.left, width: r.width, dur };
+      dragTo(e.touches[0].clientX);
+    },
+    { passive: false },
+  );
+  document.addEventListener(
+    'touchmove',
+    (e) => {
+      if (!barDrag || !e.touches.length) return;
+      e.preventDefault();
+      dragTo(e.touches[0].clientX);
+    },
+    { passive: false },
+  );
+  const endDrag = () => {
+    if (!barDrag) return;
+    barDrag = null;
+    commitSeek();
+    showVodOverlay();
+    render();
+  };
+  document.addEventListener('touchend', endDrag);
+  document.addEventListener('touchcancel', endDrag);
+
   // ---- the browser's own back (history) must not leave the app
   let lastBackKeyAt = 0;
   let leaving = false;

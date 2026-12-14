@@ -138,6 +138,11 @@ class Transcoder:
                 if same_vod or (not vod and not s.vod and s.url == url and s.alive()):
                     s.last_access = time.time()
                     return s
+            if vod:
+                # seeking = a new stream of the same film: end the old one (one connection per film)
+                for old in [x for x in self.sessions.values() if x.vod and x.url == url]:
+                    del self.sessions[old.id]
+                    threading.Thread(target=old.stop, daemon=True).start()
             while len(self.sessions) >= MAX_SESSIONS:
                 oldest = min(self.sessions.values(), key=lambda x: x.last_access)
                 del self.sessions[oldest.id]
@@ -219,13 +224,18 @@ def probe_codecs(url, user_agent, log=None):
     try:
         r = subprocess.run(
             ["ffprobe", "-v", "error", "-user_agent", user_agent, "-show_entries",
-             "stream=codec_type,codec_name,profile,pix_fmt:stream_tags=language,title:stream_disposition=forced,hearing_impaired,default",
+             "stream=codec_type,codec_name,profile,pix_fmt:stream_tags=language,title:stream_disposition=forced,hearing_impaired,default:format=duration",
              "-of", "json", url],
             capture_output=True, timeout=20,
         )
         import json
         out["subs"] = []
-        for st in json.loads(r.stdout.decode("utf-8", "replace") or "{}").get("streams", []):
+        data = json.loads(r.stdout.decode("utf-8", "replace") or "{}")
+        try:
+            out["duration"] = float((data.get("format") or {}).get("duration") or 0)
+        except ValueError:
+            out["duration"] = 0
+        for st in data.get("streams", []):
             kind = st.get("codec_type")
             if kind == "subtitle":
                 tags = st.get("tags") or {}

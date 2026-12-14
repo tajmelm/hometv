@@ -1,5 +1,9 @@
 # Änderungen
 
+## 1.16.16
+- iPad/iPhone: Die Zeitleiste lässt sich mit dem Finger ziehen (Sprung beim Loslassen) und hat eine größere Trefferfläche; die Filmlänge kommt vom Add-on, auch wenn der Stream sie nicht nennt.
+- Spulen über das Add-on beendet die vorherige Umwandlung desselben Films sofort (nur eine Verbindung zum Anbieter).
+
 ## 1.16.15
 - Touch: „Zurück“ öffnete die Serie gleich wieder – der Tipp landete zusätzlich auf der Seite darunter (die Saison-Deko am Seitenrand zählte als Staffel-Knopf). Behoben, ebenso Tipps auf leere Flächen.
 - iPad/iPhone: Filme als HLS mit Master-Playlist samt Codec-Angabe (Safari wählt sonst den HEVC-Decoder nicht).

@@ -194,9 +194,11 @@ export class Html5Player implements PlayerAdapter {
     req.onloadend = () => {
       if (this.current !== cur) return;
       try {
-        const r = JSON.parse(req.responseText) as { subs?: { lang: string; title: string; forced: boolean; sdh: boolean }[] };
+        const r = JSON.parse(req.responseText) as { subs?: { lang: string; title: string; forced: boolean; sdh: boolean }[]; duration?: number };
+        // the length of the film: a converted stream does not tell it (e.g. HLS on the iPad)
+        if (r.duration && r.duration > 0 && !this.knownDur) this.knownDur = r.duration;
         if (r.subs && r.subs.length) this.subInfo = r.subs;
-        else this.subInfoFor = ''; // not known yet – ask again later
+        else if (!r.duration) this.subInfoFor = ''; // not known yet – ask again later
       } catch (e) {
         this.subInfoFor = '';
       }
@@ -281,6 +283,8 @@ export class Html5Player implements PlayerAdapter {
         extra = '&sub=' + this.ext.k + '&sid=' + this.ext.sid + (this.subOnly ? '&keep=1' : '');
       }
       url = this.transcoder(this.current, at, extra);
+      // the add-on knows the length and the subtitle names once it has started the stream
+      window.setTimeout(() => this.loadSubInfo(), 4000);
       this.dbg('Film über Add-on ab ' + at + ' s' + (extra ? ' mit Untertitel-Spur ' + (this.ext ? this.ext.k : '?') : ''));
       if (url) this.offset = at;
     } else {
