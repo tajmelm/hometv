@@ -938,6 +938,30 @@ img.brand-mark {
 .grid .empty {
   grid-column: 1 / -1;
 }
+/* touch screens: the film/series grid scrolls natively */
+.touch .grid#vgrid {
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+.vg-right {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+}
+.sortchip {
+  padding: 0.25rem 0.8rem;
+  border-radius: 1rem;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text);
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.sortchip.focused {
+  background: var(--accent-fill);
+  color: #fff;
+}
 .card {
   min-width: 0;
   border-radius: 0.8rem;

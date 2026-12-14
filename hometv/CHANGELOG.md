@@ -1,5 +1,9 @@
 # Änderungen
 
+## 1.17.0
+- Neu: **Sortieren** bei Filmen und Serien (alle Listen inkl. Favoriten und Merkliste, auf allen Geräten): Standard, neu hinzugefügt zuerst, zuerst hinzugefügt zuerst, Erscheinungsjahr neueste/älteste zuerst (aus dem Titel, z. B. „(2025)“), Titel A–Z. Knopf „⇅“ oben rechts über dem Raster – mit der Fernbedienung in der ersten Reihe ▲ drücken. Die Wahl gilt für alle Listen und bleibt gespeichert.
+- iPad/iPhone: Das Film-/Serien-Raster scrollt jetzt flüssig mit dem Finger (mit Schwung) statt reihenweise.
+
 ## 1.16.19
 - Touch im Film-Vollbild: Tippen aufs Bild blendet die Steuerung ein bzw. wieder aus und pausiert nie – Pause nur über den Pause-Knopf. Nach einem Knopf-Tipp blendet sich die Leiste wieder aus.
 - Zeitleiste ziehen: Der Punkt lässt sich über die ganze Länge schieben (die Anzeige wird beim Ziehen nicht mehr neu aufgebaut, das brach die Berührung ab); beim Loslassen geht es genau dort weiter.

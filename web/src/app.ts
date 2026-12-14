@@ -71,6 +71,8 @@ interface VItem {
   meta: VodMeta;
   sub?: string;
   progress?: number;
+  /** when it was added (provider list, or to favourites / watchlist), seconds */
+  added?: number;
 }
 interface Detail {
   item: VItem;
@@ -168,10 +170,24 @@ export function startApp(root: HTMLElement): void {
     { passive: false } as AddEventListenerOptions,
   );
   let lastTouchEnd = 0;
+  let touchFrom = { x: 0, y: 0 };
+  document.addEventListener(
+    'touchstart',
+    (e) => {
+      if (e.touches.length) touchFrom = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+    },
+    { passive: true },
+  );
   document.addEventListener(
     'touchend',
     (e) => {
       const now = Date.now();
+      const t = e.changedTouches && e.changedTouches[0];
+      // a swipe (scrolling) is no tap
+      if (t && Math.abs(t.clientX - touchFrom.x) + Math.abs(t.clientY - touchFrom.y) > 12) {
+        lastTouchEnd = 0;
+        return;
+      }
       if (now - lastTouchEnd < 350) {
         e.preventDefault();
         // the tap still counts: let the click through
@@ -237,7 +253,7 @@ export function startApp(root: HTMLElement): void {
     },
     v: {
       kind: 'movies' as 'movies' | 'series',
-      zone: 'cats' as 'cats' | 'grid',
+      zone: 'cats' as 'cats' | 'grid' | 'sort',
       cats: [] as VCat[],
       catIndex: 0,
       catOffset: 0,
@@ -1232,10 +1248,82 @@ export function startApp(root: HTMLElement): void {
       entries = sync.list(key === V_FAV ? 'favorites' : 'watchlist', (k, e) => k.indexOf(prefix) === 0 && !!e.on && !!e.meta);
     }
     s.v.selected = key;
-    s.v.items = entries.map(([k, e]) => itemFromEntry(k, e)).filter((x): x is VItem => !!x);
+    s.v.items = sortItems(
+      entries
+        .map(([k, e]) => {
+          const it = itemFromEntry(k, e);
+          if (it && !it.added && e.t) it.added = e.t > 1e11 ? e.t / 1000 : e.t;
+          return it;
+        })
+        .filter((x): x is VItem => !!x),
+    );
     s.v.itemIndex = clamp(s.v.itemIndex, 0, Math.max(0, s.v.items.length - 1));
     s.v.loading = false;
     s.v.error = '';
+  }
+
+  // ---- sorting of the film/series grid (one choice for all lists, kept on this device)
+  const SORTS: { id: string; label: string }[] = [
+    { id: '', label: 'Standard' },
+    { id: 'added_desc', label: 'Neu hinzugefügt zuerst' },
+    { id: 'added_asc', label: 'Zuerst hinzugefügt zuerst' },
+    { id: 'year_desc', label: 'Erscheinungsjahr: neueste zuerst' },
+    { id: 'year_asc', label: 'Erscheinungsjahr: älteste zuerst' },
+    { id: 'title', label: 'Titel A–Z' },
+  ];
+
+  /** Year of release: mostly in the title, "Dutton Ranch (2026)". */
+  function yearOf(it: VItem): number {
+    const t = it.meta.type === 'episode' ? it.meta.seriesTitle || it.meta.title : it.meta.title;
+    const m = (t || '').match(/(?:\(|\[|\s|-)((?:19|20)\d{2})(?:\)|\]|\s|$)/g);
+    if (!m) return 0;
+    const y = m[m.length - 1].match(/(19|20)\d{2}/);
+    return y ? +y[0] : 0;
+  }
+
+  function sortItems(list: VItem[]): VItem[] {
+    const mode = p.vodSort || '';
+    if (!mode) return list;
+    const out = list.map((it, i) => ({ it, i }));
+    const tie = (a: { i: number }, b: { i: number }) => a.i - b.i;
+    const by = (f: (it: VItem) => number, dir: number) => (a: { it: VItem; i: number }, b: { it: VItem; i: number }) => {
+      const x = f(a.it);
+      const y = f(b.it);
+      // unknown values always last
+      if (!x && y) return 1;
+      if (x && !y) return -1;
+      return (x - y) * dir || tie(a, b);
+    };
+    if (mode === 'added_desc') out.sort(by((it) => it.added || 0, -1));
+    else if (mode === 'added_asc') out.sort(by((it) => it.added || 0, 1));
+    else if (mode === 'year_desc') out.sort(by(yearOf, -1));
+    else if (mode === 'year_asc') out.sort(by(yearOf, 1));
+    else if (mode === 'title')
+      out.sort((a, b) => a.it.meta.title.localeCompare(b.it.meta.title, 'de', { sensitivity: 'base' }) || tie(a, b));
+    return out.map((x) => x.it);
+  }
+
+  function sortMenu(): void {
+    const cur = p.vodSort || '';
+    s.modal = {
+      title: 'Sortieren',
+      options: SORTS.map((o) => ({
+        label: (o.id === cur ? '✓ ' : '') + o.label,
+        act: () => {
+          p.vodSort = o.id;
+          persist();
+          const key = s.v.selected;
+          const cached = itemsCache[s.v.kind + '|' + key];
+          if (isVirtual(key)) showVirtual(key);
+          else if (cached) s.v.items = sortItems(cached);
+          s.v.itemIndex = 0;
+          s.v.rowOffset = 0;
+          gridScrollTo0 = true;
+          s.v.zone = 'sort';
+        },
+      })),
+      index: Math.max(0, SORTS.findIndex((o) => o.id === cur)),
+    };
   }
 
   function selectCat(cat: VCat): void {
@@ -1248,7 +1336,7 @@ export function startApp(root: HTMLElement): void {
     s.v.selected = cat.key;
     const cacheKey = s.v.kind + '|' + cat.key;
     if (itemsCache[cacheKey]) {
-      s.v.items = itemsCache[cacheKey];
+      s.v.items = sortItems(itemsCache[cacheKey]);
       s.v.error = '';
       return;
     }
@@ -1276,6 +1364,7 @@ export function startApp(root: HTMLElement): void {
                     ext: x.container_extension || 'mp4',
                   },
                   progress: pr && !pr.watched && pr.dur ? (pr.pos || 0) / pr.dur : undefined,
+                  added: +((x as { added?: string | number }).added || 0) || undefined,
                 };
               }),
             )
@@ -1291,12 +1380,13 @@ export function startApp(root: HTMLElement): void {
                   playlistId: pid,
                   id: String(x.series_id),
                 },
+                added: +((x as { last_modified?: string | number }).last_modified || 0) || undefined,
               })),
             );
     req
       .then((items) => {
         itemsCache[cacheKey] = items;
-        if (s.v.selected === cat.key && s.v.kind === kind) s.v.items = items;
+        if (s.v.selected === cat.key && s.v.kind === kind) s.v.items = sortItems(items);
       })
       .catch((e: Error) => {
         if (s.v.selected === cat.key) s.v.error = 'Konnte nicht geladen werden: ' + e.message;
@@ -2662,12 +2752,43 @@ export function startApp(root: HTMLElement): void {
     return { cols, rows };
   }
 
+  const touchUI = (() => {
+    try {
+      return matchMedia('(pointer: coarse)').matches;
+    } catch (e) {
+      return false;
+    }
+  })();
+  let lastGridKey = '';
+  let gridScrollTo0 = false;
+  let gridRowH = 0;
+  let gridFirstRow = -1;
+  if (touchUI) {
+    document.documentElement.classList.add('touch');
+    let raf = 0;
+    vgridEl.addEventListener(
+      'scroll',
+      () => {
+        if (raf || !gridRowH) return;
+        raf = requestAnimationFrame(() => {
+          raf = 0;
+          // rebuild only when the scrolled-to rows are no longer near the built ones
+          if (Math.max(0, Math.floor(vgridEl.scrollTop / gridRowH) - 2) !== gridFirstRow) drawVodGrid();
+        });
+      },
+      { passive: true },
+    );
+  }
+
   function drawVodGrid(): void {
     const cat = s.v.cats.find((c) => c.key === s.v.selected);
     const n = s.v.items.length;
+    const sortLabel = (SORTS.find((o) => o.id === (p.vodSort || '')) || SORTS[0]).label;
+    const sortFocused = s.zone !== 'nav' && !s.detail && s.v.zone === 'sort';
     vgridTitleEl.innerHTML =
       `<span>${esc(cat ? cat.label : '')}</span>` +
-      `<span class="muted">${s.syncing ? 'Synchronisiere … ' : ''}${n ? s.v.itemIndex + 1 + ' / ' + n : ''}</span>`;
+      `<span class="vg-right"><span class="muted">${s.syncing ? 'Synchronisiere … ' : ''}${n ? s.v.itemIndex + 1 + ' / ' + n : ''}</span>` +
+      `<span class="sortchip${sortFocused ? ' focused' : ''}" data-sort="1">⇅ ${esc(sortLabel)}</span></span>`;
 
     if (!paired()) {
       vgridEl.innerHTML = '<div class="empty">Filme und Serien kommen vom Home Assistant. Einstellungen → Mit Home Assistant verbinden.</div>';
@@ -2702,13 +2823,39 @@ export function startApp(root: HTMLElement): void {
       return;
     }
     const { cols, rows } = gridGeometry();
-    const row = Math.floor(s.v.itemIndex / cols);
-    s.v.rowOffset = windowStart(row, s.v.rowOffset, rows, Math.ceil(n / cols));
-    const start = s.v.rowOffset * cols;
+    const totalRows = Math.ceil(n / cols);
     vgridEl.style.gridTemplateColumns = 'repeat(' + cols + ', minmax(0, 1fr))';
-    // one more row than fits: its posters show cut off at the bottom – there is more below
+    let start: number;
+    let end: number;
+    const listKey = s.v.kind + '|' + s.v.selected + '|' + (p.vodSort || '');
+    if (touchUI) {
+      // Touch screens scroll the grid natively (smooth, with momentum). Only the rows around
+      // the visible part are built; padding keeps the full height.
+      if (listKey !== lastGridKey || gridScrollTo0) vgridEl.scrollTop = 0;
+      const fs = remFs();
+      const width = vgridEl.clientWidth;
+      const cardW = (width - 2.5 * fs - (cols - 1) * fs) / cols;
+      const rowH = Math.round(cardW * 1.5 + 3.4 * fs + fs);
+      gridRowH = rowH;
+      vgridEl.style.gridAutoRows = rowH - fs + 'px';
+      const first = Math.max(0, Math.floor(vgridEl.scrollTop / rowH) - 2);
+      const last = Math.min(totalRows, first + rows + 6);
+      gridFirstRow = first;
+      vgridEl.style.paddingTop = 'calc(0.5rem + ' + first * rowH + 'px)';
+      vgridEl.style.paddingBottom = 'calc(1.25rem + ' + Math.max(0, totalRows - last) * rowH + 'px)';
+      start = first * cols;
+      end = last * cols;
+    } else {
+      const row = Math.floor(s.v.itemIndex / cols);
+      s.v.rowOffset = windowStart(row, s.v.rowOffset, rows, totalRows);
+      start = s.v.rowOffset * cols;
+      // one more row than fits: its posters show cut off at the bottom – there is more below
+      end = start + (rows + 1) * cols;
+    }
+    lastGridKey = listKey;
+    gridScrollTo0 = false;
     vgridEl.innerHTML = s.v.items
-      .slice(start, start + (rows + 1) * cols)
+      .slice(start, end)
       .map((it, i) => {
         const idx = start + i;
         const focused = s.zone !== 'nav' && !s.detail && s.v.zone === 'grid' && idx === s.v.itemIndex;
@@ -3304,6 +3451,13 @@ export function startApp(root: HTMLElement): void {
       } else if (a === 'back') openNav();
       return;
     }
+    if (v.zone === 'sort') {
+      if (a === 'ok') sortMenu();
+      else if (a === 'down') {
+        if (v.items.length) v.zone = 'grid';
+      } else if (a === 'left' || a === 'back') v.zone = 'cats';
+      return;
+    }
     const { cols, rows } = gridGeometry();
     const n = v.items.length;
     const i = v.itemIndex;
@@ -3313,6 +3467,7 @@ export function startApp(root: HTMLElement): void {
     } else if (a === 'right') v.itemIndex = clamp(i + 1, 0, n - 1);
     else if (a === 'up') {
       if (i >= cols) v.itemIndex = i - cols;
+      else v.zone = 'sort'; // above the first row: the sort button
     } else if (a === 'down') {
       if (i + cols < n) v.itemIndex = i + cols;
       else if (Math.floor(i / cols) < Math.floor((n - 1) / cols)) v.itemIndex = n - 1;
@@ -3574,6 +3729,13 @@ export function startApp(root: HTMLElement): void {
     ) as HTMLElement | null;
     // <html> carries data-season (seasonal decoration) too – that is no season chip
     if (el === document.documentElement || el === document.body) el = null;
+    if ((e.target as HTMLElement).closest('[data-sort]') && !s.modal) {
+      s.zone = 'channels';
+      s.v.zone = 'sort';
+      sortMenu();
+      render();
+      return;
+    }
     const moveEl = (e.target as HTMLElement).closest('[data-move]') as HTMLElement | null;
     if (moveEl && s.moving) {
       const m = moveEl.dataset.move;
@@ -3749,60 +3911,6 @@ export function startApp(root: HTMLElement): void {
       showVodOverlay();
       render();
     }
-  });
-
-  // swipe the film/series grid up and down with a finger (row by row, like ▲▼ on the remote)
-  let gridSwipe: { y: number; moved: boolean } | null = null;
-  vgridEl.addEventListener(
-    'touchstart',
-    (e) => {
-      if (e.touches.length === 1) gridSwipe = { y: e.touches[0].clientY, moved: false };
-    },
-    { passive: true },
-  );
-  vgridEl.addEventListener(
-    'touchmove',
-    (e) => {
-      if (!gridSwipe || !e.touches.length || !s.v.items.length) return;
-      e.preventDefault();
-      const card = vgridEl.querySelector('.card') as HTMLElement | null;
-      const step = card ? card.getBoundingClientRect().height + remFs() : 200;
-      const dy = e.touches[0].clientY - gridSwipe.y;
-      if (Math.abs(dy) < step * 0.5) return;
-      const { cols, rows } = gridGeometry();
-      const n = s.v.items.length;
-      const rowsTotal = Math.ceil(n / cols);
-      const dir = dy < 0 ? 1 : -1; // finger up = further down the list
-      const next = clamp(s.v.rowOffset + dir, 0, Math.max(0, rowsTotal - rows));
-      gridSwipe.y = e.touches[0].clientY;
-      gridSwipe.moved = true;
-      if (next === s.v.rowOffset) return;
-      s.v.rowOffset = next;
-      // keep the focus inside the visible rows (the window follows the focus)
-      const focusRow = Math.floor(s.v.itemIndex / cols);
-      const target = clamp(focusRow, next, next + rows - 1);
-      s.v.zone = 'grid';
-      s.v.itemIndex = clamp(target * cols + (s.v.itemIndex % cols), 0, n - 1);
-      render();
-    },
-    { passive: false },
-  );
-  vgridEl.addEventListener(
-    'click',
-    (e) => {
-      // a swipe is no tap on the card it ended on
-      if (gridSwipe && gridSwipe.moved) {
-        e.stopPropagation();
-        e.preventDefault();
-      }
-      gridSwipe = null;
-    },
-    true,
-  );
-  vgridEl.addEventListener('touchend', () => {
-    window.setTimeout(() => {
-      gridSwipe = null;
-    }, 400);
   });
 
   // drag the timeline with a finger (iPad, iPhone): the knob follows, the jump happens on release

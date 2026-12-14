@@ -20,6 +20,8 @@ export interface Persisted {
   watchlistAuto?: boolean;
   /** Subtitle language picked last ('' = off, unset = as the film comes). */
   subLang?: string;
+  /** Sorting of the film/series grid ('' = as the provider lists them). */
+  vodSort?: string;
   /** On start, play the household's last live channel full screen (if the app was left in live TV). */
   resumeLive?: boolean;
   /** Before 0.3 favourites were local only; moved into SyncStore on first start. */
