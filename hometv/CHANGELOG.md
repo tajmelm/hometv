@@ -1,5 +1,8 @@
 # Änderungen
 
+## 1.17.3
+- iPad/iPhone: Nach dem Spulen lief der Ton hinterher. Bild und Ton beginnen jetzt gemeinsam am Schlüsselbild vor der gewählten Stelle (oft ein paar Sekunden davor) – lippensynchron.
+
 ## 1.17.2
 - Sortier-Knopf sitzt jetzt links neben dem Listentitel (auf iPad/iPhone verdeckte ihn „Zurück“); die Sortier-Auswahl ist eine Liste untereinander (nur ▲▼).
 

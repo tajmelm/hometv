@@ -64,13 +64,16 @@ class Session:
             "-readrate", "1", "-readrate_initial_burst", "20",
         ]
         if vod["start"] > 0:
-            cmd += ["-ss", "%.1f" % vod["start"]]
+            # The copied picture has to begin at the key frame before the position; the sound
+            # must begin there too. An exact seek would cut the sound at the position and leave
+            # a gap at the start that Safari closes by playing the sound late.
+            cmd += ["-noaccurate_seek", "-ss", "%.1f" % vod["start"]]
         cmd += ["-i", url, "-map", "0:v:0?", "-map", "0:a:0?", "-c:v", "copy"]
         if vod.get("hevc"):
             cmd += ["-tag:v", "hvc1"]
         cmd += [
             "-c:a", "aac", "-b:a", "192k", "-ac", "2",
-            "-af", "aresample=async=1:first_pts=0",
+            "-af", "aresample=async=1",
             "-f", "hls", "-hls_time", "6", "-hls_list_size", "150",
             "-hls_flags", "delete_segments+independent_segments",
             "-hls_segment_type", "fmp4", "-hls_fmp4_init_filename", "init.mp4",
