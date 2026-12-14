@@ -27,7 +27,10 @@ export interface PlayerAdapter {
    * sound (e.g. AC3/EAC3). vod = films/episodes: the conversion starts at a position (start)
    * and is restarted when seeking beyond what is converted. null switches it off.
    */
-  setTranscoder?(fn: ((url: string, start?: number) => string | null) | null, vod?: boolean): void;
+  setTranscoder?(fn: ((url: string, start?: number, extra?: string) => string | null) | null, vod?: boolean): void;
+  /** Address of the subtitle text the add-on extracts for a film stream (sid, bytes already fetched). */
+  setSubtitleSource?(fn: ((sid: string, from: number) => string | null) | null): void;
+  onSubtitleNote?(cb: (msg: string) => void): void;
   /** Switch the current stream to / back from the converted sound. Returns the new state. */
   toggleTranscode?(): boolean;
   /** Subtitles the current stream offers (embedded in the file or listed in the HLS playlist). */
@@ -89,7 +92,12 @@ export class Html5Player implements PlayerAdapter {
   private current = '';
   private errorCb: (msg: string) => void = () => {};
   private endedCb: () => void = () => {};
-  private transcoder: ((url: string, start?: number) => string | null) | null = null;
+  private transcoder: ((url: string, start?: number, extra?: string) => string | null) | null = null;
+  private subSource: ((sid: string, from: number) => string | null) | null = null;
+  private subNote: (msg: string) => void = () => {};
+  /** subtitles extracted by the add-on (TVs that list the tracks of a film but never draw them) */
+  private ext: { k: number; sid: string; cues: { s: number; e: number; t: string }[]; next: number; state: string; busy: boolean; polled: number } | null = null;
+  private subCache: SubtitleTrack[] = [];
   private transcoding = false;
   /** films/episodes: converted stream starts at offset seconds; full length known before */
   private vod = false;
@@ -128,9 +136,17 @@ export class Html5Player implements PlayerAdapter {
     this.endedCb = cb;
   }
 
-  setTranscoder(fn: ((url: string, start?: number) => string | null) | null, vod = false): void {
+  setTranscoder(fn: ((url: string, start?: number, extra?: string) => string | null) | null, vod = false): void {
     this.transcoder = fn;
     this.vod = vod;
+  }
+
+  setSubtitleSource(fn: ((sid: string, from: number) => string | null) | null): void {
+    this.subSource = fn;
+  }
+
+  onSubtitleNote(cb: (msg: string) => void): void {
+    this.subNote = cb;
   }
 
   toggleTranscode(): boolean {
@@ -156,7 +172,17 @@ export class Html5Player implements PlayerAdapter {
       const d = this.duration();
       if (d > 0) this.knownDur = d;
       at = Math.max(0, Math.floor(at));
-      url = this.transcoder(this.current, at);
+      let extra = '';
+      if (this.ext) {
+        // a new stream = new subtitle file, its times count from this start
+        this.ext.sid = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+        this.ext.cues = [];
+        this.ext.next = 0;
+        this.ext.state = '';
+        this.ext.polled = 0;
+        extra = '&sub=' + this.ext.k + '&sid=' + this.ext.sid;
+      }
+      url = this.transcoder(this.current, at, extra);
       if (url) this.offset = at;
     } else {
       url = this.transcoder(this.current);
@@ -243,6 +269,9 @@ export class Html5Player implements PlayerAdapter {
         sdh: t.kind === 'captions',
       });
     }
+    // the converted stream has no subtitle tracks of its own: keep the list of the original
+    if (out.length) this.subCache = out;
+    else if (this.transcoding) return this.subCache;
     return out;
   }
 
@@ -266,7 +295,22 @@ export class Html5Player implements PlayerAdapter {
       for (let i = 0; tt && i < tt.length; i++) {
         const t = tt[i];
         if (t.kind !== 'subtitles' && t.kind !== 'captions') continue;
-        t.mode = id === 'n' + i ? 'hidden' : 'disabled';
+        t.mode = 'disabled';
+      }
+      const k = this.subtitleTracks().findIndex((t) => t.id === id);
+      if (id && k >= 0 && this.vod && this.transcoder && this.subSource) {
+        // Films: the add-on reads the subtitle text out of the file while it streams the
+        // film – many TVs list the tracks but never hand over their text.
+        if (!this.ext || this.ext.k !== k) {
+          this.ext = { k, sid: '', cues: [], next: 0, state: '', busy: false, polled: 0 };
+          this.startTranscode();
+        }
+      } else {
+        this.ext = null;
+        if (id && tt) {
+          const t = tt[+id.slice(1)];
+          if (t) t.mode = 'hidden';
+        }
       }
     }
     this.subText = '\u0000';
@@ -278,6 +322,7 @@ export class Html5Player implements PlayerAdapter {
 
   /** Has the TV delivered any text for the chosen subtitle yet? null = cannot tell. */
   subtitleHasText(): boolean | null {
+    if (this.ext) return this.ext.state === 'error' ? null : this.ext.cues.length > 0 || this.subSeen;
     const t = this.activeSubTrack();
     if (!t) return null;
     return !!(t.cues && t.cues.length) || this.subSeen;
@@ -296,7 +341,44 @@ export class Html5Player implements PlayerAdapter {
     return null;
   }
 
+  private pollExt(): void {
+    const x = this.ext;
+    if (!x || !x.sid || x.busy || !this.subSource || x.state === 'error') return;
+    const now = Date.now();
+    if (now - x.polled < (x.state === 'done' ? 30000 : 1500)) return;
+    x.polled = now;
+    const url = this.subSource(x.sid, x.next);
+    if (!url) return;
+    x.busy = true;
+    const sid = x.sid;
+    const req = new XMLHttpRequest();
+    req.open('GET', url);
+    req.timeout = 10000;
+    req.onloadend = () => {
+      x.busy = false;
+      if (this.ext !== x || x.sid !== sid || req.status !== 200) return;
+      let r: { text?: string; next?: number; state?: string };
+      try {
+        r = JSON.parse(req.responseText);
+      } catch (e) {
+        return;
+      }
+      if (r.state === 'error' && x.state !== 'error') this.subNote('Diese Untertitel sind Bilder und lassen sich hier leider nicht anzeigen');
+      x.state = r.state || '';
+      if (typeof r.next === 'number') x.next = r.next;
+      parseVtt(r.text || '', x.cues);
+    };
+    req.send();
+  }
+
   private drawSubtitle(): void {
+    if (this.ext && this.subId) {
+      this.pollExt();
+      const now = this.element.currentTime || 0;
+      const lines = this.ext.cues.filter((c) => c.s <= now && now < c.e).map((c) => c.t);
+      if (lines.length) this.subSeen = true;
+      return this.showSubText(lines.join('\n'));
+    }
     const t = this.activeSubTrack();
     let text = '';
     if (t) {
@@ -310,6 +392,10 @@ export class Html5Player implements PlayerAdapter {
       text = lines.join('\n');
       if (text) this.subSeen = true;
     }
+    this.showSubText(text);
+  }
+
+  private showSubText(text: string): void {
     if (text === this.subText) return;
     this.subText = text;
     let el = this.subEl;
@@ -341,6 +427,7 @@ export class Html5Player implements PlayerAdapter {
   private clearSubtitle(): void {
     clearInterval(this.subTimer);
     this.subId = '';
+    this.ext = null;
     this.subText = '';
     if (this.subEl) {
       this.subEl.innerHTML = '';
@@ -357,6 +444,7 @@ export class Html5Player implements PlayerAdapter {
     }
     this.stop();
     this.current = url;
+    this.subCache = [];
     this.transcoding = false;
     this.offset = 0;
     this.knownDur = 0;
@@ -546,10 +634,18 @@ export class HybridPlayer implements PlayerAdapter {
     this.setLayer(false);
   }
 
-  setTranscoder(fn: ((url: string, start?: number) => string | null) | null, vod = false): void {
+  setTranscoder(fn: ((url: string, start?: number, extra?: string) => string | null) | null, vod = false): void {
     this.vod = vod;
     this.html.setTranscoder(fn, vod);
   }
+  setSubtitleSource(fn: ((sid: string, from: number) => string | null) | null): void {
+    this.html.setSubtitleSource(fn);
+  }
+
+  onSubtitleNote(cb: (msg: string) => void): void {
+    this.html.onSubtitleNote(cb);
+  }
+
 
   toggleTranscode(): boolean {
     return this.native ? false : this.html.toggleTranscode();
@@ -655,5 +751,26 @@ export class HybridPlayer implements PlayerAdapter {
 
   duration(): number {
     return this.native ? this.bridge.nativeDuration() / 1000 : this.html.duration();
+  }
+}
+
+/** Adds the cues of a piece of WebVTT text (whole cues only) to list. */
+function parseVtt(text: string, list: { s: number; e: number; t: string }[]): void {
+  const time = (x: string): number => {
+    const p = x.trim().split(':').map(parseFloat);
+    let v = 0;
+    for (let i = 0; i < p.length; i++) v = v * 60 + (p[i] || 0);
+    return v;
+  };
+  const blocks = text.replace(/\r/g, '').split(/\n\n+/);
+  for (let b = 0; b < blocks.length; b++) {
+    const lines = blocks[b].split('\n');
+    const i = lines.findIndex((l) => l.indexOf('-->') > 0);
+    if (i < 0) continue;
+    const m = lines[i].split('-->');
+    const st = time(m[0]);
+    const en = time((m[1] || '').trim().split(/\s+/)[0]);
+    const t = lines.slice(i + 1).join('\n').trim();
+    if (t && en > st) list.push({ s: st, e: en, t });
   }
 }

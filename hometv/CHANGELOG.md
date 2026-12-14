@@ -1,5 +1,8 @@
 # Änderungen
 
+## 1.16.2
+- Untertitel auf Hisense, Samsung und im Browser: Der TV listet die Untertitel eines Films zwar auf, gibt ihren Text aber nicht heraus. Jetzt liest das Add-on die gewählten Untertitel beim Abspielen selbst aus dem Film (über dieselbe Verbindung zum Anbieter, der Film läuft dabei über das Add-on wie bei der Ton-Umwandlung) und die App zeigt sie an. Bild-Untertitel (PGS/DVD) lassen sich nicht umwandeln – dann kommt ein Hinweis und der Film läuft ohne weiter.
+
 ## 1.16.1
 - Untertitel auf Hisense, Samsung und im Browser: Die App zeichnet die Untertitel jetzt selbst (weiß, dunkler Hintergrund, über der Zeitleiste, wenn diese eingeblendet ist). Manche TVs listen die Spuren zwar auf, zeigen sie aber nicht an. Liefert der TV auch nach einer Minute keinen Text, kommt ein Hinweis.
 - Gleiche Sprache mehrmals in der Liste: wird jetzt durchnummeriert bzw. als „(Hörgeschädigte)“ oder „(nur Fremdsprache)“ gekennzeichnet.

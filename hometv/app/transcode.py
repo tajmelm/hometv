@@ -140,9 +140,32 @@ _vod_lock = threading.Lock()
 _vod_procs = []
 
 
-def start_vod_stream(url, user_agent, start):
+SUBS_ROOT = "/tmp/hometv-subs"
+SUBS_KEEP = 6 * 3600
+
+
+def subs_path(sid):
+    return os.path.join(SUBS_ROOT, sid + ".vtt")
+
+
+def _clean_subs():
+    try:
+        now = time.time()
+        for name in os.listdir(SUBS_ROOT):
+            full = os.path.join(SUBS_ROOT, name)
+            if now - os.path.getmtime(full) > SUBS_KEEP:
+                os.remove(full)
+    except OSError:
+        pass
+
+
+def start_vod_stream(url, user_agent, start, sub=None, sid=None):
     """ffmpeg for a film/episode from start (seconds): picture copied, sound AAC, fragmented
-    MP4 on stdout. At most MAX_VOD_STREAMS at once – the oldest is stopped."""
+    MP4 on stdout. At most MAX_VOD_STREAMS at once – the oldest is stopped.
+
+    sub/sid: also write subtitle stream number `sub` as WebVTT to subs_path(sid) – from the
+    same connection to the provider (many allow only one at a time). Cue times count from
+    the start of this stream, like the picture."""
     cmd = [
         "ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error",
         "-user_agent", user_agent,
@@ -162,6 +185,10 @@ def start_vod_stream(url, user_agent, start):
         "-f", "mp4", "-movflags", "frag_keyframe+empty_moov+default_base_moof",
         "pipe:1",
     ]
+    if sub is not None and sid:
+        os.makedirs(SUBS_ROOT, exist_ok=True)
+        _clean_subs()
+        cmd += ["-map", "0:s:%d" % int(sub), "-c:s", "webvtt", "-flush_packets", "1", "-f", "webvtt", "-y", subs_path(sid)]
     proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
     with _vod_lock:
         _vod_procs.append(proc)

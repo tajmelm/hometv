@@ -15,6 +15,7 @@ Two HTTP servers in one process, standard library only:
     GET  /api/v1/tc/start?t=…&u=…      live stream with sound converted to AAC (ffmpeg, HLS)
     GET  /api/v1/tc/vod?t=…&u=…&ss=…   film/episode from a position on: picture untouched, sound
                                        AAC, streamed as fragmented MP4 for the TV's own player
+    GET  /api/v1/subs/<sid>?t=…&from=…  subtitles of a film stream (tc/vod with &sub=&sid=)
     GET  /api/v1/tc/<session>/<file>   playlist and segments of that conversion
     GET  /…                            optional: serves the web app from ./www
 
@@ -49,10 +50,10 @@ from android import Android
 from vidaa import Vidaa
 from vidaa_dns import VidaaDns, HOSTS as VIDAA_DNS_HOSTS, certificate as vidaa_certificate
 import ssl
-from transcode import Transcoder, start_vod_stream, stop_vod_stream
+from transcode import Transcoder, start_vod_stream, stop_vod_stream, subs_path
 from epg import EpgStore
 
-VERSION = "1.16.1"
+VERSION = "1.16.2"
 SYNC_KINDS = ("favorites", "watchlist", "progress")
 DAY_MS = 24 * 3600 * 1000
 TOMBSTONE_TTL_MS = 30 * DAY_MS  # "removed from favourites" markers
@@ -104,6 +105,9 @@ def server_name():
 
 # --------------------------------------------------------------------------- store
 
+
+# subtitle extraction per film stream: sid -> running / done / error
+SUBS_STATE = {}
 
 class Store:
     """Playlists, devices and the shared sync state, kept in one JSON file in /data."""
@@ -977,8 +981,21 @@ class TvHandler(BaseHandler):
             start = max(0.0, float(query.get("ss", ["0"])[0]))
         except ValueError:
             return self.send_error_json(400, "Ungültige Startposition")
-        proc = start_vod_stream(stream, playlist.get("userAgent") or DEFAULT_UA, start)
+        ua = playlist.get("userAgent") or DEFAULT_UA
+        sid = query.get("sid", [""])[0]
+        sub = query.get("sub", [""])[0]
+        sid = sid if re.fullmatch(r"[\w-]{6,40}", sid or "") else ""
+        sub = int(sub) if sub.isdigit() else None
+        proc = start_vod_stream(stream, ua, start, sub if sid else None, sid)
         first = proc.stdout.read1(65536) if proc.stdout else b""
+        if not first and sid and sub is not None:
+            # e.g. picture subtitles (PGS/DVD) cannot become text: play without them
+            stop_vod_stream(proc)
+            SUBS_STATE[sid] = "error"
+            proc = start_vod_stream(stream, ua, start)
+            first = proc.stdout.read1(65536) if proc.stdout else b""
+        elif sid and sub is not None:
+            SUBS_STATE[sid] = "running"
         if not first:
             stop_vod_stream(proc)
             return self.send_error_json(502, "Film ließ sich nicht umwandeln")
@@ -998,6 +1015,32 @@ class TvHandler(BaseHandler):
             pass  # TV closed the connection (stop, seek, next episode)
         finally:
             stop_vod_stream(proc)
+            if sid and SUBS_STATE.get(sid) == "running":
+                SUBS_STATE[sid] = "done"
+
+    def send_subs(self, sid, query):
+        """Subtitle text written so far for a film stream (?from = bytes already fetched).
+        Only whole cues: the answer ends after the last blank line."""
+        if not STORE.device_by_token(query.get("t", [""])[0]):
+            return self.send_error_json(401, "Gerät nicht gekoppelt")
+        try:
+            start = max(0, int(query.get("from", ["0"])[0]))
+        except ValueError:
+            start = 0
+        data = b""
+        try:
+            with open(subs_path(sid), "rb") as fh:
+                fh.seek(start)
+                data = fh.read(512 * 1024)
+        except OSError:
+            pass
+        cut = data.rfind(b"\n\n")
+        data = data[: cut + 2] if cut >= 0 else b""
+        return self.send_json(200, {
+            "text": data.decode("utf-8", "ignore"),
+            "next": start + len(data),
+            "state": SUBS_STATE.get(sid, "waiting"),
+        })
 
     def xtream_filtered(self, p, target, params, hidden):
         """Like proxy(), but without the categories hidden in the panel."""
@@ -1170,6 +1213,10 @@ class TvHandler(BaseHandler):
             if hidden:
                 return self.xtream_filtered(p, target, params, hidden)
             return self.proxy(p, target, "application/json; charset=utf-8", 60)
+
+        m = re.fullmatch(r"/api/v1/subs/([\w-]{6,40})", path)
+        if m and method == "GET":
+            return self.send_subs(m.group(1), urllib.parse.parse_qs(url.query))
 
         if path == "/api/v1/tc/vod" and method == "GET":
             return self.stream_vod(urllib.parse.parse_qs(url.query))

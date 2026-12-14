@@ -154,6 +154,7 @@ export function startApp(root: HTMLElement): void {
   // Android app with ExoPlayer: films/episodes natively (Dolby sound, HEVC), everything else in <video>.
   const bridge = nativeBridge();
   const player: PlayerAdapter = bridge ? new HybridPlayer(bridge) : new Html5Player();
+  if (player.onSubtitleNote) player.onSubtitleNote((msg) => toast(msg));
 
   const s = {
     screen: 'main' as 'main' | 'settings' | 'connect',
@@ -939,13 +940,20 @@ export function startApp(root: HTMLElement): void {
   }
 
   /** Films/episodes: same conversion, from a position on (AC3/EAC3/DTS sound → AAC). */
-  function vodTranscoder(url: string, start?: number): string | null {
+  function vodTranscoder(url: string, start?: number, extra?: string): string | null {
     const base = liveTranscoder(url);
-    return base ? base.replace('/tc/start?', '/tc/vod?') + '&ss=' + Math.max(0, Math.floor(start || 0)) : null;
+    return base ? base.replace('/tc/start?', '/tc/vod?') + '&ss=' + Math.max(0, Math.floor(start || 0)) + (extra || '') : null;
+  }
+
+  /** Subtitle text the add-on reads out of the film while streaming it. */
+  function subtitleSource(sid: string, from: number): string | null {
+    if (!paired() || !p.server || !p.deviceToken) return null;
+    return p.server.replace(/\/+$/, '') + '/api/v1/subs/' + sid + '?t=' + encodeURIComponent(p.deviceToken) + '&from=' + from;
   }
 
   function playLive(c: Channel): void {
     if (player.setTranscoder) player.setTranscoder(liveTranscoder);
+    if (player.setSubtitleSource) player.setSubtitleSource(null);
     player.play(playable(c.url));
   }
 
@@ -1526,6 +1534,7 @@ export function startApp(root: HTMLElement): void {
     s.vod = { key, meta, episodes, login };
     s.fullscreen = true;
     if (player.setTranscoder) player.setTranscoder(vodTranscoder, true);
+    if (player.setSubtitleSource) player.setSubtitleSource(subtitleSource);
     player.play(url, startAt > 0 ? startAt : undefined);
     applySubtitlePref();
     showVodOverlay();
