@@ -1,5 +1,8 @@
 # Änderungen
 
+## 1.17.4
+- Sortier-Knopf: Symbol als Grafik statt Schriftzeichen (Hisense zeigte ein Viereck).
+
 ## 1.17.3
 - iPad/iPhone: Nach dem Spulen lief der Ton hinterher. Bild und Ton beginnen jetzt gemeinsam am Schlüsselbild vor der gewählten Stelle (oft ein paar Sekunden davor) – lippensynchron.
 

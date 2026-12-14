@@ -2791,7 +2791,7 @@ export function startApp(root: HTMLElement): void {
     // the sort button sits next to the title: on touch screens the Back button covers the right corner
     vgridTitleEl.innerHTML =
       `<span class="vg-left"><span>${esc(cat ? cat.label : '')}</span>` +
-      `<span class="sortchip${sortFocused ? ' focused' : ''}" data-sort="1">⇅ ${esc(sortLabel)}</span></span>` +
+      `<span class="sortchip${sortFocused ? ' focused' : ''}" data-sort="1">${ICONS.sort}<span>${esc(sortLabel)}</span></span></span>` +
       `<span class="muted">${s.syncing ? 'Synchronisiere … ' : ''}${n ? s.v.itemIndex + 1 + ' / ' + n : ''}</span>`;
 
     if (!paired()) {
