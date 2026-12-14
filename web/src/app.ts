@@ -958,6 +958,12 @@ export function startApp(root: HTMLElement): void {
     return base ? base.replace('/tc/start?', '/tc/vod?') + '&ss=' + Math.max(0, Math.floor(start || 0)) + (extra || '') : null;
   }
 
+  /** Names of a film's subtitles as the add-on read them from the file. */
+  function subtitleInfo(url: string): string | null {
+    const base = liveTranscoder(url);
+    return base ? base.replace('/tc/start?', '/subinfo?') : null;
+  }
+
   /** Subtitle text the add-on reads out of the film while streaming it. */
   function subtitleSource(sid: string, from: number): string | null {
     if (!paired() || !p.server || !p.deviceToken) return null;
@@ -1547,7 +1553,7 @@ export function startApp(root: HTMLElement): void {
     s.vod = { key, meta, episodes, login };
     s.fullscreen = true;
     if (player.setTranscoder) player.setTranscoder(vodTranscoder, true);
-    if (player.setSubtitleSource) player.setSubtitleSource(subtitleSource);
+    if (player.setSubtitleSource) player.setSubtitleSource(subtitleSource, subtitleInfo);
     player.play(url, startAt > 0 ? startAt : undefined);
     applySubtitlePref();
     showVodOverlay();

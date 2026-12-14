@@ -1,5 +1,9 @@
 # Änderungen
 
+## 1.16.7
+- Untertitel kamen nach dem Einschalten/Spulen zu früh: Das Bild beginnt beim Kopieren am vorherigen Schlüsselbild (oft mehrere Sekunden vor der Startposition), die Untertitel zählten aber ab der Startposition. Das Add-on gleicht den Unterschied jetzt aus.
+- Untertitel-Auswahl zeigt die Namen aus der Datei (z. B. „Forced“, „SDH“, „Vollständig“), sobald das Add-on den Film einmal gelesen hat; das Protokoll listet alle Untertitel-Spuren.
+
 ## 1.16.6
 - Untertitel auf Hisense & Co.: Läuft der Film nur wegen der Untertitel über das Add-on, bleiben Bild und Ton unverändert und kommen als MKV – wie die Originaldatei, die der TV ja abspielen kann. Der Hisense verweigerte HEVC im umgewandelten MP4 (Fehler 4). Untertitel aus → zurück zum Originalstream.
 

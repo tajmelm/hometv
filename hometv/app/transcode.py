@@ -169,13 +169,25 @@ def probe_codecs(url, user_agent, log=None):
     out = {"video": "", "audio": ""}
     try:
         r = subprocess.run(
-            ["ffprobe", "-v", "error", "-user_agent", user_agent, "-show_entries", "stream=codec_type,codec_name,profile,pix_fmt",
+            ["ffprobe", "-v", "error", "-user_agent", user_agent, "-show_entries",
+             "stream=codec_type,codec_name,profile,pix_fmt:stream_tags=language,title:stream_disposition=forced,hearing_impaired,default",
              "-of", "json", url],
             capture_output=True, timeout=20,
         )
         import json
+        out["subs"] = []
         for st in json.loads(r.stdout.decode("utf-8", "replace") or "{}").get("streams", []):
             kind = st.get("codec_type")
+            if kind == "subtitle":
+                tags = st.get("tags") or {}
+                disp = st.get("disposition") or {}
+                out["subs"].append({
+                    "lang": tags.get("language", "") or tags.get("LANGUAGE", ""),
+                    "title": tags.get("title", "") or tags.get("TITLE", ""),
+                    "forced": bool(disp.get("forced")),
+                    "sdh": bool(disp.get("hearing_impaired")),
+                    "codec": st.get("codec_name", ""),
+                })
             if kind in ("video", "audio") and not out[kind]:
                 out[kind] = st.get("codec_name", "")
                 if kind == "video":
@@ -184,12 +196,34 @@ def probe_codecs(url, user_agent, log=None):
     except (OSError, subprocess.SubprocessError, ValueError):
         pass
     if log:
-        log("Film: Bild %s %s %s, Ton %s" % (out["video"] or "?", out.get("profile", ""), out.get("pix_fmt", ""), out["audio"] or "?"))
+        log("Film: Bild %s %s %s, Ton %s, Untertitel: %s" % (
+            out["video"] or "?", out.get("profile", ""), out.get("pix_fmt", ""), out["audio"] or "?",
+            "; ".join("%d %s %s%s%s %s" % (i, x["lang"], x["title"], " forced" if x["forced"] else "", " SDH" if x["sdh"] else "", x["codec"])
+                      for i, x in enumerate(out.get("subs", [])))[:600] or "keine"))
     if out["video"]:
         if len(_probe_cache) > 50:
             _probe_cache.clear()
         _probe_cache[url] = out
     return out
+
+
+def keyframe_before(url, user_agent, start):
+    """Time of the key frame a copy from `start` on really begins with. The copied picture
+    starts there (shown as 0), the subtitles count from `start`: they need this difference."""
+    try:
+        r = subprocess.run(
+            ["ffprobe", "-v", "error", "-user_agent", user_agent, "-select_streams", "v:0",
+             "-read_intervals", "%.1f%%+#1" % start, "-show_entries", "packet=pts_time", "-of", "csv=p=0", url],
+            capture_output=True, timeout=15,
+        )
+        t = float(r.stdout.decode().strip().splitlines()[0].strip(","))
+        return t if 0 <= t <= start else None
+    except (OSError, subprocess.SubprocessError, ValueError, IndexError):
+        return None
+
+
+def probe_cached(url):
+    return _probe_cache.get(url) or {}
 
 
 def start_vod_stream(url, user_agent, start, sub=None, sid=None, log=None, keep=False):
@@ -215,6 +249,7 @@ def start_vod_stream(url, user_agent, start, sub=None, sid=None, log=None, keep=
         "-c:v", "copy",
     ]
     if keep:
+        probe_codecs(url, user_agent, log)  # names of the subtitles for the TV (no second connection later)
         cmd += ["-c:a", "copy", "-avoid_negative_ts", "make_zero", "-f", "matroska", "pipe:1"]
     elif probe_codecs(url, user_agent, log).get("video") == "hevc":
         # HEVC in MP4: most TV players (e.g. Hisense VIDAA) accept only the hvc1 tag
@@ -233,6 +268,15 @@ def start_vod_stream(url, user_agent, start, sub=None, sid=None, log=None, keep=
     if sub is not None and sid:
         os.makedirs(SUBS_ROOT, exist_ok=True)
         _clean_subs()
+        shift = 0.0
+        if start > 0:
+            kf = keyframe_before(url, user_agent, start)
+            if kf is not None:
+                shift = start - kf
+            if log:
+                log("Untertitel: Bild beginnt %.2f s vor der Startposition" % shift)
+        if shift > 0.01:
+            cmd += ["-output_ts_offset", "%.3f" % shift]
         cmd += ["-map", "0:s:%d" % int(sub), "-c:s", "webvtt", "-flush_packets", "1", "-f", "webvtt", "-y", subs_path(sid)]
     proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE if log else subprocess.DEVNULL)
     if log:

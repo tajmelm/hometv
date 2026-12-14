@@ -51,10 +51,10 @@ from android import Android
 from vidaa import Vidaa
 from vidaa_dns import VidaaDns, HOSTS as VIDAA_DNS_HOSTS, certificate as vidaa_certificate
 import ssl
-from transcode import Transcoder, start_vod_stream, stop_vod_stream, subs_path
+from transcode import Transcoder, start_vod_stream, stop_vod_stream, subs_path, probe_cached
 from epg import EpgStore
 
-VERSION = "1.16.6"
+VERSION = "1.16.7"
 SYNC_KINDS = ("favorites", "watchlist", "progress")
 DAY_MS = 24 * 3600 * 1000
 TOMBSTONE_TTL_MS = 30 * DAY_MS  # "removed from favourites" markers
@@ -1236,6 +1236,15 @@ class TvHandler(BaseHandler):
             if hidden:
                 return self.xtream_filtered(p, target, params, hidden)
             return self.proxy(p, target, "application/json; charset=utf-8", 60)
+
+        if path == "/api/v1/subinfo" and method == "GET":
+            # names of a film's subtitles as the file states them (TVs often show only the language)
+            target = self.tc_target(urllib.parse.parse_qs(url.query))
+            if not target:
+                return None
+            # only what is known already: probing now would open a second connection to the
+            # provider while the TV streams (many allow only one)
+            return self.send_json(200, {"subs": probe_cached(target[2]).get("subs", [])})
 
         m = re.fullmatch(r"/api/v1/subs/([\w-]{6,40})", path)
         if m and method == "GET":

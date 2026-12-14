@@ -29,7 +29,7 @@ export interface PlayerAdapter {
    */
   setTranscoder?(fn: ((url: string, start?: number, extra?: string) => string | null) | null, vod?: boolean): void;
   /** Address of the subtitle text the add-on extracts for a film stream (sid, bytes already fetched). */
-  setSubtitleSource?(fn: ((sid: string, from: number) => string | null) | null): void;
+  setSubtitleSource?(fn: ((sid: string, from: number) => string | null) | null, info?: ((url: string) => string | null) | null): void;
   onSubtitleNote?(cb: (msg: string) => void): void;
   /** player events for the add-on log (troubleshooting) */
   onDebug?(cb: (msg: string) => void): void;
@@ -96,6 +96,10 @@ export class Html5Player implements PlayerAdapter {
   private endedCb: () => void = () => {};
   private transcoder: ((url: string, start?: number, extra?: string) => string | null) | null = null;
   private subSource: ((sid: string, from: number) => string | null) | null = null;
+  private subInfoSource: ((url: string) => string | null) | null = null;
+  /** names of the subtitles as the file states them (from the add-on) */
+  private subInfo: { lang: string; title: string; forced: boolean; sdh: boolean }[] = [];
+  private subInfoFor = '';
   private subNote: (msg: string) => void = () => {};
   private dbg: (msg: string) => void = () => {};
   /** subtitles extracted by the add-on (TVs that list the tracks of a film but never draw them) */
@@ -149,8 +153,31 @@ export class Html5Player implements PlayerAdapter {
     this.vod = vod;
   }
 
-  setSubtitleSource(fn: ((sid: string, from: number) => string | null) | null): void {
+  setSubtitleSource(fn: ((sid: string, from: number) => string | null) | null, info?: ((url: string) => string | null) | null): void {
     this.subSource = fn;
+    this.subInfoSource = info || null;
+  }
+
+  private loadSubInfo(): void {
+    const cur = this.current;
+    if (!this.subInfoSource || !cur || this.subInfoFor === cur) return;
+    const url = this.subInfoSource(cur);
+    if (!url) return;
+    this.subInfoFor = cur;
+    const req = new XMLHttpRequest();
+    req.open('GET', url);
+    req.timeout = 10000;
+    req.onloadend = () => {
+      if (this.current !== cur) return;
+      try {
+        const r = JSON.parse(req.responseText) as { subs?: { lang: string; title: string; forced: boolean; sdh: boolean }[] };
+        if (r.subs && r.subs.length) this.subInfo = r.subs;
+        else this.subInfoFor = ''; // not known yet – ask again later
+      } catch (e) {
+        this.subInfoFor = '';
+      }
+    };
+    req.send();
   }
 
   onSubtitleNote(cb: (msg: string) => void): void {
@@ -286,9 +313,19 @@ export class Html5Player implements PlayerAdapter {
       });
     }
     // the converted stream has no subtitle tracks of its own: keep the list of the original
-    if (out.length) this.subCache = out;
-    else if (this.transcoding) return this.subCache;
-    return out;
+    if (out.length) this.subCache = out.map((t) => ({ ...t }));
+    const list = out.length ? out : this.transcoding ? this.subCache.map((t) => ({ ...t })) : out;
+    // the file's own names („Forced“, „SDH“, „Vollständig“ …) when the add-on knows them
+    if (list.length && this.subInfo.length === list.length) {
+      list.forEach((t, i) => {
+        const f = this.subInfo[i];
+        t.forced = f.forced || /forced|erzwungen/i.test(f.title);
+        t.sdh = f.sdh || /sdh|hörgesch|hearing|\bcc\b/i.test(f.title);
+        const base = langName(f.lang || t.lang) || t.label;
+        t.label = f.title && !/^(forced|sdh|cc)$/i.test(f.title.trim()) ? base + ' – ' + f.title : base;
+      });
+    }
+    return list;
   }
 
   subtitle(): string {
@@ -366,6 +403,7 @@ export class Html5Player implements PlayerAdapter {
   }
 
   private pollExt(): void {
+    this.loadSubInfo();
     const x = this.ext;
     if (!x || !x.sid || x.busy || !this.subSource || x.state === 'error') return;
     const now = Date.now();
@@ -470,6 +508,8 @@ export class Html5Player implements PlayerAdapter {
     this.current = url;
     this.subCache = [];
     this.subOnly = false;
+    this.subInfo = [];
+    this.subInfoFor = '';
     this.transcoding = false;
     this.offset = 0;
     this.knownDur = 0;
@@ -663,8 +703,8 @@ export class HybridPlayer implements PlayerAdapter {
     this.vod = vod;
     this.html.setTranscoder(fn, vod);
   }
-  setSubtitleSource(fn: ((sid: string, from: number) => string | null) | null): void {
-    this.html.setSubtitleSource(fn);
+  setSubtitleSource(fn: ((sid: string, from: number) => string | null) | null, info?: ((url: string) => string | null) | null): void {
+    this.html.setSubtitleSource(fn, info);
   }
 
   onSubtitleNote(cb: (msg: string) => void): void {
