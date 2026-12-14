@@ -101,6 +101,8 @@ interface Modal {
   sub?: string;
   options: ModalOption[];
   index: number;
+  /** options one below the other (▲▼ only) */
+  list?: boolean;
 }
 interface VodPlayback {
   key: string;
@@ -1323,6 +1325,7 @@ export function startApp(root: HTMLElement): void {
         },
       })),
       index: Math.max(0, SORTS.findIndex((o) => o.id === cur)),
+      list: true,
     };
   }
 
@@ -2785,10 +2788,11 @@ export function startApp(root: HTMLElement): void {
     const n = s.v.items.length;
     const sortLabel = (SORTS.find((o) => o.id === (p.vodSort || '')) || SORTS[0]).label;
     const sortFocused = s.zone !== 'nav' && !s.detail && s.v.zone === 'sort';
+    // the sort button sits next to the title: on touch screens the Back button covers the right corner
     vgridTitleEl.innerHTML =
-      `<span>${esc(cat ? cat.label : '')}</span>` +
-      `<span class="vg-right"><span class="muted">${s.syncing ? 'Synchronisiere … ' : ''}${n ? s.v.itemIndex + 1 + ' / ' + n : ''}</span>` +
-      `<span class="sortchip${sortFocused ? ' focused' : ''}" data-sort="1">⇅ ${esc(sortLabel)}</span></span>`;
+      `<span class="vg-left"><span>${esc(cat ? cat.label : '')}</span>` +
+      `<span class="sortchip${sortFocused ? ' focused' : ''}" data-sort="1">⇅ ${esc(sortLabel)}</span></span>` +
+      `<span class="muted">${s.syncing ? 'Synchronisiere … ' : ''}${n ? s.v.itemIndex + 1 + ' / ' + n : ''}</span>`;
 
     if (!paired()) {
       vgridEl.innerHTML = '<div class="empty">Filme und Serien kommen vom Home Assistant. Einstellungen → Mit Home Assistant verbinden.</div>';
@@ -2971,7 +2975,7 @@ export function startApp(root: HTMLElement): void {
     const md = s.modal;
     modalEl.className = 'modal' + (md ? ' show' : '');
     modalEl.innerHTML = md
-      ? `<div class="modal-card panel"><h2>${esc(md.title)}</h2>${md.sub ? `<p class="muted">${esc(md.sub)}</p>` : ''}<div class="detail-buttons">${md.options
+      ? `<div class="modal-card panel"><h2>${esc(md.title)}</h2>${md.sub ? `<p class="muted">${esc(md.sub)}</p>` : ''}<div class="detail-buttons${md.list ? ' modal-list' : ''}">${md.options
           .map((o, i) => `<div class="cbtn${i === md.index ? ' focused' : ''}" data-modal="${i}">${esc(o.label)}</div>`)
           .join('')}</div></div>`
       : '';
@@ -3110,6 +3114,7 @@ export function startApp(root: HTMLElement): void {
 
   function handleModal(a: Action): void {
     const md = s.modal as Modal;
+    if (md.list && (a === 'left' || a === 'right')) return;
     if (a === 'left' || a === 'up') md.index = clamp(md.index - 1, 0, md.options.length - 1);
     else if (a === 'right' || a === 'down') md.index = clamp(md.index + 1, 0, md.options.length - 1);
     else if (a === 'back') s.modal = null;

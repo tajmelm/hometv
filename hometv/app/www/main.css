@@ -944,10 +944,20 @@ img.brand-mark {
   -webkit-overflow-scrolling: touch;
   overscroll-behavior: contain;
 }
-.vg-right {
+.vg-left {
   display: flex;
   align-items: center;
   gap: 0.8rem;
+  min-width: 0;
+}
+.modal-card .modal-list {
+  flex-direction: column;
+  align-items: stretch;
+  max-width: 26rem;
+  margin: 0.5rem auto 0;
+}
+.modal-card .modal-list .cbtn {
+  margin: 0.35rem 0 0;
 }
 /* touch / mouse: the "‹ Zurück" button sits top right – keep the sort button clear of it */
 .pointer #vgrid-title,
