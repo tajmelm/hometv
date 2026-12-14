@@ -1833,6 +1833,10 @@ export function startApp(root: HTMLElement): void {
   }
 
   function stopVod(): void {
+    // an episode started without its series page (e.g. from "Weiterschauen"): Back leads to
+    // the series first, a second Back to the list
+    const ended = s.vod ? s.vod.meta : null;
+    const toSeries = !!(ended && ended.type === 'episode' && ended.seriesId && !s.detail && s.section === 'series');
     clearInterval(subTimer);
     autoplay.until = 0;
     saveVodProgress(true);
@@ -1845,6 +1849,18 @@ export function startApp(root: HTMLElement): void {
     seek.active = false;
     clearTimeout(seek.timer);
     if (s.section !== 'live' && isVirtual(s.v.selected)) showVirtual(s.v.selected);
+    if (toSeries && ended) {
+      openItem({
+        key: 'series:' + ended.playlistId + ':' + ended.seriesId,
+        meta: {
+          type: 'series',
+          title: ended.seriesTitle || ended.title,
+          poster: ended.poster,
+          playlistId: ended.playlistId,
+          id: ended.seriesId || '',
+        },
+      });
+    }
   }
 
   /** Episode started without its series list (e.g. "Weiterschauen"): fetch what comes after it. */

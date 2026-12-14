@@ -1,5 +1,8 @@
 # Änderungen
 
+## 1.17.10
+- Folge aus „Weiterschauen“ (oder Favoriten/Merkliste) gestartet: „Zurück“ führt zuerst zur Serie, ein zweites „Zurück“ zur Liste.
+
 ## 1.17.9
 - Live-TV im Vollbild: Der „Zurück“-Knopf kommt und geht mit der Infoleiste.
 
