@@ -76,6 +76,25 @@ export function langName(code: string): string {
   return k.toUpperCase();
 }
 
+/** English name of a language code (titles in files are mostly English: "German"). */
+function langNameEn(code: string): string {
+  try {
+    const DN = (Intl as unknown as { DisplayNames?: new (l: string[], o: { type: string }) => { of(x: string): string } }).DisplayNames;
+    const de = langName(code);
+    if (!DN || !de) return '';
+    const map: Record<string, string> = {};
+    const c = (code || '').toLowerCase().split(/[-_]/)[0];
+    const k = c.length === 3 ? '' : c;
+    if (k) return new DN(['en'], { type: 'language' }).of(k) || '';
+    // three-letter codes: find the two-letter one with the same German name
+    for (const two of ['de', 'en', 'fr', 'es', 'it', 'el', 'cs', 'nl', 'pt', 'sk', 'sl', 'hu', 'hr', 'tr', 'pl', 'ru', 'ar', 'he', 'hi', 'ja', 'ko', 'zh', 'da', 'fi', 'sv', 'no', 'ro', 'bg', 'uk', 'ca', 'eu', 'gl', 'id', 'kn', 'ml', 'ta', 'te', 'th', 'vi', 'ms', 'fil'])
+      map[langName(two)] = two;
+    return map[de] ? new DN(['en'], { type: 'language' }).of(map[de]) || '' : '';
+  } catch (e) {
+    return '';
+  }
+}
+
 /** Two subtitle language codes name the same language ('ger' = 'de'). */
 export function sameLang(a: string, b: string): boolean {
   if (!a || !b) return false;
@@ -316,13 +335,25 @@ export class Html5Player implements PlayerAdapter {
     if (out.length) this.subCache = out.map((t) => ({ ...t }));
     const list = out.length ? out : this.transcoding ? this.subCache.map((t) => ({ ...t })) : out;
     // the file's own names („Forced“, „SDH“, „Vollständig“ …) when the add-on knows them
-    if (list.length && this.subInfo.length === list.length) {
+    // (TVs sometimes list only the first tracks: the file's list may be longer)
+    if (
+      list.length &&
+      this.subInfo.length >= list.length &&
+      list.every((t, i) => !t.lang || !this.subInfo[i].lang || sameLang(t.lang, this.subInfo[i].lang))
+    ) {
       list.forEach((t, i) => {
         const f = this.subInfo[i];
         t.forced = f.forced || /forced|erzwungen/i.test(f.title);
         t.sdh = f.sdh || /sdh|hörgesch|hearing|\bcc\b/i.test(f.title);
         const base = langName(f.lang || t.lang) || t.label;
-        t.label = f.title && !/^(forced|sdh|cc)$/i.test(f.title.trim()) ? base + ' – ' + f.title : base;
+        // "German (Forced)", "English (SDH)": the flags are shown in German anyway, the
+        // English language name adds nothing – keep only real extra names ("Kommentar" …)
+        const extra = (f.title || '')
+          .replace(/\(?\b(forced|sdh|cc|full|vollständig)\b\)?/gi, '')
+          .replace(/[()\[\]]/g, '')
+          .trim();
+        const sameName = !extra || extra.toLowerCase() === base.toLowerCase() || extra.toLowerCase() === langNameEn(f.lang || t.lang).toLowerCase();
+        t.label = sameName ? base : base + ' – ' + extra;
       });
     }
     return list;

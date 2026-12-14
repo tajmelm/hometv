@@ -51,10 +51,10 @@ from android import Android
 from vidaa import Vidaa
 from vidaa_dns import VidaaDns, HOSTS as VIDAA_DNS_HOSTS, certificate as vidaa_certificate
 import ssl
-from transcode import Transcoder, start_vod_stream, stop_vod_stream, subs_path, probe_cached
+from transcode import Transcoder, start_vod_stream, stop_vod_stream, subs_path, probe_cached, probe_codecs, keyframe_before
 from epg import EpgStore
 
-VERSION = "1.16.7"
+VERSION = "1.16.8"
 SYNC_KINDS = ("favorites", "watchlist", "progress")
 DAY_MS = 24 * 3600 * 1000
 TOMBSTONE_TTL_MS = 30 * DAY_MS  # "removed from favourites" markers
@@ -969,6 +969,43 @@ class TvHandler(BaseHandler):
         self.send_header("Content-Length", "0")
         self.end_headers()
 
+    def start_vod_hls(self, query):
+        """Film/episode for Safari (iPad, iPhone): HLS with fMP4 segments – Safari plays a
+        progressive video only from servers that answer byte ranges."""
+        target = self.tc_target(query)
+        if not target:
+            return
+        device, playlist, stream = target
+        try:
+            start = max(0.0, float(query.get("ss", ["0"])[0]))
+        except ValueError:
+            return self.send_error_json(400, "Ungültige Startposition")
+        ua = playlist.get("userAgent") or DEFAULT_UA
+        sid = query.get("sid", [""])[0]
+        sub = query.get("sub", [""])[0]
+        sid = sid if re.fullmatch(r"[\w-]{6,40}", sid or "") else ""
+        sub = int(sub) if sub.isdigit() else None
+        info = probe_codecs(stream, ua, log)
+        vod = {"start": start, "hevc": info.get("video") == "hevc"}
+        if sid and sub is not None and sub < len(info.get("subs") or []) and info["subs"][sub].get("codec") not in (
+                "hdmv_pgs_subtitle", "dvd_subtitle", "dvb_subtitle"):
+            os.makedirs(os.path.dirname(subs_path(sid)), exist_ok=True)
+            kf = keyframe_before(stream, ua, start) if start > 0 else None
+            vod.update(sub=sub, subfile=subs_path(sid), shift=(start - kf) if kf is not None else 0.0)
+            SUBS_STATE[sid] = "running"
+        elif sid and sub is not None:
+            SUBS_STATE[sid] = "error"
+        log("Film als HLS ab %d s%s" % (start, ", Untertitel-Spur %d" % sub if vod.get("subfile") else ""))
+        sess = TRANSCODER.start(stream, ua, vod)
+        if not sess:
+            return self.send_error_json(502, "Film ließ sich nicht umwandeln")
+        STORE.touch(device)
+        self.send_response(302)
+        self._headers_common()
+        self.send_header("Location", "/api/v1/tc/%s/index.m3u8" % sess.id)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
     def stream_vod(self, query):
         """Film/episode with converted sound, piped straight from ffmpeg as fragmented MP4.
 
@@ -1250,6 +1287,9 @@ class TvHandler(BaseHandler):
         if m and method == "GET":
             return self.send_subs(m.group(1), urllib.parse.parse_qs(url.query))
 
+        if path == "/api/v1/tc/vodhls" and method == "GET":
+            return self.start_vod_hls(urllib.parse.parse_qs(url.query))
+
         if path == "/api/v1/tc/vod" and method == "GET":
             return self.stream_vod(urllib.parse.parse_qs(url.query))
 
@@ -1261,7 +1301,8 @@ class TvHandler(BaseHandler):
             full = TRANSCODER.file(m.group(1), m.group(2))
             if not full:
                 return self.send_error_json(404, "Umwandlung beendet")
-            ctype = "application/vnd.apple.mpegurl" if full.endswith(".m3u8") else "video/mp2t"
+            ctype = ("application/vnd.apple.mpegurl" if full.endswith(".m3u8")
+                     else "video/mp2t" if full.endswith(".ts") else "video/mp4")
             try:
                 with open(full, "rb") as fh:
                     body = fh.read()

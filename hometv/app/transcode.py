@@ -23,13 +23,20 @@ READY_TIMEOUT = 20  # seconds until the first playlist must exist
 
 
 class Session:
-    def __init__(self, sid, url, user_agent, log):
+    def __init__(self, sid, url, user_agent, log, vod=None):
+        """vod: {"start", "hevc", "sub", "subfile", "shift"} – a film for Safari as HLS (fMP4
+        segments, read at playing speed, a long window so pausing a while is fine)."""
         self.id = sid
         self.url = url
+        self.vod = vod
+        self.idle = 900 if vod else IDLE_SECONDS
         self.dir = os.path.join(ROOT, sid)
         self.last_access = time.time()
         os.makedirs(self.dir, exist_ok=True)
-        cmd = [
+        if vod:
+            cmd = self._vod_cmd(url, user_agent, vod)
+        else:
+            cmd = [
             "ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error",
             "-user_agent", user_agent,
             "-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "5",
@@ -43,9 +50,36 @@ class Session:
             "-hls_flags", "delete_segments+independent_segments+omit_endlist",
             "-hls_segment_filename", os.path.join(self.dir, "s%05d.ts"),
             os.path.join(self.dir, "index.m3u8"),
-        ]
+            ]
         self.proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
         threading.Thread(target=self._log_errors, args=(log,), daemon=True).start()
+
+    def _vod_cmd(self, url, user_agent, vod):
+        cmd = [
+            "ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error",
+            "-user_agent", user_agent,
+            "-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "5",
+            "-re",
+        ]
+        if vod["start"] > 0:
+            cmd += ["-ss", "%.1f" % vod["start"]]
+        cmd += ["-i", url, "-map", "0:v:0?", "-map", "0:a:0?", "-c:v", "copy"]
+        if vod.get("hevc"):
+            cmd += ["-tag:v", "hvc1"]
+        cmd += [
+            "-c:a", "aac", "-b:a", "192k", "-ac", "2",
+            "-af", "aresample=async=1:first_pts=0",
+            "-f", "hls", "-hls_time", "6", "-hls_list_size", "150",
+            "-hls_flags", "delete_segments+independent_segments",
+            "-hls_segment_type", "fmp4", "-hls_fmp4_init_filename", "init.mp4",
+            "-hls_segment_filename", os.path.join(self.dir, "s%05d.m4s"),
+            os.path.join(self.dir, "index.m3u8"),
+        ]
+        if vod.get("subfile"):
+            if vod.get("shift", 0) > 0.01:
+                cmd += ["-output_ts_offset", "%.3f" % vod["shift"]]
+            cmd += ["-map", "0:s:%d" % vod["sub"], "-c:s", "webvtt", "-flush_packets", "1", "-f", "webvtt", "-y", vod["subfile"]]
+        return cmd
 
     def _log_errors(self, log):
         for line in self.proc.stderr:
@@ -90,18 +124,18 @@ class Transcoder:
     def available():
         return shutil.which("ffmpeg") is not None
 
-    def start(self, url, user_agent):
+    def start(self, url, user_agent, vod=None):
         """Returns a ready session for this stream (reused if it already runs) or None."""
         with self.lock:
             for s in self.sessions.values():
-                if s.url == url and s.alive():
+                if not vod and not s.vod and s.url == url and s.alive():
                     s.last_access = time.time()
                     return s
             while len(self.sessions) >= MAX_SESSIONS:
                 oldest = min(self.sessions.values(), key=lambda x: x.last_access)
                 del self.sessions[oldest.id]
                 oldest.stop()
-            sess = Session(secrets.token_urlsafe(12), url, user_agent, self.log)
+            sess = Session(secrets.token_urlsafe(12), url, user_agent, self.log, vod)
             self.sessions[sess.id] = sess
         self.log("Ton-Umwandlung gestartet (%d aktiv)" % len(self.sessions))
         if sess.wait_ready():
@@ -114,7 +148,9 @@ class Transcoder:
 
     def file(self, sid, name):
         """Path of a playlist or segment of a running session, or None."""
-        if not (name == "index.m3u8" or (name.startswith("s") and name.endswith(".ts") and name[1:-3].isdigit())):
+        seg = name.startswith("s") and (
+            (name.endswith(".ts") and name[1:-3].isdigit()) or (name.endswith(".m4s") and name[1:-4].isdigit()))
+        if not (name in ("index.m3u8", "init.mp4") or seg):
             return None
         with self.lock:
             sess = self.sessions.get(sid)
@@ -129,7 +165,8 @@ class Transcoder:
             time.sleep(5)
             now = time.time()
             with self.lock:
-                old = [s for s in self.sessions.values() if now - s.last_access > IDLE_SECONDS or not s.alive()]
+                # a finished film keeps its segments until the TV stops asking for them
+                old = [s for s in self.sessions.values() if now - s.last_access > s.idle or (not s.alive() and not s.vod)]
                 for s in old:
                     del self.sessions[s.id]
             for s in old:

@@ -953,9 +953,18 @@ export function startApp(root: HTMLElement): void {
   }
 
   /** Films/episodes: same conversion, from a position on (AC3/EAC3/DTS sound → AAC). */
+  // Safari (iPad/iPhone, also as a Home Screen app) plays a progressive video only from a
+  // server that answers byte ranges – a stream converted on the fly has no length. It gets
+  // the film as HLS instead, which Safari plays natively (HEVC included).
+  const safariLike =
+    /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1) ||
+    (/Safari/.test(navigator.userAgent) && !/Chrome|Chromium|CriOS|FxiOS|Android|Edg/.test(navigator.userAgent));
+
   function vodTranscoder(url: string, start?: number, extra?: string): string | null {
     const base = liveTranscoder(url);
-    return base ? base.replace('/tc/start?', '/tc/vod?') + '&ss=' + Math.max(0, Math.floor(start || 0)) + (extra || '') : null;
+    const path = safariLike ? '/tc/vodhls?' : '/tc/vod?';
+    return base ? base.replace('/tc/start?', path) + '&ss=' + Math.max(0, Math.floor(start || 0)) + (extra || '') : null;
   }
 
   /** Names of a film's subtitles as the add-on read them from the file. */
@@ -3556,6 +3565,9 @@ export function startApp(root: HTMLElement): void {
       if (s.fullscreen) handle('ok');
       return;
     }
+    // a tap on the menu while the settings are open: leave them first (with the remote,
+    // Back does that – a tap would otherwise reach the settings row that has the focus)
+    if (el.dataset.nav && s.screen === 'settings' && !s.modal) s.screen = 'main';
     if (focusFrom(el, e.target as HTMLElement, false)) handle('ok');
     else render();
   });

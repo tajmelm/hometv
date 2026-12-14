@@ -1,5 +1,10 @@
 # Änderungen
 
+## 1.16.8
+- iPad/iPhone (Safari, auch als Home-Bildschirm-App): Filme und Folgen starten wieder. Safari spielt MKV nicht und einen umgewandelten MP4-Stream ohne Längenangabe auch nicht (Fehler 4) – das Add-on liefert Filme für Safari jetzt als HLS (Bild unverändert, HEVC inklusive, Ton AAC), Untertitel funktionieren dabei ebenfalls.
+- Touch: Antippen eines Menüpunkts links verlässt jetzt die Einstellungen (vorher blieb man darin, nur „Zurück“ ging).
+- Untertitel-Namen aus der Datei auch, wenn der TV nur einen Teil der Spuren auflistet; „German (Forced)“ & Co. werden zu „Deutsch (nur Fremdsprache)“.
+
 ## 1.16.7
 - Untertitel kamen nach dem Einschalten/Spulen zu früh: Das Bild beginnt beim Kopieren am vorherigen Schlüsselbild (oft mehrere Sekunden vor der Startposition), die Untertitel zählten aber ab der Startposition. Das Add-on gleicht den Unterschied jetzt aus.
 - Untertitel-Auswahl zeigt die Namen aus der Datei (z. B. „Forced“, „SDH“, „Vollständig“), sobald das Add-on den Film einmal gelesen hat; das Protokoll listet alle Untertitel-Spuren.
