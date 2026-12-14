@@ -1,6 +1,6 @@
 # Änderungen
 
-## 1.17.1
+## 1.17.2
 - Sortier-Knopf sitzt jetzt links neben dem Listentitel (auf iPad/iPhone verdeckte ihn „Zurück“); die Sortier-Auswahl ist eine Liste untereinander (nur ▲▼).
 
 ## 1.17.1
