@@ -53,7 +53,7 @@ import ssl
 from transcode import Transcoder, start_vod_stream, stop_vod_stream, subs_path
 from epg import EpgStore
 
-VERSION = "1.16.2"
+VERSION = "1.16.3"
 SYNC_KINDS = ("favorites", "watchlist", "progress")
 DAY_MS = 24 * 3600 * 1000
 TOMBSTONE_TTL_MS = 30 * DAY_MS  # "removed from favourites" markers
@@ -986,13 +986,16 @@ class TvHandler(BaseHandler):
         sub = query.get("sub", [""])[0]
         sid = sid if re.fullmatch(r"[\w-]{6,40}", sid or "") else ""
         sub = int(sub) if sub.isdigit() else None
-        proc = start_vod_stream(stream, ua, start, sub if sid else None, sid)
+        log("Film-Umwandlung ab %d s%s%s" % (start, ", Untertitel-Spur %d" % sub if sid and sub is not None else "",
+                                            ", Range " + self.headers["Range"] if self.headers.get("Range") else ""))
+        proc = start_vod_stream(stream, ua, start, sub if sid else None, sid, log)
         first = proc.stdout.read1(65536) if proc.stdout else b""
         if not first and sid and sub is not None:
             # e.g. picture subtitles (PGS/DVD) cannot become text: play without them
             stop_vod_stream(proc)
             SUBS_STATE[sid] = "error"
-            proc = start_vod_stream(stream, ua, start)
+            log("Film-Umwandlung: Untertitel lassen sich nicht umwandeln – ohne weiter")
+            proc = start_vod_stream(stream, ua, start, log=log)
             first = proc.stdout.read1(65536) if proc.stdout else b""
         elif sid and sub is not None:
             SUBS_STATE[sid] = "running"
@@ -1006,15 +1009,21 @@ class TvHandler(BaseHandler):
         self.send_header("Content-Type", "video/mp4")
         self.send_header("Connection", "close")
         self.end_headers()
+        sent = 0
+        why = "Film zu Ende"
         try:
             chunk = first
             while chunk:
                 self.wfile.write(chunk)
+                sent += len(chunk)
                 chunk = proc.stdout.read1(65536)
+            if proc.poll() not in (None, 0):
+                why = "ffmpeg beendet (%s)" % proc.returncode
         except OSError:
-            pass  # TV closed the connection (stop, seek, next episode)
+            why = "TV hat abgebrochen"  # stop, seek, next episode
         finally:
             stop_vod_stream(proc)
+            log("Film-Umwandlung Ende: %s, %.1f MB gesendet" % (why, sent / 1048576))
             if sid and SUBS_STATE.get(sid) == "running":
                 SUBS_STATE[sid] = "done"
 

@@ -1,5 +1,8 @@
 # Änderungen
 
+## 1.16.3
+- Fehlersuche Untertitel/Film-Umwandlung: Das Add-on-Protokoll zeigt Start, Ende und Fehler jeder Film-Umwandlung; die Fehlermeldung am TV nennt den Fehlercode.
+
 ## 1.16.2
 - Untertitel auf Hisense, Samsung und im Browser: Der TV listet die Untertitel eines Films zwar auf, gibt ihren Text aber nicht heraus. Jetzt liest das Add-on die gewählten Untertitel beim Abspielen selbst aus dem Film (über dieselbe Verbindung zum Anbieter, der Film läuft dabei über das Add-on wie bei der Ton-Umwandlung) und die App zeigt sie an. Bild-Untertitel (PGS/DVD) lassen sich nicht umwandeln – dann kommt ein Hinweis und der Film läuft ohne weiter.
 

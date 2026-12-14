@@ -122,7 +122,8 @@ export class Html5Player implements PlayerAdapter {
       // The device cannot play this stream at all (e.g. raw MPEG-TS in an Android WebView):
       // let the add-on repackage it once before giving up.
       if (!this.transcoding && this.startTranscode()) return;
-      this.errorCb('Stream kann hier nicht abgespielt werden');
+      const code = v.error ? v.error.code : 0;
+      this.errorCb('Stream kann hier nicht abgespielt werden' + (code ? ' (Fehler ' + code + (this.transcoding ? ', Add-on' : '') + ')' : ''));
     });
     v.addEventListener('ended', () => this.endedCb());
     this.element = v;

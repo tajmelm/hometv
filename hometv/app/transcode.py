@@ -159,7 +159,7 @@ def _clean_subs():
         pass
 
 
-def start_vod_stream(url, user_agent, start, sub=None, sid=None):
+def start_vod_stream(url, user_agent, start, sub=None, sid=None, log=None):
     """ffmpeg for a film/episode from start (seconds): picture copied, sound AAC, fragmented
     MP4 on stdout. At most MAX_VOD_STREAMS at once – the oldest is stopped.
 
@@ -189,7 +189,16 @@ def start_vod_stream(url, user_agent, start, sub=None, sid=None):
         os.makedirs(SUBS_ROOT, exist_ok=True)
         _clean_subs()
         cmd += ["-map", "0:s:%d" % int(sub), "-c:s", "webvtt", "-flush_packets", "1", "-f", "webvtt", "-y", subs_path(sid)]
-    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE if log else subprocess.DEVNULL)
+    if log:
+        def errors(p=proc):
+            n = 0
+            for line in p.stderr:
+                text = line.decode("utf-8", "replace").strip()
+                if text and n < 20:
+                    n += 1
+                    log("Film-Umwandlung: %s" % text[:200])
+        threading.Thread(target=errors, daemon=True).start()
     with _vod_lock:
         _vod_procs.append(proc)
         while len(_vod_procs) > MAX_VOD_STREAMS:
