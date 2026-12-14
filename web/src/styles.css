@@ -1492,7 +1492,8 @@ img.brand-mark {
   height: 0.7rem;
   cursor: pointer;
 }
-.pointer .overlay.show {
+.pointer .overlay.show,
+.vod-overlay.show {
   pointer-events: auto;
 }
 

@@ -2585,6 +2585,7 @@ export function startApp(root: HTMLElement): void {
       overlayEl.className =
         'overlay vod-overlay' + (s.fullscreen && (s.overlay || paused || s.ctrl.bar || seek.active || nextUp) ? ' show' : '');
       previewEl.classList.toggle('ui-up', overlayEl.className.indexOf(' show') >= 0);
+      if (!seek.drag)
       overlayEl.innerHTML =
         nextUpHtml +
         `<div class="vod-title">${paused ? '<span class="paused">Pause</span>' : ''}${title}</div>` +
@@ -3080,7 +3081,7 @@ export function startApp(root: HTMLElement): void {
 
   // ---- seeking with ◀ ▶: taps jump 5, 10, then 15 s; holding the key speeds up to 1 min
   // steps. The on-screen buttons keep 30 s. The jump itself happens once the presses stop.
-  const seek = { active: false, target: 0, dir: 1, startedAt: 0, lastStep: 0, timer: 0, taps: 0, holdFrom: 0 };
+  const seek = { active: false, target: 0, dir: 1, startedAt: 0, lastStep: 0, timer: 0, taps: 0, holdFrom: 0, drag: false };
 
   function seekStep(dir: number, repeat: boolean, fixed?: number): void {
     const now = Date.now();
@@ -3582,9 +3583,11 @@ export function startApp(root: HTMLElement): void {
     const ctrlEl = (e.target as HTMLElement).closest('[data-ctrl]') as HTMLElement | null;
     // the hidden control bar must not catch taps: the first tap only brings it up
     if (ctrlEl && s.vod && overlayEl.className.indexOf(' show') >= 0) {
-      s.ctrl.bar = true;
       s.ctrl.index = +(ctrlEl.dataset.ctrl as string);
       controlAction(s.ctrl.index);
+      // a tap is no remote: the bar hides again after a few seconds
+      s.ctrl.bar = false;
+      if (s.vod) showVodOverlay();
       render();
       return;
     }
@@ -3604,7 +3607,15 @@ export function startApp(root: HTMLElement): void {
       return;
     }
     if (!el) {
-      if (s.fullscreen) handle('ok');
+      if (s.fullscreen && s.vod) {
+        // a tap on the film shows or hides the controls – it never pauses (that is the button)
+        if (overlayEl.className.indexOf(' show') >= 0 && !player.isPaused() && !autoplay.until) {
+          s.overlay = false;
+          s.ctrl.bar = false;
+          clearTimeout(vodOverlayTimer);
+        } else showVodOverlay();
+        render();
+      } else if (s.fullscreen) handle('ok');
       return;
     }
     // a tap on the menu while the settings are open: leave them first (with the remote,
@@ -3799,10 +3810,19 @@ export function startApp(root: HTMLElement): void {
   const dragTo = (x: number) => {
     if (!barDrag) return;
     seek.active = true;
+    seek.drag = true;
     clearTimeout(seek.timer);
     seek.target = Math.max(0, Math.min(barDrag.dur - 1, ((x - barDrag.left) / barDrag.width) * barDrag.dur));
     showVodOverlay();
-    render();
+    // only the knob, the bar and the time change: rebuilding the overlay would cut off the
+    // finger's touch (its element would be gone)
+    const pct = (seek.target / barDrag.dur) * 100 + '%';
+    const fill = overlayEl.querySelector('.vod-bar > div') as HTMLElement | null;
+    const knob = overlayEl.querySelector('.vod-bar .knob') as HTMLElement | null;
+    const time = overlayEl.querySelector('.vod-times span') as HTMLElement | null;
+    if (fill) fill.style.width = pct;
+    if (knob) knob.style.left = pct;
+    if (time) time.textContent = fmtTime(seek.target);
   };
   overlayEl.addEventListener(
     'touchstart',
@@ -3830,7 +3850,9 @@ export function startApp(root: HTMLElement): void {
   const endDrag = () => {
     if (!barDrag) return;
     barDrag = null;
+    seek.drag = false;
     commitSeek();
+    if (player.isPaused()) player.resume(); // continue right there
     showVodOverlay();
     render();
   };

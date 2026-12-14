@@ -1,5 +1,9 @@
 # Änderungen
 
+## 1.16.19
+- Touch im Film-Vollbild: Tippen aufs Bild blendet die Steuerung ein bzw. wieder aus und pausiert nie – Pause nur über den Pause-Knopf. Nach einem Knopf-Tipp blendet sich die Leiste wieder aus.
+- Zeitleiste ziehen: Der Punkt lässt sich über die ganze Länge schieben (die Anzeige wird beim Ziehen nicht mehr neu aufgebaut, das brach die Berührung ab); beim Loslassen geht es genau dort weiter.
+
 ## 1.16.18
 - Filme/Serien-Raster: Unter den vollen Reihen ist die nächste Reihe angeschnitten zu sehen (es geht weiter); auf iPad/iPhone lässt sich das Raster mit dem Finger nach oben/unten wischen (z. B. Favoriten, Merkliste).
 
