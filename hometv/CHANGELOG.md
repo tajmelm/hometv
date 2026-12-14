@@ -1,5 +1,8 @@
 # Änderungen
 
+## 1.16.11
+- iPad/iPhone: Filme und Folgen, die Safari nicht selbst abspielen kann (MKV, AVI …), laufen gleich über das Add-on, statt endlos zu laden. Allgemein: Startet ein Film nach 12 s nicht und meldet auch keinen Fehler, übernimmt das Add-on.
+
 ## 1.16.10
 - iPhone im Querformat: Menü und Inhalt halten Abstand zur Dynamic Island / Notch und den runden Ecken (Suche usw. war verdeckt).
 

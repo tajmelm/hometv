@@ -33,6 +33,8 @@ export interface PlayerAdapter {
   onSubtitleNote?(cb: (msg: string) => void): void;
   /** player events for the add-on log (troubleshooting) */
   onDebug?(cb: (msg: string) => void): void;
+  /** films: may the device try a file itself before the add-on converts it? */
+  setDirectCheck?(fn: ((url: string) => boolean) | null): void;
   /** Switch the current stream to / back from the converted sound. Returns the new state. */
   toggleTranscode?(): boolean;
   /** Subtitles the current stream offers (embedded in the file or listed in the HLS playlist). */
@@ -132,6 +134,9 @@ export class Html5Player implements PlayerAdapter {
   private offset = 0;
   private knownDur = 0;
   private pendingStart = 0;
+  /** films: may the device try this file itself? (null = always) */
+  private directFirst: ((url: string) => boolean) | null = null;
+  private startTimer = 0;
   private audioTimer = 0;
   private subId = '';
   private subEl: HTMLDivElement | null = null;
@@ -205,6 +210,22 @@ export class Html5Player implements PlayerAdapter {
 
   onDebug(cb: (msg: string) => void): void {
     this.dbg = cb;
+  }
+
+  setDirectCheck(fn: ((url: string) => boolean) | null): void {
+    this.directFirst = fn;
+  }
+
+  /** A film that neither plays nor fails (some players just keep loading): after 12 s use the add-on. */
+  private watchStart(url: string): void {
+    clearTimeout(this.startTimer);
+    this.startTimer = window.setTimeout(() => {
+      const v = this.element;
+      if (this.current !== url || this.transcoding || !this.transcoder) return;
+      if (v.readyState >= 2 || (v.currentTime || 0) > 0.5) return;
+      this.dbg('Film lädt nicht (readyState ' + v.readyState + ') – versuche Add-on');
+      this.startTranscode(this.pendingStart);
+    }, 12000);
   }
 
   toggleTranscode(): boolean {
@@ -586,11 +607,17 @@ export class Html5Player implements PlayerAdapter {
       hls.loadSource(url);
       hls.attachMedia(v);
       this.hls = hls;
+    } else if (this.vod && this.directFirst && !this.directFirst(url) && this.transcoder) {
+      // the device cannot play this file itself (e.g. MKV on iPad): straight to the add-on
+      this.dbg('Film direkt über Add-on (Format hier nicht abspielbar)');
+      this.startTranscode(this.pendingStart);
+      return;
     } else {
       // Native HLS (Safari, many TVs), progressive files (films, episodes) or MPEG-TS on TVs.
       v.src = url;
       this.watchAudio(url);
     }
+    if (this.vod) this.watchStart(url);
 
     const p = v.play();
     if (p && typeof p.catch === 'function') {
@@ -605,6 +632,7 @@ export class Html5Player implements PlayerAdapter {
   }
 
   stop(): void {
+    clearTimeout(this.startTimer);
     clearTimeout(this.audioTimer);
     this.clearSubtitle();
     this.transcoding = false;
@@ -744,6 +772,10 @@ export class HybridPlayer implements PlayerAdapter {
 
   onDebug(cb: (msg: string) => void): void {
     this.html.onDebug(cb);
+  }
+
+  setDirectCheck(fn: ((url: string) => boolean) | null): void {
+    this.html.setDirectCheck(fn);
   }
 
 

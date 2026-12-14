@@ -1589,6 +1589,8 @@ export function startApp(root: HTMLElement): void {
     s.fullscreen = true;
     if (player.setTranscoder) player.setTranscoder(vodTranscoder, true);
     if (player.setSubtitleSource) player.setSubtitleSource(subtitleSource, subtitleInfo);
+    // Safari plays MP4/MOV/HLS itself; MKV, AVI … go straight to the add-on
+    if (player.setDirectCheck) player.setDirectCheck(safariLike ? (u) => /\.(mp4|m4v|mov|m3u8)(\?|$)/i.test(u) : null);
     player.play(url, startAt > 0 ? startAt : undefined);
     applySubtitlePref();
     showVodOverlay();
