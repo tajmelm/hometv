@@ -1,5 +1,8 @@
 # Änderungen
 
+## 1.17.8
+- Echtes Vollbild (Statusleiste verdeckt, wo erlaubt) jetzt für alles im Vollbild: Filme, Serien und Live-TV.
+
 ## 1.17.7
 - Fehlersuche: Vollbild auf iPad wird protokolliert.
 
