@@ -949,6 +949,11 @@ img.brand-mark {
   align-items: center;
   gap: 0.8rem;
 }
+/* touch / mouse: the "‹ Zurück" button sits top right – keep the sort button clear of it */
+.pointer #vgrid-title,
+.touch #vgrid-title {
+  padding-right: 9.5rem;
+}
 .sortchip {
   padding: 0.25rem 0.8rem;
   border-radius: 1rem;

@@ -54,7 +54,7 @@ import ssl
 from transcode import Transcoder, start_vod_stream, stop_vod_stream, subs_path, probe_cached, probe_codecs, keyframe_before
 from epg import EpgStore
 
-VERSION = "1.17.0"
+VERSION = "1.17.1"
 SYNC_KINDS = ("favorites", "watchlist", "progress")
 DAY_MS = 24 * 3600 * 1000
 TOMBSTONE_TTL_MS = 30 * DAY_MS  # "removed from favourites" markers

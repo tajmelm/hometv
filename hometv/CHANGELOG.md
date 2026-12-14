@@ -1,5 +1,8 @@
 # Änderungen
 
+## 1.17.1
+- iPad/iPhone/Maus: Der Sortieren-Knopf wurde vom „Zurück“-Knopf verdeckt – er rückt jetzt nach links.
+
 ## 1.17.0
 - Neu: **Sortieren** bei Filmen und Serien (alle Listen inkl. Favoriten und Merkliste, auf allen Geräten): Standard, neu hinzugefügt zuerst, zuerst hinzugefügt zuerst, Erscheinungsjahr neueste/älteste zuerst (aus dem Titel, z. B. „(2025)“), Titel A–Z. Knopf „⇅“ oben rechts über dem Raster – mit der Fernbedienung in der ersten Reihe ▲ drücken. Die Wahl gilt für alle Listen und bleibt gespeichert.
 - iPad/iPhone: Das Film-/Serien-Raster scrollt jetzt flüssig mit dem Finger (mit Schwung) statt reihenweise.
