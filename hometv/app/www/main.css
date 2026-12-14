@@ -64,6 +64,12 @@ html {
   color-scheme: dark;
 }
 
+/* iPad/iPhone: no pinch or double-tap zoom – the app is laid out for the whole screen */
+html {
+  touch-action: manipulation;
+  -webkit-text-size-adjust: 100%;
+}
+
 html,
 body {
   height: 100%;

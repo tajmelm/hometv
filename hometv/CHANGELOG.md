@@ -1,5 +1,8 @@
 # Änderungen
 
+## 1.16.9
+- iPad/iPhone: Zoomen mit zwei Fingern und per Doppeltipp ist abgeschaltet.
+
 ## 1.16.8
 - iPad/iPhone (Safari, auch als Home-Bildschirm-App): Filme und Folgen starten wieder. Safari spielt MKV nicht und einen umgewandelten MP4-Stream ohne Längenangabe auch nicht (Fehler 4) – das Add-on liefert Filme für Safari jetzt als HLS (Bild unverändert, HEVC inklusive, Ton AAC), Untertitel funktionieren dabei ebenfalls.
 - Touch: Antippen eines Menüpunkts links verlässt jetzt die Einstellungen (vorher blieb man darin, nur „Zurück“ ging).

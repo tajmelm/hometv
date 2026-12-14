@@ -155,6 +155,32 @@ export function startApp(root: HTMLElement): void {
   const bridge = nativeBridge();
   const player: PlayerAdapter = bridge ? new HybridPlayer(bridge) : new Html5Player();
   if (player.onSubtitleNote) player.onSubtitleNote((msg) => toast(msg));
+  // Safari ignores user-scalable=no in the browser: block pinch zoom (gesture events) and
+  // the zoom on a quick second tap ourselves.
+  ['gesturestart', 'gesturechange', 'gestureend'].forEach((n) =>
+    document.addEventListener(n, (e) => e.preventDefault(), { passive: false } as AddEventListenerOptions),
+  );
+  document.addEventListener(
+    'touchmove',
+    (e) => {
+      if ((e as TouchEvent).touches && (e as TouchEvent).touches.length > 1) e.preventDefault();
+    },
+    { passive: false } as AddEventListenerOptions,
+  );
+  let lastTouchEnd = 0;
+  document.addEventListener(
+    'touchend',
+    (e) => {
+      const now = Date.now();
+      if (now - lastTouchEnd < 350) {
+        e.preventDefault();
+        // the tap still counts: let the click through
+        (e.target as HTMLElement).click();
+      }
+      lastTouchEnd = now;
+    },
+    { passive: false } as AddEventListenerOptions,
+  );
   if (player.onDebug)
     player.onDebug((msg) => {
       if (!paired() || !p.server || !p.deviceToken) return;
