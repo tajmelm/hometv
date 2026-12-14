@@ -499,7 +499,7 @@ export function startApp(root: HTMLElement): void {
     if (!c) return;
     const fav = isFav(c);
     const options = [{ label: '▶ Abspielen', act: () => playChannel(c) }];
-    if (fav && s.selectedGroup === FAV && s.visible.length > 1) options.push({ label: '⇅ Verschieben', act: startMoving });
+    if (fav && s.selectedGroup === FAV && s.visible.length > 1) options.push({ label: '▲▼ Verschieben', act: startMoving });
     options.push(
       fav
         ? { label: '☆ Aus Favoriten entfernen', act: () => toggleFavorite(c) }
@@ -2567,7 +2567,7 @@ export function startApp(root: HTMLElement): void {
             '<span class="row-btn" data-move="done">✓ Fertig</span></span>'
           : focused
             ? `<span class="row-btn" data-rowbtn="1">${
-                s.selectedGroup === FAV && isFav(c) ? '★ Favorit ⇅' : isFav(c) ? '★ Favorit' : '☆ Favorit'
+                s.selectedGroup === FAV && isFav(c) ? '★ Favorit ▲▼' : isFav(c) ? '★ Favorit' : '☆ Favorit'
               }</span>`
             : '';
         if (grid) {
@@ -3418,7 +3418,7 @@ export function startApp(root: HTMLElement): void {
           title: c.name,
           sub: 'Favorit',
           options: [
-            { label: '⇅ Verschieben', act: startMoving },
+            { label: '▲▼ Verschieben', act: startMoving },
             { label: '☆ Aus Favoriten entfernen', act: () => toggleFavorite(c) },
           ],
           index: 0,
