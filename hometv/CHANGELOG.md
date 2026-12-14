@@ -1,5 +1,8 @@
 # Änderungen
 
+## 1.16.6
+- Untertitel auf Hisense & Co.: Läuft der Film nur wegen der Untertitel über das Add-on, bleiben Bild und Ton unverändert und kommen als MKV – wie die Originaldatei, die der TV ja abspielen kann. Der Hisense verweigerte HEVC im umgewandelten MP4 (Fehler 4). Untertitel aus → zurück zum Originalstream.
+
 ## 1.16.5
 - Film-Umwandlung (Ton → AAC, Untertitel): HEVC-Filme bekommen im MP4 die Kennung „hvc1“ statt „hev1“. Hisense VIDAA und viele andere TVs verweigerten sonst den umgewandelten Stream („Stream kann hier nicht abgespielt werden“, Fehler 4). Das Protokoll nennt Bild- und Ton-Codec jedes Films.
 

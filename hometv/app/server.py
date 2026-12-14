@@ -54,7 +54,7 @@ import ssl
 from transcode import Transcoder, start_vod_stream, stop_vod_stream, subs_path
 from epg import EpgStore
 
-VERSION = "1.16.5"
+VERSION = "1.16.6"
 SYNC_KINDS = ("favorites", "watchlist", "progress")
 DAY_MS = 24 * 3600 * 1000
 TOMBSTONE_TTL_MS = 30 * DAY_MS  # "removed from favourites" markers
@@ -987,15 +987,17 @@ class TvHandler(BaseHandler):
         sub = query.get("sub", [""])[0]
         sid = sid if re.fullmatch(r"[\w-]{6,40}", sid or "") else ""
         sub = int(sub) if sub.isdigit() else None
-        log("Film-Umwandlung ab %d s%s%s" % (start, ", Untertitel-Spur %d" % sub if sid and sub is not None else "",
+        keep = query.get("keep", [""])[0] == "1" and sid and sub is not None
+        log("Film-Umwandlung%s ab %d s%s%s" % (" (nur Untertitel, MKV)" if keep else "", start, ", Untertitel-Spur %d" % sub if sid and sub is not None else "",
                                             ", Range " + self.headers["Range"] if self.headers.get("Range") else ""))
-        proc = start_vod_stream(stream, ua, start, sub if sid else None, sid, log)
+        proc = start_vod_stream(stream, ua, start, sub if sid else None, sid, log, keep)
         first = proc.stdout.read1(65536) if proc.stdout else b""
         if not first and sid and sub is not None:
             # e.g. picture subtitles (PGS/DVD) cannot become text: play without them
             stop_vod_stream(proc)
             SUBS_STATE[sid] = "error"
             log("Film-Umwandlung: Untertitel lassen sich nicht umwandeln – ohne weiter")
+            keep = False
             proc = start_vod_stream(stream, ua, start, log=log)
             first = proc.stdout.read1(65536) if proc.stdout else b""
         elif sid and sub is not None:
@@ -1007,7 +1009,7 @@ class TvHandler(BaseHandler):
         self.close_connection = True
         self.send_response(200)
         self._headers_common()
-        self.send_header("Content-Type", "video/mp4")
+        self.send_header("Content-Type", "video/x-matroska" if keep else "video/mp4")
         self.send_header("Connection", "close")
         self.end_headers()
         sent = 0

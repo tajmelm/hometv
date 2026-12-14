@@ -192,13 +192,16 @@ def probe_codecs(url, user_agent, log=None):
     return out
 
 
-def start_vod_stream(url, user_agent, start, sub=None, sid=None, log=None):
+def start_vod_stream(url, user_agent, start, sub=None, sid=None, log=None, keep=False):
     """ffmpeg for a film/episode from start (seconds): picture copied, sound AAC, fragmented
     MP4 on stdout. At most MAX_VOD_STREAMS at once – the oldest is stopped.
 
     sub/sid: also write subtitle stream number `sub` as WebVTT to subs_path(sid) – from the
     same connection to the provider (many allow only one at a time). Cue times count from
-    the start of this stream, like the picture."""
+    the start of this stream, like the picture.
+
+    keep: only for the subtitles – picture and sound stay as they are, sent as Matroska (the
+    TV played the original file, so it can decode both; some TVs refuse HEVC in a streamed MP4)."""
     cmd = [
         "ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error",
         "-user_agent", user_agent,
@@ -211,19 +214,22 @@ def start_vod_stream(url, user_agent, start, sub=None, sid=None, log=None):
         "-map", "0:v:0?", "-map", "0:a:0?",
         "-c:v", "copy",
     ]
-    if probe_codecs(url, user_agent, log).get("video") == "hevc":
+    if keep:
+        cmd += ["-c:a", "copy", "-avoid_negative_ts", "make_zero", "-f", "matroska", "pipe:1"]
+    elif probe_codecs(url, user_agent, log).get("video") == "hevc":
         # HEVC in MP4: most TV players (e.g. Hisense VIDAA) accept only the hvc1 tag
         # (ffmpeg writes hev1 by default) and otherwise refuse the stream (error 4).
         cmd += ["-tag:v", "hvc1"]
-    cmd += [
-        "-c:a", "aac", "-b:a", "192k", "-ac", "2",
-        # Fill gaps in the sound with silence (also before a late first audio packet): many
-        # TV players ignore timestamp gaps and would play the sound out of step with the picture.
-        "-af", "aresample=async=1:first_pts=0",
-        "-avoid_negative_ts", "make_zero",
-        "-f", "mp4", "-movflags", "frag_keyframe+empty_moov+default_base_moof",
-        "pipe:1",
-    ]
+    if not keep:
+        cmd += [
+            "-c:a", "aac", "-b:a", "192k", "-ac", "2",
+            # Fill gaps in the sound with silence (also before a late first audio packet): many
+            # TV players ignore timestamp gaps and would play the sound out of step with the picture.
+            "-af", "aresample=async=1:first_pts=0",
+            "-avoid_negative_ts", "make_zero",
+            "-f", "mp4", "-movflags", "frag_keyframe+empty_moov+default_base_moof",
+            "pipe:1",
+        ]
     if sub is not None and sid:
         os.makedirs(SUBS_ROOT, exist_ok=True)
         _clean_subs()

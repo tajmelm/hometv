@@ -101,6 +101,8 @@ export class Html5Player implements PlayerAdapter {
   /** subtitles extracted by the add-on (TVs that list the tracks of a film but never draw them) */
   private ext: { k: number; sid: string; cues: { s: number; e: number; t: string }[]; next: number; state: string; busy: boolean; polled: number } | null = null;
   private subCache: SubtitleTrack[] = [];
+  /** converted only for the subtitles: picture and sound stay untouched */
+  private subOnly = false;
   private transcoding = false;
   /** films/episodes: converted stream starts at offset seconds; full length known before */
   private vod = false;
@@ -190,7 +192,7 @@ export class Html5Player implements PlayerAdapter {
         this.ext.next = 0;
         this.ext.state = '';
         this.ext.polled = 0;
-        extra = '&sub=' + this.ext.k + '&sid=' + this.ext.sid;
+        extra = '&sub=' + this.ext.k + '&sid=' + this.ext.sid + (this.subOnly ? '&keep=1' : '');
       }
       url = this.transcoder(this.current, at, extra);
       this.dbg('Film über Add-on ab ' + at + ' s' + (extra ? ' mit Untertitel-Spur ' + (this.ext ? this.ext.k : '?') : ''));
@@ -317,11 +319,18 @@ export class Html5Player implements PlayerAdapter {
         // Films: the add-on reads the subtitle text out of the file while it streams the
         // film – many TVs list the tracks but never hand over their text.
         if (!this.ext || this.ext.k !== k) {
+          if (!this.transcoding) this.subOnly = true;
           this.ext = { k, sid: '', cues: [], next: 0, state: '', busy: false, polled: 0 };
           this.startTranscode();
         }
       } else {
         this.ext = null;
+        if (!id && this.subOnly && this.transcoding) {
+          // converted only for the subtitles: back to the original stream
+          this.subOnly = false;
+          this.toggleTranscode();
+          return;
+        }
         if (id && tt) {
           const t = tt[+id.slice(1)];
           if (t) t.mode = 'hidden';
@@ -460,6 +469,7 @@ export class Html5Player implements PlayerAdapter {
     this.stop();
     this.current = url;
     this.subCache = [];
+    this.subOnly = false;
     this.transcoding = false;
     this.offset = 0;
     this.knownDur = 0;
