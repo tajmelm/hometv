@@ -3606,6 +3606,7 @@ export function startApp(root: HTMLElement): void {
     // a tap on the menu while the settings are open: leave them first (with the remote,
     // Back does that – a tap would otherwise reach the settings row that has the focus)
     if (el.dataset.nav && s.screen === 'settings' && !s.modal) s.screen = 'main';
+    if (safariLike) sendLog('Tipp auf ' + Object.keys(el.dataset).join(',') + ' (' + ((e.target as HTMLElement).className || (e.target as HTMLElement).tagName) + ')');
     if (focusFrom(el, e.target as HTMLElement, false)) handle('ok');
     else render();
   });

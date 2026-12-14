@@ -54,7 +54,7 @@ import ssl
 from transcode import Transcoder, start_vod_stream, stop_vod_stream, subs_path, probe_cached, probe_codecs, keyframe_before
 from epg import EpgStore
 
-VERSION = "1.16.13"
+VERSION = "1.16.14"
 SYNC_KINDS = ("favorites", "watchlist", "progress")
 DAY_MS = 24 * 3600 * 1000
 TOMBSTONE_TTL_MS = 30 * DAY_MS  # "removed from favourites" markers
@@ -1312,9 +1312,17 @@ class TvHandler(BaseHandler):
             if full.endswith(".m3u8") and TRANSCODER.is_vod(m.group(1)):
                 # a film: start at the beginning of the list, not at its "live" end
                 body = body.replace(b"#EXTM3U\n", b"#EXTM3U\n#EXT-X-START:TIME-OFFSET=0,PRECISE=YES\n", 1)
-            if m.group(2) in ("init.mp4", "s00000.m4s") and len(SEEN_FIRST) < 200 and (m.group(1), m.group(2)) not in SEEN_FIRST:
-                SEEN_FIRST.add((m.group(1), m.group(2)))
-                log("Film-HLS %s: %s, %d Bytes, Range %s" % (m.group(1)[:6], m.group(2), len(body), self.headers.get("Range") or "-"))
+            name = m.group(2)
+            seg = name.endswith(".m4s") and name[1:-4].isdigit() and int(name[1:-4]) < 6
+            if TRANSCODER.is_vod(m.group(1)) and len(SEEN_FIRST) < 400 and (name in ("init.mp4", "index.m3u8") or seg):
+                key = (m.group(1), name, self.headers.get("Range") or "-")
+                n_lists = len([k for k in SEEN_FIRST if k[0] == m.group(1) and k[1] == "index.m3u8"])
+                if name == "index.m3u8" and n_lists < 4:
+                    key = key + (time.time(),)
+                if key not in SEEN_FIRST:
+                    SEEN_FIRST.add(key)
+                    log("Film-HLS %s: %s, %d Bytes, Range %s, %s" % (m.group(1), name, len(body), self.headers.get("Range") or "-",
+                                                                 (self.headers.get("User-Agent") or "")[:60]))
             # Apple players ask for byte ranges of segments (often bytes=0-1 first)
             rng = re.fullmatch(r"bytes=(\d*)-(\d*)", (self.headers.get("Range") or "").strip())
             size = len(body)

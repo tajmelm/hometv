@@ -216,6 +216,25 @@ export class Html5Player implements PlayerAdapter {
     this.directFirst = fn;
   }
 
+  /** Troubleshooting: the first player events of a converted film go to the add-on log. */
+  private traceEvents(): void {
+    const v = this.element;
+    const seen: Record<string, boolean> = {};
+    const names = ['loadedmetadata', 'loadeddata', 'canplay', 'playing', 'waiting', 'stalled', 'error', 'pause', 'emptied'];
+    const t0 = Date.now();
+    const on = (e: Event) => {
+      if (seen[e.type] || Date.now() - t0 > 60000) return;
+      seen[e.type] = true;
+      this.dbg(
+        'Video ' + e.type + ' nach ' + Math.round((Date.now() - t0) / 100) / 10 + ' s: ready ' + v.readyState + ', net ' + v.networkState +
+          ', Zeit ' + Math.round((v.currentTime || 0) * 10) / 10 + ', ' + v.videoWidth + 'x' + v.videoHeight +
+          (v.error ? ', Fehler ' + v.error.code + ' ' + (v.error.message || '') : ''),
+      );
+    };
+    names.forEach((n) => v.addEventListener(n, on));
+    window.setTimeout(() => names.forEach((n) => v.removeEventListener(n, on)), 61000);
+  }
+
   /** A film that neither plays nor fails (some players just keep loading): after 12 s use the add-on. */
   private watchStart(url: string): void {
     clearTimeout(this.startTimer);
@@ -280,8 +299,9 @@ export class Html5Player implements PlayerAdapter {
       // swapping the source of a running video left the sound slightly behind after seeking.
       v.removeAttribute('src');
       v.load();
+      this.traceEvents();
       v.src = url;
-      v.play().catch(() => {});
+      v.play().catch((e: unknown) => this.dbg('play() abgelehnt: ' + ((e as { name?: string })?.name || e)));
       return true;
     }
     // The converted stream is plain H.264/AAC HLS: hls.js plays it everywhere with MSE

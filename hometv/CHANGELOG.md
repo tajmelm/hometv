@@ -1,5 +1,8 @@
 # Änderungen
 
+## 1.16.14
+- Fehlersuche iPad: Player-Ereignisse der Film-Umwandlung, Segment-Anfragen und Tipps werden protokolliert.
+
 ## 1.16.13
 - iPad/iPhone: Segmente der Film-Umwandlung beantworten jetzt Byte-Bereichs-Anfragen (Apple-Player fragen so an und brachen sonst ab).
 - Fehlersuche: „Zurück“ auf iPad/iPhone und die ersten Film-Segmente werden protokolliert.
