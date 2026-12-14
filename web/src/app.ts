@@ -1688,6 +1688,7 @@ export function startApp(root: HTMLElement): void {
     s.playingId = ''; // live preview stops
     s.vod = { key, meta, episodes, login };
     s.fullscreen = true;
+    enterScreenFullscreen();
     if (player.setTranscoder) player.setTranscoder(vodTranscoder, true);
     if (player.setSubtitleSource) player.setSubtitleSource(subtitleSource, subtitleInfo);
     // Safari plays MP4/MOV/HLS itself; MKV, AVI … go straight to the add-on
@@ -1799,7 +1800,33 @@ export function startApp(root: HTMLElement): void {
     };
   }
 
+  // Touch tablets/browsers: the film covers the whole screen including the status bar
+  // (clock, battery). iPad and desktop browsers allow that for the page; iPhone does not.
+  function enterScreenFullscreen(): void {
+    if (!touchUI && !safariLike) return;
+    try {
+      const d = document as Document & { webkitFullscreenElement?: Element };
+      if (document.fullscreenElement || d.webkitFullscreenElement) return;
+      const el = document.documentElement as HTMLElement & { webkitRequestFullscreen?: () => void };
+      if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
+      else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+    } catch (e) {
+      /* not allowed here */
+    }
+  }
+
+  function leaveScreenFullscreen(): void {
+    try {
+      const d = document as Document & { webkitFullscreenElement?: Element; webkitExitFullscreen?: () => void };
+      if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+      else if (d.webkitFullscreenElement && d.webkitExitFullscreen) d.webkitExitFullscreen();
+    } catch (e) {
+      /* ignore */
+    }
+  }
+
   function stopVod(): void {
+    leaveScreenFullscreen();
     clearInterval(subTimer);
     autoplay.until = 0;
     saveVodProgress(true);

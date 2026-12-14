@@ -1,5 +1,8 @@
 # Änderungen
 
+## 1.17.6
+- iPad (und Browser am Computer/Tablet): Filme laufen im echten Vollbild – die Statusleiste mit Uhrzeit und Akku wird überdeckt. Beim Beenden geht es zurück in die normale Ansicht. (iPhone erlaubt das Webseiten nicht.)
+
 ## 1.17.5
 - iPad/iPhone im Film: Ein Tipp blendet die Steuerleiste ein (vorher blitzte sie nur kurz auf, iOS schickt bei jedem Tipp zusätzlich eine Mausbewegung). Der „Zurück“-Knopf kommt und geht zusammen mit der Leiste.
 
