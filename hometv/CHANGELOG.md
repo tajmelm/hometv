@@ -1,5 +1,9 @@
 # Änderungen
 
+## 1.16.15
+- Touch: „Zurück“ öffnete die Serie gleich wieder – der Tipp landete zusätzlich auf der Seite darunter (die Saison-Deko am Seitenrand zählte als Staffel-Knopf). Behoben, ebenso Tipps auf leere Flächen.
+- iPad/iPhone: Filme als HLS mit Master-Playlist samt Codec-Angabe (Safari wählt sonst den HEVC-Decoder nicht).
+
 ## 1.16.14
 - Fehlersuche iPad: Player-Ereignisse der Film-Umwandlung, Segment-Anfragen und Tipps werden protokolliert.
 

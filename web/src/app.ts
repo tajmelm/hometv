@@ -3567,9 +3567,11 @@ export function startApp(root: HTMLElement): void {
 
   // Mouse / touch – handy for testing in a desktop browser.
   root.addEventListener('click', (e) => {
-    const el = (e.target as HTMLElement).closest(
+    let el = (e.target as HTMLElement).closest(
       '[data-nav],[data-group],[data-channel],[data-setting],[data-connect],[data-vcat],[data-vitem],[data-dbtn],[data-season],[data-ep],[data-modal]',
     ) as HTMLElement | null;
+    // <html> carries data-season (seasonal decoration) too – that is no season chip
+    if (el === document.documentElement || el === document.body) el = null;
     const moveEl = (e.target as HTMLElement).closest('[data-move]') as HTMLElement | null;
     if (moveEl && s.moving) {
       const m = moveEl.dataset.move;
@@ -3701,7 +3703,8 @@ export function startApp(root: HTMLElement): void {
     } else focusFrom(el, target, true);
     render();
   });
-  backBtnEl.addEventListener('click', () => {
+  backBtnEl.addEventListener('click', (e) => {
+    e.stopPropagation(); // the tap must not also reach the screen below
     lastBackKeyAt = Date.now();
     handle('back');
   });

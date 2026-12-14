@@ -75,6 +75,8 @@ class Session:
             "-hls_flags", "delete_segments+independent_segments",
             "-hls_segment_type", "fmp4", "-hls_fmp4_init_filename", "init.mp4",
             "-hls_segment_filename", os.path.join(self.dir, "s%05d.m4s"),
+            # Safari picks the HEVC decoder only when a master playlist names the codecs
+            "-master_pl_name", "master.m3u8",
             os.path.join(self.dir, "index.m3u8"),
         ]
         if vod.get("subfile"):
@@ -93,7 +95,7 @@ class Session:
         return self.proc.poll() is None
 
     def wait_ready(self):
-        playlist = os.path.join(self.dir, "index.m3u8")
+        playlist = os.path.join(self.dir, "master.m3u8" if self.vod else "index.m3u8")
         end = time.time() + READY_TIMEOUT
         while time.time() < end:
             if os.path.isfile(playlist):
@@ -160,7 +162,7 @@ class Transcoder:
         """Path of a playlist or segment of a running session, or None."""
         seg = name.startswith("s") and (
             (name.endswith(".ts") and name[1:-3].isdigit()) or (name.endswith(".m4s") and name[1:-4].isdigit()))
-        if not (name in ("index.m3u8", "init.mp4") or seg):
+        if not (name in ("index.m3u8", "master.m3u8", "init.mp4") or seg):
             return None
         with self.lock:
             sess = self.sessions.get(sid)

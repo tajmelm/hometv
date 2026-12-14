@@ -54,7 +54,7 @@ import ssl
 from transcode import Transcoder, start_vod_stream, stop_vod_stream, subs_path, probe_cached, probe_codecs, keyframe_before
 from epg import EpgStore
 
-VERSION = "1.16.14"
+VERSION = "1.16.15"
 SYNC_KINDS = ("favorites", "watchlist", "progress")
 DAY_MS = 24 * 3600 * 1000
 TOMBSTONE_TTL_MS = 30 * DAY_MS  # "removed from favourites" markers
@@ -1003,7 +1003,7 @@ class TvHandler(BaseHandler):
         STORE.touch(device)
         self.send_response(302)
         self._headers_common()
-        self.send_header("Location", "/api/v1/tc/%s/index.m3u8" % sess.id)
+        self.send_header("Location", "/api/v1/tc/%s/master.m3u8" % sess.id)
         self.send_header("Content-Length", "0")
         self.end_headers()
 
@@ -1314,10 +1314,10 @@ class TvHandler(BaseHandler):
                 body = body.replace(b"#EXTM3U\n", b"#EXTM3U\n#EXT-X-START:TIME-OFFSET=0,PRECISE=YES\n", 1)
             name = m.group(2)
             seg = name.endswith(".m4s") and name[1:-4].isdigit() and int(name[1:-4]) < 6
-            if TRANSCODER.is_vod(m.group(1)) and len(SEEN_FIRST) < 400 and (name in ("init.mp4", "index.m3u8") or seg):
+            if TRANSCODER.is_vod(m.group(1)) and len(SEEN_FIRST) < 400 and (name in ("init.mp4", "index.m3u8", "master.m3u8") or seg):
                 key = (m.group(1), name, self.headers.get("Range") or "-")
                 n_lists = len([k for k in SEEN_FIRST if k[0] == m.group(1) and k[1] == "index.m3u8"])
-                if name == "index.m3u8" and n_lists < 4:
+                if name.endswith(".m3u8") and n_lists < 4:
                     key = key + (time.time(),)
                 if key not in SEEN_FIRST:
                     SEEN_FIRST.add(key)
