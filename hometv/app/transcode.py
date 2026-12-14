@@ -159,6 +159,39 @@ def _clean_subs():
         pass
 
 
+_probe_cache = {}
+
+
+def probe_codecs(url, user_agent, log=None):
+    """Video and sound codec of a film (ffprobe reads only the start). Cached per address."""
+    if url in _probe_cache:
+        return _probe_cache[url]
+    out = {"video": "", "audio": ""}
+    try:
+        r = subprocess.run(
+            ["ffprobe", "-v", "error", "-user_agent", user_agent, "-show_entries", "stream=codec_type,codec_name,profile,pix_fmt",
+             "-of", "json", url],
+            capture_output=True, timeout=20,
+        )
+        import json
+        for st in json.loads(r.stdout.decode("utf-8", "replace") or "{}").get("streams", []):
+            kind = st.get("codec_type")
+            if kind in ("video", "audio") and not out[kind]:
+                out[kind] = st.get("codec_name", "")
+                if kind == "video":
+                    out["pix_fmt"] = st.get("pix_fmt", "")
+                    out["profile"] = st.get("profile", "")
+    except (OSError, subprocess.SubprocessError, ValueError):
+        pass
+    if log:
+        log("Film: Bild %s %s %s, Ton %s" % (out["video"] or "?", out.get("profile", ""), out.get("pix_fmt", ""), out["audio"] or "?"))
+    if out["video"]:
+        if len(_probe_cache) > 50:
+            _probe_cache.clear()
+        _probe_cache[url] = out
+    return out
+
+
 def start_vod_stream(url, user_agent, start, sub=None, sid=None, log=None):
     """ffmpeg for a film/episode from start (seconds): picture copied, sound AAC, fragmented
     MP4 on stdout. At most MAX_VOD_STREAMS at once – the oldest is stopped.
@@ -177,6 +210,12 @@ def start_vod_stream(url, user_agent, start, sub=None, sid=None, log=None):
         "-i", url,
         "-map", "0:v:0?", "-map", "0:a:0?",
         "-c:v", "copy",
+    ]
+    if probe_codecs(url, user_agent, log).get("video") == "hevc":
+        # HEVC in MP4: most TV players (e.g. Hisense VIDAA) accept only the hvc1 tag
+        # (ffmpeg writes hev1 by default) and otherwise refuse the stream (error 4).
+        cmd += ["-tag:v", "hvc1"]
+    cmd += [
         "-c:a", "aac", "-b:a", "192k", "-ac", "2",
         # Fill gaps in the sound with silence (also before a late first audio packet): many
         # TV players ignore timestamp gaps and would play the sound out of step with the picture.
