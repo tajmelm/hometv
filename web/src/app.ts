@@ -176,6 +176,12 @@ export function startApp(root: HTMLElement): void {
   document.addEventListener(
     'touchstart',
     (e) => {
+      lastTouchAt = Date.now();
+      if (!pointerMode) {
+        // touch screens: show the Back button like with a mouse
+        pointerMode = true;
+        document.documentElement.classList.add('pointer');
+      }
       if (e.touches.length) touchFrom = { x: e.touches[0].clientX, y: e.touches[0].clientY };
     },
     { passive: true },
@@ -2426,7 +2432,9 @@ export function startApp(root: HTMLElement): void {
     // In the TV browser the remote may only move a mouse pointer – then a visible back button helps.
     const canGoBack =
       !!s.modal || s.fullscreen || !!s.detail || s.screen === 'settings' || (s.screen === 'main' && s.section !== 'live');
-    backBtnEl.className = 'backbtn' + (pointerMode && canGoBack && s.screen !== 'connect' ? ' show' : '');
+    // in the film player the button comes and goes with the control bar
+    const filmUiHidden = !!(s.fullscreen && s.vod && !(s.overlay || player.isPaused() || s.ctrl.bar || seek.active));
+    backBtnEl.className = 'backbtn' + (pointerMode && canGoBack && s.screen !== 'connect' && !filmUiHidden ? ' show' : '');
     appEl.className =
       'app' +
       (s.screen === 'settings' ? ' is-settings' : '') +
@@ -3847,8 +3855,12 @@ export function startApp(root: HTMLElement): void {
 
   // ---- pointer mode (TV browser): hover moves the focus, a back button appears
   let pointerMode = false;
+  let lastTouchAt = 0;
   let lastHover: Element | null = null;
   root.addEventListener('mousemove', (e) => {
+    // iOS sends a mouse move with every tap: that is no mouse (it would open the film controls
+    // right before the tap itself closes them again)
+    if (Date.now() - lastTouchAt < 1000) return;
     if (!pointerMode) {
       pointerMode = true;
       document.documentElement.classList.add('pointer');

@@ -1,5 +1,8 @@
 # Änderungen
 
+## 1.17.5
+- iPad/iPhone im Film: Ein Tipp blendet die Steuerleiste ein (vorher blitzte sie nur kurz auf, iOS schickt bei jedem Tipp zusätzlich eine Mausbewegung). Der „Zurück“-Knopf kommt und geht zusammen mit der Leiste.
+
 ## 1.17.4
 - Sortier-Knopf: Symbol als Grafik statt Schriftzeichen (Hisense zeigte ein Viereck).
 
