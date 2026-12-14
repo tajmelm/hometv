@@ -1,5 +1,9 @@
 # Änderungen
 
+## 1.16.12
+- iPad/iPhone: Filme über das Add-on starten sofort (die ersten 20 s werden auf einmal vorbereitet, danach im Abspieltempo) und beginnen am Anfang der Liste statt am „Live-Ende“; doppelte Anfragen von Safari teilen sich dieselbe Umwandlung.
+- iPhone: „Zurück“-Knopf sitzt unter der Statusleiste/Dynamic Island – dort fing iOS die Berührung ab.
+
 ## 1.16.11
 - iPad/iPhone: Filme und Folgen, die Safari nicht selbst abspielen kann (MKV, AVI …), laufen gleich über das Add-on, statt endlos zu laden. Allgemein: Startet ein Film nach 12 s nicht und meldet auch keinen Fehler, übernimmt das Add-on.
 

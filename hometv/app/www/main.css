@@ -1461,8 +1461,9 @@ img.brand-mark {
   display: none;
   position: fixed;
   z-index: 60;
-  top: 1.2rem;
-  right: 1.5rem;
+  /* below the status bar / Dynamic Island: iOS keeps taps up there for itself */
+  top: calc(1.2rem + env(safe-area-inset-top, 0px));
+  right: calc(1.5rem + env(safe-area-inset-right, 0px));
   padding: 0.8rem 1.6rem;
   border-radius: 1.6rem;
   background: rgba(18, 20, 28, 0.88);

@@ -29,6 +29,7 @@ class Session:
         self.id = sid
         self.url = url
         self.vod = vod
+        self.created = time.time()
         self.idle = 900 if vod else IDLE_SECONDS
         self.dir = os.path.join(ROOT, sid)
         self.last_access = time.time()
@@ -59,7 +60,8 @@ class Session:
             "ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error",
             "-user_agent", user_agent,
             "-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "5",
-            "-re",
+            # at playing speed, but the first 20 s at once: the player can start right away
+            "-readrate", "1", "-readrate_initial_burst", "20",
         ]
         if vod["start"] > 0:
             cmd += ["-ss", "%.1f" % vod["start"]]
@@ -128,7 +130,10 @@ class Transcoder:
         """Returns a ready session for this stream (reused if it already runs) or None."""
         with self.lock:
             for s in self.sessions.values():
-                if not vod and not s.vod and s.url == url and s.alive():
+                # Safari may ask twice for the same film start: give it the same session
+                same_vod = vod and s.vod and s.url == url and s.alive() and time.time() - s.created < 120 and all(
+                    s.vod.get(k) == vod.get(k) for k in ("start", "sub", "subfile"))
+                if same_vod or (not vod and not s.vod and s.url == url and s.alive()):
                     s.last_access = time.time()
                     return s
             while len(self.sessions) >= MAX_SESSIONS:
@@ -145,6 +150,11 @@ class Transcoder:
         sess.stop()
         self.log("Ton-Umwandlung: Stream ließ sich nicht öffnen")
         return None
+
+    def is_vod(self, sid):
+        with self.lock:
+            sess = self.sessions.get(sid)
+            return bool(sess and sess.vod)
 
     def file(self, sid, name):
         """Path of a playlist or segment of a running session, or None."""

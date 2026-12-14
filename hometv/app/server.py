@@ -54,7 +54,7 @@ import ssl
 from transcode import Transcoder, start_vod_stream, stop_vod_stream, subs_path, probe_cached, probe_codecs, keyframe_before
 from epg import EpgStore
 
-VERSION = "1.16.11"
+VERSION = "1.16.12"
 SYNC_KINDS = ("favorites", "watchlist", "progress")
 DAY_MS = 24 * 3600 * 1000
 TOMBSTONE_TTL_MS = 30 * DAY_MS  # "removed from favourites" markers
@@ -1308,6 +1308,9 @@ class TvHandler(BaseHandler):
                     body = fh.read()
             except OSError:
                 return self.send_error_json(404, "Segment nicht mehr vorhanden")
+            if full.endswith(".m3u8") and TRANSCODER.is_vod(m.group(1)):
+                # a film: start at the beginning of the list, not at its "live" end
+                body = body.replace(b"#EXTM3U\n", b"#EXTM3U\n#EXT-X-START:TIME-OFFSET=0,PRECISE=YES\n", 1)
             self.send_response(200)
             self._headers_common()
             self.send_header("Content-Type", ctype)
