@@ -1492,7 +1492,7 @@ img.brand-mark {
   height: 0.7rem;
   cursor: pointer;
 }
-.pointer .overlay {
+.pointer .overlay.show {
   pointer-events: auto;
 }
 

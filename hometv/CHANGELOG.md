@@ -1,5 +1,8 @@
 # Änderungen
 
+## 1.16.17
+- Touch/Maus im Vollbild: Die ausgeblendete Steuerleiste fing Tipps ab – ein Tipp aufs Bild drückte unsichtbar „Pause“. Jetzt blendet der erste Tipp nur die Leiste ein.
+
 ## 1.16.16
 - iPad/iPhone: Die Zeitleiste lässt sich mit dem Finger ziehen (Sprung beim Loslassen) und hat eine größere Trefferfläche; die Filmlänge kommt vom Add-on, auch wenn der Stream sie nicht nennt.
 - Spulen über das Add-on beendet die vorherige Umwandlung desselben Films sofort (nur eine Verbindung zum Anbieter).

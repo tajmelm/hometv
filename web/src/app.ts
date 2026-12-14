@@ -3579,7 +3579,8 @@ export function startApp(root: HTMLElement): void {
       return;
     }
     const ctrlEl = (e.target as HTMLElement).closest('[data-ctrl]') as HTMLElement | null;
-    if (ctrlEl && s.vod) {
+    // the hidden control bar must not catch taps: the first tap only brings it up
+    if (ctrlEl && s.vod && overlayEl.className.indexOf(' show') >= 0) {
       s.ctrl.bar = true;
       s.ctrl.index = +(ctrlEl.dataset.ctrl as string);
       controlAction(s.ctrl.index);
