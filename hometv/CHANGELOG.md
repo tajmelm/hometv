@@ -1,5 +1,8 @@
 # Änderungen
 
+## 1.17.7
+- Fehlersuche: Vollbild auf iPad wird protokolliert.
+
 ## 1.17.6
 - iPad (und Browser am Computer/Tablet): Filme laufen im echten Vollbild – die Statusleiste mit Uhrzeit und Akku wird überdeckt. Beim Beenden geht es zurück in die normale Ansicht. (iPhone erlaubt das Webseiten nicht.)
 

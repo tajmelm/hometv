@@ -1808,8 +1808,15 @@ export function startApp(root: HTMLElement): void {
       const d = document as Document & { webkitFullscreenElement?: Element };
       if (document.fullscreenElement || d.webkitFullscreenElement) return;
       const el = document.documentElement as HTMLElement & { webkitRequestFullscreen?: () => void };
-      if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
+      const dd = document as Document & { webkitFullscreenEnabled?: boolean };
+      if (safariLike)
+        sendLog(
+          'Vollbild: fullscreenEnabled ' + String(document.fullscreenEnabled) + ', webkit ' + String(dd.webkitFullscreenEnabled) +
+            ', standalone ' + String((navigator as Navigator & { standalone?: boolean }).standalone) + ', ' + navigator.userAgent.slice(0, 120),
+        );
+      if (el.requestFullscreen) el.requestFullscreen().catch((e: Error) => safariLike && sendLog('Vollbild abgelehnt: ' + e.message));
       else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+      else if (safariLike) sendLog('Vollbild: keine Funktion vorhanden');
     } catch (e) {
       /* not allowed here */
     }
