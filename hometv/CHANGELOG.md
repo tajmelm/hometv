@@ -1,5 +1,8 @@
 # Änderungen
 
+## 1.17.11
+- iPad/iPhone: Beim Fortsetzen eines Films über das Add-on sprang der Player zusätzlich noch einmal um die Startposition weiter (falsche Zeitanzeige/Position). Behoben.
+
 ## 1.17.10
 - Folge aus „Weiterschauen“ (oder Favoriten/Merkliste) gestartet: „Zurück“ führt zuerst zur Serie, ein zweites „Zurück“ zur Liste.
 

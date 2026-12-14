@@ -595,6 +595,8 @@ export class Html5Player implements PlayerAdapter {
     if (startAt && startAt > 0) {
       const seek = () => {
         v.removeEventListener('loadedmetadata', seek);
+        // the converted stream already starts at this position (its time counts from there)
+        if (this.transcoding) return;
         try {
           v.currentTime = startAt;
         } catch (e) {
