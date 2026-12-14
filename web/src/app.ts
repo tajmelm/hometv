@@ -155,6 +155,19 @@ export function startApp(root: HTMLElement): void {
   const bridge = nativeBridge();
   const player: PlayerAdapter = bridge ? new HybridPlayer(bridge) : new Html5Player();
   if (player.onSubtitleNote) player.onSubtitleNote((msg) => toast(msg));
+  if (player.onDebug)
+    player.onDebug((msg) => {
+      if (!paired() || !p.server || !p.deviceToken) return;
+      try {
+        fetch(p.server.replace(/\/+$/, '') + '/api/v1/log', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + p.deviceToken },
+          body: JSON.stringify({ msg }),
+        }).catch(() => {});
+      } catch (e) {
+        /* old browser */
+      }
+    });
 
   const s = {
     screen: 'main' as 'main' | 'settings' | 'connect',

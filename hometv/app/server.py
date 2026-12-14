@@ -15,6 +15,7 @@ Two HTTP servers in one process, standard library only:
     GET  /api/v1/tc/start?t=…&u=…      live stream with sound converted to AAC (ffmpeg, HLS)
     GET  /api/v1/tc/vod?t=…&u=…&ss=…   film/episode from a position on: picture untouched, sound
                                        AAC, streamed as fragmented MP4 for the TV's own player
+    POST /api/v1/log                   player events of a TV for the add-on log
     GET  /api/v1/subs/<sid>?t=…&from=…  subtitles of a film stream (tc/vod with &sub=&sid=)
     GET  /api/v1/tc/<session>/<file>   playlist and segments of that conversion
     GET  /…                            optional: serves the web app from ./www
@@ -53,7 +54,7 @@ import ssl
 from transcode import Transcoder, start_vod_stream, stop_vod_stream, subs_path
 from epg import EpgStore
 
-VERSION = "1.16.3"
+VERSION = "1.16.4"
 SYNC_KINDS = ("favorites", "watchlist", "progress")
 DAY_MS = 24 * 3600 * 1000
 TOMBSTONE_TTL_MS = 30 * DAY_MS  # "removed from favourites" markers
@@ -1107,6 +1108,17 @@ class TvHandler(BaseHandler):
         if path == "/api/v1/hello" and method == "GET":
             return self.send_json(200, {"app": "hometv-sync", "version": VERSION, "name": server_name(),
                                         "apk": ANDROID.apk_version() if ANDROID else ""})
+
+        if path == "/api/v1/log" and method == "POST":
+            # player events of a TV, for troubleshooting in the add-on log
+            device = self._device()
+            if not device:
+                return self.send_error_json(401, "Gerät nicht gekoppelt")
+            body = self.read_json(8192) or {}
+            msg = str(body.get("msg", ""))[:300] if isinstance(body, dict) else ""
+            if msg:
+                log("TV %s: %s" % (device.get("name") or self.client_address[0], msg))
+            return self.send_json(200, {"ok": True})
 
         if path == "/api/v1/android/update" and method == "POST":
             # The Android/Fire TV app asks for its own update: install over ADB to the address

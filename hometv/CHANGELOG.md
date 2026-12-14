@@ -1,5 +1,8 @@
 # Änderungen
 
+## 1.16.4
+- Fehlersuche: Der Player am TV meldet Videofehler, Ton-Umwandlung und Untertitel-Wechsel ins Add-on-Protokoll.
+
 ## 1.16.3
 - Fehlersuche Untertitel/Film-Umwandlung: Das Add-on-Protokoll zeigt Start, Ende und Fehler jeder Film-Umwandlung; die Fehlermeldung am TV nennt den Fehlercode.
 

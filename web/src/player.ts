@@ -31,6 +31,8 @@ export interface PlayerAdapter {
   /** Address of the subtitle text the add-on extracts for a film stream (sid, bytes already fetched). */
   setSubtitleSource?(fn: ((sid: string, from: number) => string | null) | null): void;
   onSubtitleNote?(cb: (msg: string) => void): void;
+  /** player events for the add-on log (troubleshooting) */
+  onDebug?(cb: (msg: string) => void): void;
   /** Switch the current stream to / back from the converted sound. Returns the new state. */
   toggleTranscode?(): boolean;
   /** Subtitles the current stream offers (embedded in the file or listed in the HLS playlist). */
@@ -95,6 +97,7 @@ export class Html5Player implements PlayerAdapter {
   private transcoder: ((url: string, start?: number, extra?: string) => string | null) | null = null;
   private subSource: ((sid: string, from: number) => string | null) | null = null;
   private subNote: (msg: string) => void = () => {};
+  private dbg: (msg: string) => void = () => {};
   /** subtitles extracted by the add-on (TVs that list the tracks of a film but never draw them) */
   private ext: { k: number; sid: string; cues: { s: number; e: number; t: string }[]; next: number; state: string; busy: boolean; polled: number } | null = null;
   private subCache: SubtitleTrack[] = [];
@@ -121,8 +124,10 @@ export class Html5Player implements PlayerAdapter {
       if (!this.current) return;
       // The device cannot play this stream at all (e.g. raw MPEG-TS in an Android WebView):
       // let the add-on repackage it once before giving up.
+      if (!this.transcoding) this.dbg('Videofehler ' + (v.error ? v.error.code : 0) + ' direkt – versuche Add-on');
       if (!this.transcoding && this.startTranscode()) return;
       const code = v.error ? v.error.code : 0;
+      this.dbg('Videofehler ' + code + ' ' + ((v.error && v.error.message) || '') + (this.transcoding ? ' (über Add-on)' : ' (direkt)') + ' bei ' + Math.round(v.currentTime || 0) + ' s');
       this.errorCb('Stream kann hier nicht abgespielt werden' + (code ? ' (Fehler ' + code + (this.transcoding ? ', Add-on' : '') + ')' : ''));
     });
     v.addEventListener('ended', () => this.endedCb());
@@ -148,6 +153,10 @@ export class Html5Player implements PlayerAdapter {
 
   onSubtitleNote(cb: (msg: string) => void): void {
     this.subNote = cb;
+  }
+
+  onDebug(cb: (msg: string) => void): void {
+    this.dbg = cb;
   }
 
   toggleTranscode(): boolean {
@@ -184,6 +193,7 @@ export class Html5Player implements PlayerAdapter {
         extra = '&sub=' + this.ext.k + '&sid=' + this.ext.sid;
       }
       url = this.transcoder(this.current, at, extra);
+      this.dbg('Film über Add-on ab ' + at + ' s' + (extra ? ' mit Untertitel-Spur ' + (this.ext ? this.ext.k : '?') : ''));
       if (url) this.offset = at;
     } else {
       url = this.transcoder(this.current);
@@ -241,7 +251,10 @@ export class Html5Player implements PlayerAdapter {
         const c = v as unknown as DecodeCounters;
         if (this.current !== url || this.transcoding || v.paused) return;
         if (typeof c.webkitAudioDecodedByteCount !== 'number') return; // TV does not tell
-        if (c.webkitAudioDecodedByteCount === 0 && (c.webkitVideoDecodedByteCount || 0) > 0) this.startTranscode();
+        if (c.webkitAudioDecodedByteCount === 0 && (c.webkitVideoDecodedByteCount || 0) > 0) {
+          this.dbg('kein Ton dekodiert – Ton-Umwandlung über Add-on');
+          this.startTranscode();
+        }
       }, 4000);
     };
     v.addEventListener('playing', check);
@@ -287,6 +300,7 @@ export class Html5Player implements PlayerAdapter {
    */
   setSubtitle(id: string): void {
     this.subId = id;
+    this.dbg('Untertitel ' + (id || 'aus') + ' (' + this.subtitleTracks().length + ' Spuren, ' + (this.transcoding ? 'über Add-on' : 'direkt') + ')');
     const hls = this.hls;
     if (hls && hls.subtitleTracks && hls.subtitleTracks.length) {
       hls.subtitleDisplay = false;
@@ -645,6 +659,10 @@ export class HybridPlayer implements PlayerAdapter {
 
   onSubtitleNote(cb: (msg: string) => void): void {
     this.html.onSubtitleNote(cb);
+  }
+
+  onDebug(cb: (msg: string) => void): void {
+    this.html.onDebug(cb);
   }
 
 
