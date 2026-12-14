@@ -54,7 +54,7 @@ import ssl
 from transcode import Transcoder, start_vod_stream, stop_vod_stream, subs_path, probe_cached, probe_codecs, keyframe_before
 from epg import EpgStore
 
-VERSION = "1.16.12"
+VERSION = "1.16.13"
 SYNC_KINDS = ("favorites", "watchlist", "progress")
 DAY_MS = 24 * 3600 * 1000
 TOMBSTONE_TTL_MS = 30 * DAY_MS  # "removed from favourites" markers
@@ -109,6 +109,7 @@ def server_name():
 
 # subtitle extraction per film stream: sid -> running / done / error
 SUBS_STATE = {}
+SEEN_FIRST = set()  # first segment requests of film streams (troubleshooting)
 
 class Store:
     """Playlists, devices and the shared sync state, kept in one JSON file in /data."""
@@ -1311,12 +1312,47 @@ class TvHandler(BaseHandler):
             if full.endswith(".m3u8") and TRANSCODER.is_vod(m.group(1)):
                 # a film: start at the beginning of the list, not at its "live" end
                 body = body.replace(b"#EXTM3U\n", b"#EXTM3U\n#EXT-X-START:TIME-OFFSET=0,PRECISE=YES\n", 1)
+            if m.group(2) in ("init.mp4", "s00000.m4s") and len(SEEN_FIRST) < 200 and (m.group(1), m.group(2)) not in SEEN_FIRST:
+                SEEN_FIRST.add((m.group(1), m.group(2)))
+                log("Film-HLS %s: %s, %d Bytes, Range %s" % (m.group(1)[:6], m.group(2), len(body), self.headers.get("Range") or "-"))
+            # Apple players ask for byte ranges of segments (often bytes=0-1 first)
+            rng = re.fullmatch(r"bytes=(\d*)-(\d*)", (self.headers.get("Range") or "").strip())
+            size = len(body)
+            if rng and size and not full.endswith(".m3u8") and (rng.group(1) or rng.group(2)):
+                if rng.group(1):
+                    a = int(rng.group(1))
+                    b = min(int(rng.group(2)), size - 1) if rng.group(2) else size - 1
+                else:
+                    a, b = max(0, size - int(rng.group(2))), size - 1
+                if a > b or a >= size:
+                    self.send_response(416)
+                    self._headers_common()
+                    self.send_header("Content-Range", "bytes */%d" % size)
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+                    return
+                self.send_response(206)
+                self._headers_common()
+                self.send_header("Content-Type", ctype)
+                self.send_header("Accept-Ranges", "bytes")
+                self.send_header("Content-Range", "bytes %d-%d/%d" % (a, b, size))
+                self.send_header("Content-Length", str(b - a + 1))
+                self.end_headers()
+                try:
+                    self.wfile.write(body[a:b + 1])
+                except OSError:
+                    pass
+                return
             self.send_response(200)
             self._headers_common()
             self.send_header("Content-Type", ctype)
-            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Accept-Ranges", "bytes")
+            self.send_header("Content-Length", str(size))
             self.end_headers()
-            self.wfile.write(body)
+            try:
+                self.wfile.write(body)
+            except OSError:
+                pass  # the player gave up on this request (seek, cancel)
             return
 
         if path.startswith("/api/"):

@@ -181,8 +181,8 @@ export function startApp(root: HTMLElement): void {
     },
     { passive: false } as AddEventListenerOptions,
   );
-  if (player.onDebug)
-    player.onDebug((msg) => {
+  function sendLog(msg: string): void {
+    {
       if (!paired() || !p.server || !p.deviceToken) return;
       try {
         fetch(p.server.replace(/\/+$/, '') + '/api/v1/log', {
@@ -193,7 +193,9 @@ export function startApp(root: HTMLElement): void {
       } catch (e) {
         /* old browser */
       }
-    });
+    }
+  }
+  if (player.onDebug) player.onDebug(sendLog);
 
   const s = {
     screen: 'main' as 'main' | 'settings' | 'connect',
@@ -2933,6 +2935,14 @@ export function startApp(root: HTMLElement): void {
   });
 
   function handle(a: Action): void {
+    // troubleshooting touch devices: where does "Zurück" go?
+    if (a === 'back' && safariLike)
+      sendLog(
+        'Zurück: ' +
+          [s.modal ? 'Dialog' : '', s.screen, s.fullscreen ? 'Vollbild' : '', s.vod ? 'Film' : '', s.detail ? 'Detail' : '', 'Zone ' + s.zone, s.section, autoplay.until ? 'Autoplay' : '']
+            .filter(Boolean)
+            .join(', '),
+      );
     if (s.modal) handleModal(a);
     else if (s.screen === 'connect') handleConnect(a);
     else if (s.fullscreen) {

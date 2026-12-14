@@ -1,5 +1,9 @@
 # Änderungen
 
+## 1.16.13
+- iPad/iPhone: Segmente der Film-Umwandlung beantworten jetzt Byte-Bereichs-Anfragen (Apple-Player fragen so an und brachen sonst ab).
+- Fehlersuche: „Zurück“ auf iPad/iPhone und die ersten Film-Segmente werden protokolliert.
+
 ## 1.16.12
 - iPad/iPhone: Filme über das Add-on starten sofort (die ersten 20 s werden auf einmal vorbereitet, danach im Abspieltempo) und beginnen am Anfang der Liste statt am „Live-Ende“; doppelte Anfragen von Safari teilen sich dieselbe Umwandlung.
 - iPhone: „Zurück“-Knopf sitzt unter der Statusleiste/Dynamic Island – dort fing iOS die Berührung ab.
