@@ -1,5 +1,8 @@
 # Änderungen
 
+## 1.16.10
+- iPhone im Querformat: Menü und Inhalt halten Abstand zur Dynamic Island / Notch und den runden Ecken (Suche usw. war verdeckt).
+
 ## 1.16.9
 - iPad/iPhone: Zoomen mit zwei Fingern und per Doppeltipp ist abgeschaltet.
 

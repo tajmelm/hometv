@@ -108,6 +108,11 @@ body {
   height: 100vh;
   padding: 1.5rem;
   padding-left: 7.25rem; /* room for the collapsed menu */
+  /* iPhone/iPad: keep clear of the notch / Dynamic Island and the rounded corners */
+  padding-top: calc(1.5rem + env(safe-area-inset-top, 0px));
+  padding-right: calc(1.5rem + env(safe-area-inset-right, 0px));
+  padding-bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px));
+  padding-left: calc(7.25rem + env(safe-area-inset-left, 0px));
 }
 .app > * + * {
   margin-left: 1rem;
@@ -120,6 +125,9 @@ body {
   top: 1.5rem;
   bottom: 1.5rem;
   left: 1.5rem;
+  top: calc(1.5rem + env(safe-area-inset-top, 0px));
+  bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px));
+  left: calc(1.5rem + env(safe-area-inset-left, 0px));
   width: 4.75rem;
   display: flex;
   flex-direction: column;
