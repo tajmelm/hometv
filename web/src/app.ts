@@ -2472,7 +2472,12 @@ export function startApp(root: HTMLElement): void {
     const canGoBack =
       !!s.modal || s.fullscreen || !!s.detail || s.screen === 'settings' || (s.screen === 'main' && s.section !== 'live');
     // in the film player the button comes and goes with the control bar
-    const filmUiHidden = !!(s.fullscreen && s.vod && !(s.overlay || player.isPaused() || s.ctrl.bar || seek.active));
+    // (live TV: with its info bar)
+    const filmUiHidden = !!(
+      s.fullscreen &&
+      !s.modal &&
+      (s.vod ? !(s.overlay || player.isPaused() || s.ctrl.bar || seek.active) : !s.overlay)
+    );
     backBtnEl.className = 'backbtn' + (pointerMode && canGoBack && s.screen !== 'connect' && !filmUiHidden ? ' show' : '');
     appEl.className =
       'app' +

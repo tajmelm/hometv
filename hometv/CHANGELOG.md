@@ -1,5 +1,8 @@
 # Änderungen
 
+## 1.17.9
+- Live-TV im Vollbild: Der „Zurück“-Knopf kommt und geht mit der Infoleiste.
+
 ## 1.17.8
 - Echtes Vollbild (Statusleiste verdeckt, wo erlaubt) jetzt für alles im Vollbild: Filme, Serien und Live-TV.
 
