@@ -1,5 +1,8 @@
 # Änderungen
 
+## 1.16.18
+- Filme/Serien-Raster: Unter den vollen Reihen ist die nächste Reihe angeschnitten zu sehen (es geht weiter); auf iPad/iPhone lässt sich das Raster mit dem Finger nach oben/unten wischen (z. B. Favoriten, Merkliste).
+
 ## 1.16.17
 - Touch/Maus im Vollbild: Die ausgeblendete Steuerleiste fing Tipps ab – ein Tipp aufs Bild drückte unsichtbar „Pause“. Jetzt blendet der erste Tipp nur die Leiste ein.
 

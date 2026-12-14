@@ -2705,8 +2705,9 @@ export function startApp(root: HTMLElement): void {
     s.v.rowOffset = windowStart(row, s.v.rowOffset, rows, Math.ceil(n / cols));
     const start = s.v.rowOffset * cols;
     vgridEl.style.gridTemplateColumns = 'repeat(' + cols + ', minmax(0, 1fr))';
+    // one more row than fits: its posters show cut off at the bottom – there is more below
     vgridEl.innerHTML = s.v.items
-      .slice(start, start + rows * cols)
+      .slice(start, start + (rows + 1) * cols)
       .map((it, i) => {
         const idx = start + i;
         const focused = s.zone !== 'nav' && !s.detail && s.v.zone === 'grid' && idx === s.v.itemIndex;
@@ -3737,6 +3738,60 @@ export function startApp(root: HTMLElement): void {
       showVodOverlay();
       render();
     }
+  });
+
+  // swipe the film/series grid up and down with a finger (row by row, like ▲▼ on the remote)
+  let gridSwipe: { y: number; moved: boolean } | null = null;
+  vgridEl.addEventListener(
+    'touchstart',
+    (e) => {
+      if (e.touches.length === 1) gridSwipe = { y: e.touches[0].clientY, moved: false };
+    },
+    { passive: true },
+  );
+  vgridEl.addEventListener(
+    'touchmove',
+    (e) => {
+      if (!gridSwipe || !e.touches.length || !s.v.items.length) return;
+      e.preventDefault();
+      const card = vgridEl.querySelector('.card') as HTMLElement | null;
+      const step = card ? card.getBoundingClientRect().height + remFs() : 200;
+      const dy = e.touches[0].clientY - gridSwipe.y;
+      if (Math.abs(dy) < step * 0.5) return;
+      const { cols, rows } = gridGeometry();
+      const n = s.v.items.length;
+      const rowsTotal = Math.ceil(n / cols);
+      const dir = dy < 0 ? 1 : -1; // finger up = further down the list
+      const next = clamp(s.v.rowOffset + dir, 0, Math.max(0, rowsTotal - rows));
+      gridSwipe.y = e.touches[0].clientY;
+      gridSwipe.moved = true;
+      if (next === s.v.rowOffset) return;
+      s.v.rowOffset = next;
+      // keep the focus inside the visible rows (the window follows the focus)
+      const focusRow = Math.floor(s.v.itemIndex / cols);
+      const target = clamp(focusRow, next, next + rows - 1);
+      s.v.zone = 'grid';
+      s.v.itemIndex = clamp(target * cols + (s.v.itemIndex % cols), 0, n - 1);
+      render();
+    },
+    { passive: false },
+  );
+  vgridEl.addEventListener(
+    'click',
+    (e) => {
+      // a swipe is no tap on the card it ended on
+      if (gridSwipe && gridSwipe.moved) {
+        e.stopPropagation();
+        e.preventDefault();
+      }
+      gridSwipe = null;
+    },
+    true,
+  );
+  vgridEl.addEventListener('touchend', () => {
+    window.setTimeout(() => {
+      gridSwipe = null;
+    }, 400);
   });
 
   // drag the timeline with a finger (iPad, iPhone): the knob follows, the jump happens on release
