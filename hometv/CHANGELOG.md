@@ -1,5 +1,9 @@
 # Änderungen
 
+## 1.17.12
+
+- Fire TV: In Filmen und Serien (z. B. Favoriten) rollt das Raster beim Bewegen mit der Fernbedienung wieder mit – die Reihe mit dem gewählten Titel wird nach oben gezogen.
+
 ## 1.17.11
 - iPad/iPhone: Beim Fortsetzen eines Films über das Add-on sprang der Player zusätzlich noch einmal um die Startposition weiter (falsche Zeitanzeige/Position). Behoben.
 

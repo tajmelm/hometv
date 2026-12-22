@@ -2832,6 +2832,10 @@ export function startApp(root: HTMLElement): void {
   })();
   let lastGridKey = '';
   let gridScrollTo0 = false;
+  // D-pad / keyboard: on devices that also report a touch screen (e.g. Fire TV) the grid
+  // scrolls natively, so a key move must scroll the focused row into view itself
+  let lastKeyAt = 0;
+  window.addEventListener('keydown', () => (lastKeyAt = Date.now()), true);
   let gridRowH = 0;
   let gridFirstRow = -1;
   if (touchUI) {
@@ -2909,6 +2913,12 @@ export function startApp(root: HTMLElement): void {
       const cardW = (width - 2.5 * fs - (cols - 1) * fs) / cols;
       const rowH = Math.round(cardW * 1.5 + 3.4 * fs + fs);
       gridRowH = rowH;
+      if (Date.now() - lastKeyAt < 1500 && listKey === lastGridKey && s.v.zone === 'grid') {
+        const top = Math.floor(s.v.itemIndex / cols) * rowH;
+        const view = vgridEl.clientHeight - 1.5 * fs;
+        if (top < vgridEl.scrollTop) vgridEl.scrollTop = top;
+        else if (top + rowH > vgridEl.scrollTop + view) vgridEl.scrollTop = top + rowH - view;
+      }
       vgridEl.style.gridAutoRows = rowH - fs + 'px';
       const first = Math.max(0, Math.floor(vgridEl.scrollTop / rowH) - 2);
       const last = Math.min(totalRows, first + rows + 6);
